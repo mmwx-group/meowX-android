@@ -121,7 +121,7 @@ List<dynamic> applyNetworkingToConfig(
     if (!listEquals(meshRuntime.subscriptionNodes.value, patch.subscriptionTailscaleNodes)) {
       meshRuntime.subscriptionNodes.value = patch.subscriptionTailscaleNodes;
     }
-    meshRuntime.hasWhitelistNodes = whitelist.viaMesh.isNotEmpty || whitelist.removed.isNotEmpty;
+    meshRuntime.hasWhitelistNodes = whitelist.viaMesh.isNotEmpty || whitelist.removed.isNotEmpty || whitelist.undialable.isNotEmpty;
     if (!listEquals(meshRuntime.whitelistNodes.value, whitelist.viaMesh)) {
       meshRuntime.whitelistNodes.value = whitelist.viaMesh;
     }
@@ -130,6 +130,7 @@ List<dynamic> applyNetworkingToConfig(
   if (patch.removed.isNotEmpty) commonPrint.log('组网：运行配置去掉了节点 ${patch.removed.join(', ')}');
   if (whitelist.removed.isNotEmpty) commonPrint.log('喵窝：没开喵窝，运行配置去掉了白名单节点 ${whitelist.removed.join(', ')}');
   if (whitelist.viaMesh.isNotEmpty) commonPrint.log('喵窝：${whitelist.viaMesh.length} 个白名单节点经喵窝拨号');
+  if (whitelist.undialable.isNotEmpty) commonPrint.log('喵窝：白名单节点 ${whitelist.undialable.join(', ')} 走 UDP，经喵窝拨不了，运行配置去掉了');
   return whitelist.rules;
 }
 

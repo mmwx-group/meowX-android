@@ -95,7 +95,7 @@ List<dynamic> dropRulesTargeting(List<dynamic> rules, Set<String> names) => [
 
 /// [applyMeshWhitelist] 的结果。
 class MeshWhitelistPatch {
-  const MeshWhitelistPatch({required this.rules, this.viaMesh = const [], this.removed = const []});
+  const MeshWhitelistPatch({required this.rules, this.viaMesh = const [], this.removed = const [], this.undialable = const []});
 
   /// 改写后的订阅规则（off 时目标是拿掉的节点的已删掉；新列表）
   final List<dynamic> rules;
@@ -105,10 +105,25 @@ class MeshWhitelistPatch {
 
   /// 这次拿掉的节点名（off 时）
   final List<String> removed;
+
+  /// on 时因为经喵窝拨不了（[meshDialable]）而拿掉的节点名
+  final List<String> undialable;
+}
+
+/// 喵窝版节点能不能经「喵窝」拨号。内核经喵窝只转 TCP（relay.rs 的 mesh carrier），
+/// 而且 Hysteria2 / WireGuard / Tailscale 这类走 UDP 的节点设了 dialer-proxy 会被拒载整份配置（config.rs）；
+/// Mieru 用 UDP 传输时要求前置出站能转数据报，经喵窝也连不上。主控对这些协议同样会发喵窝版（Hysteria2 去掉端口跳跃），
+/// 所以这里认出来、开着喵窝时也拿掉，别让一个节点拖垮整份配置。
+bool meshDialable(Map<dynamic, dynamic> proxy) {
+  final type = proxy['type']?.toString().trim().toLowerCase() ?? '';
+  if (const {'hysteria2', 'hy2', 'hysteria', 'tuic', 'wireguard', 'tailscale'}.contains(type)) return false;
+  if (type == 'mieru' && proxy['transport']?.toString().trim().toUpperCase() == 'UDP') return false;
+  return true;
 }
 
 /// 运行配置里处理喵窝版节点，就地修改 [rawConfig]（改到的集合都换成新的）：
 /// - [on]（喵窝开着且这份配置里有「喵窝」出站）：给这些节点加 `dialer-proxy: 喵窝`，节点自己写了 dialer-proxy 的不覆盖；
+///   经喵窝拨不了的（[meshDialable]）照下面 off 的办法拿掉；
 /// - 否则：从配置里拿掉它们，代理组里的引用去掉（删空了补 DIRECT，见 [removeProxies]）；rules / sub-rules 里目标是它们的
 ///   规则（含 AND / OR / NOT）整行删掉、不改成 DIRECT（[dropRulesTargeting]），
 ///   别留一个一定连不上的节点（主控 off 时本来不发，这是兜底：订阅是 on 时拉的、之后关了喵窝还没重拉成功）；
@@ -121,35 +136,51 @@ MeshWhitelistPatch applyMeshWhitelist(Map<String, dynamic> rawConfig, List<dynam
   }
   final names = <String>[
     for (final p in proxies)
-      if (isMeshWhitelistNode(p) && p['name'] is String) p['name'] as String,
+      if (isMeshWhitelistNode(p) && p['name'] is String && (!on || meshDialable(p as Map))) p['name'] as String,
   ];
+  var current = List<dynamic>.of(rules);
+  final undialable = <String>[
+    for (final p in proxies)
+      if (on && isMeshWhitelistNode(p) && !meshDialable(p as Map) && p['name'] is String) p['name'] as String,
+  ];
+  if (undialable.isNotEmpty) current = _removeMeshNodes(rawConfig, current, undialable.toSet(), (p) => !meshDialable(p));
   if (!on) {
-    final removed = names.toSet();
-    // 先删掉目标是这些节点的规则（rules 与 sub-rules，含逻辑规则）：留着内核会拒载整份配置；删而不改成 DIRECT，
-    // 让流量落到后面的规则。剩下的引用（分组成员、别的节点的 dialer-proxy）交给 removeProxies
-    final kept = dropRulesTargeting(rules, removed);
-    final subRules = rawConfig['sub-rules'];
-    if (subRules is Map) {
-      rawConfig['sub-rules'] = {
-        for (final e in subRules.entries) e.key: e.value is List ? dropRulesTargeting(e.value as List, removed) : e.value,
-      };
-    }
-    final newRules = removeProxies(rawConfig, kept, removed);
     // 名字不是字符串的那种（坏条目）也一并拿掉
-    final left = rawConfig['proxies'];
-    if (left is List && left.any(isMeshWhitelistNode)) {
-      rawConfig['proxies'] = [for (final p in left) if (!isMeshWhitelistNode(p)) p];
-    }
+    final newRules = _removeMeshNodes(rawConfig, current, names.toSet(), (_) => true);
     return MeshWhitelistPatch(rules: newRules, removed: names);
   }
   rawConfig['proxies'] = [
-    for (final p in proxies)
+    for (final p in rawConfig['proxies'] as List)
       if (isMeshWhitelistNode(p))
         _viaMesh(p as Map)
       else
         p,
   ];
-  return MeshWhitelistPatch(rules: List<dynamic>.of(rules), viaMesh: names);
+  return MeshWhitelistPatch(rules: current, viaMesh: names, undialable: undialable);
+}
+
+/// 拿掉喵窝版节点 [removed]：先删掉目标是它们的规则（rules 与 sub-rules，含逻辑规则）——留着内核会拒载整份配置；
+/// 删而不改成 DIRECT，让流量落到后面的规则。剩下的引用（分组成员、别的节点的 dialer-proxy）交给 removeProxies。
+/// [alsoDrop] 为真的喵窝版节点即使名字不是字符串（坏条目）也一并拿掉。返回新的规则。
+List<dynamic> _removeMeshNodes(
+  Map<String, dynamic> rawConfig,
+  List<dynamic> rules,
+  Set<String> removed,
+  bool Function(Map<dynamic, dynamic> proxy) alsoDrop,
+) {
+  final kept = dropRulesTargeting(rules, removed);
+  final subRules = rawConfig['sub-rules'];
+  if (subRules is Map) {
+    rawConfig['sub-rules'] = {
+      for (final e in subRules.entries) e.key: e.value is List ? dropRulesTargeting(e.value as List, removed) : e.value,
+    };
+  }
+  final newRules = removeProxies(rawConfig, kept, removed);
+  final left = rawConfig['proxies'];
+  if (left is List && left.any((p) => isMeshWhitelistNode(p) && alsoDrop(p as Map))) {
+    rawConfig['proxies'] = [for (final p in left) if (!isMeshWhitelistNode(p) || !alsoDrop(p as Map)) p];
+  }
+  return newRules;
 }
 
 Map<String, dynamic> _viaMesh(Map<dynamic, dynamic> p) {

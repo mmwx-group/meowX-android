@@ -30,6 +30,39 @@ MeowSettings _settings({String token = 't', String? reason = '', bool enabled = 
 
 void main() {
   group('运行配置里的白名单节点（规格 B3）', () {
+    test('喵窝开着：走 UDP 的喵窝节点（Hysteria2 / TUIC / Mieru UDP）拿掉，不加 dialer-proxy，其余照常', () {
+      final raw = _config();
+      raw['proxies'] = <dynamic>[...raw['proxies'] as List, ...<dynamic>[
+        {'name': '洛杉矶 hy2 · 喵窝', 'type': 'hysteria2', 'server': '100.64.0.23', 'port': 443, '_mmwx-mesh': true},
+        {'name': '新加坡 tuic · 喵窝', 'type': 'tuic', 'server': '100.64.0.24', 'port': 443, '_mmwx-mesh': true},
+        {'name': '法兰克福 mieru · 喵窝', 'type': 'mieru', 'server': '100.64.0.25', 'port': 2999, 'transport': 'UDP', '_mmwx-mesh': true},
+        {'name': '伦敦 mieru · 喵窝', 'type': 'mieru', 'server': '100.64.0.26', 'port': 2999, 'transport': 'TCP', '_mmwx-mesh': true},
+      ]];
+      raw['proxy-groups'] = <dynamic>[...raw['proxy-groups'] as List];
+      (raw['proxy-groups'] as List).add({'name': '只有 UDP', 'type': 'select', 'proxies': ['洛杉矶 hy2 · 喵窝', '新加坡 tuic · 喵窝']});
+      final rules = ['DOMAIN,la.example.com,洛杉矶 hy2 · 喵窝', 'AND,((DOMAIN,b.com),(NETWORK,UDP)),新加坡 tuic · 喵窝', ..._rules];
+      final patch = applyMeshWhitelist(raw, rules, on: true);
+      expect(patch.viaMesh, ['东京 · 喵窝', '首尔 · 喵窝', '伦敦 mieru · 喵窝']);
+      expect(patch.undialable, ['洛杉矶 hy2 · 喵窝', '新加坡 tuic · 喵窝', '法兰克福 mieru · 喵窝']);
+      expect(patch.removed, isEmpty);
+      expect(patch.rules, _rules);
+      final names = [for (final p in raw['proxies'] as List) p['name']];
+      expect(names, ['香港', '东京 · 喵窝', '首尔 · 喵窝', '链式', '伦敦 mieru · 喵窝']);
+      expect(_node(raw, '伦敦 mieru · 喵窝')['dialer-proxy'], meshOutboundName);
+      expect([for (final p in raw['proxies'] as List) if ((p as Map).containsKey(meshWhitelistField)) p['name']], isEmpty);
+      expect((raw['proxy-groups'] as List).last['proxies'], ['DIRECT']);
+    });
+
+    test('meshDialable：按协议与 Mieru 传输认', () {
+      expect(meshDialable({'type': 'vless'}), isTrue);
+      expect(meshDialable({'type': 'Hysteria2'}), isFalse);
+      expect(meshDialable({'type': 'hy2'}), isFalse);
+      expect(meshDialable({'type': 'wireguard'}), isFalse);
+      expect(meshDialable({'type': 'mieru', 'transport': 'udp'}), isFalse);
+      expect(meshDialable({'type': 'mieru', 'transport': 'TCP'}), isTrue);
+      expect(meshDialable({'type': 'mieru'}), isTrue);
+    });
+
     test('喵窝开着：加 dialer-proxy: 喵窝，已有的不覆盖，去掉私有字段', () {
       final raw = _config();
       final patch = applyMeshWhitelist(raw, List<dynamic>.of(_rules), on: true);
