@@ -68,18 +68,22 @@ class _MemoryReportState extends State<MemoryReport> {
     final rows = s == null
         ? const <(String, String)>[]
         : [
-            ('常驻（使用中 + 未归还）', fmtSize(s.physical)),
-            ('使用中（堆 + 栈）', fmtSize(s.inUse)),
-            ('空闲未归还系统', fmtSize(s.reclaimable)),
-            ('堆对象', '${s.heapObjects}'),
-            ('协程', '${s.goroutines}'),
-            ('上次 GC', _ago(s.lastGC)),
+            // Rust 内核没有 Go 运行时的堆 / 协程 / GC 数（协程数为 0 即是它），只报内核自己的堆；那几行不画，免得一排 0
+            if (s.goroutines > 0) ...[
+              ('常驻（使用中 + 未归还）', fmtSize(s.physical)),
+              ('使用中（堆 + 栈）', fmtSize(s.inUse)),
+              ('空闲未归还系统', fmtSize(s.reclaimable)),
+              ('堆对象', '${s.heapObjects}'),
+              ('协程', '${s.goroutines}'),
+              ('上次 GC', _ago(s.lastGC)),
+            ] else
+              ('内核堆', fmtSize(s.physical)),
             ('规则', '${s.rules}'),
             ('节点', '${s.proxies}'),
             ('代理组', '${s.proxyGroups}'),
             ('规则集', '${s.ruleProviders}'),
             ('节点集', '${s.proxyProviders}'),
-            ('地理数据', s.geodataUse),
+            if (s.goroutines > 0) ('地理数据', s.geodataUse),
           ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
