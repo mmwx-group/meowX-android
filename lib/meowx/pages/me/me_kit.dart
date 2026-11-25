@@ -469,8 +469,8 @@ class MePickerRow<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // 整行可点，但面板只从行尾（值 + 箭头那一段）变形出来，行首的标题不动
+    // 宽度按选项文字定（最窄 180，见 meowMenuIntrinsicWidth）：以前写死 240，「手动 / 每天」这种短选项也撑成一大块
     return MeowMenuButton<T>(
-      width: 240,
       alignEnd: true,
       anchorWidth: 160,
       fadeTrigger: false,
