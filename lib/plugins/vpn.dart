@@ -94,9 +94,14 @@ class Vpn {
     });
   }
 
-  /// MeowX：在 VPN 底下的物理网络上发一次 GET，不进自己的 VPN（android/…/plugins/DirectFetch.kt）。
-  /// 返回 status / url / headers / body；VPN 没开、没有物理网络时返回 null。连接层失败抛 [SocketException]（拉订阅据此换下一条路）。
-  Future<Map<Object?, Object?>?> directFetch(
+  /// 只用来发 directFetch 的同名通道：不设 handler（界面引擎里没有 [vpn]，也不能 new [Vpn]，
+  /// 那会给 'vpn' 通道设 handler、把原生回调抢到界面这边）
+  static const _directChannel = MethodChannel('vpn');
+
+  /// MeowX：在 VPN 底下的物理网络上发一次 GET，不进自己的 VPN（android/…/plugins/DirectFetch.kt）。界面引擎、服务引擎都能调
+  /// （VpnPlugin 两边都挂着）。返回 status / url / headers / body；VPN 没开、没有物理网络时返回 null。
+  /// 连接层失败抛 [SocketException]（拉订阅据此换下一条路）。
+  static Future<Map<Object?, Object?>?> directFetch(
     String url, {
     required Map<String, String> headers,
     required Duration connectTimeout,
@@ -104,7 +109,7 @@ class Vpn {
     bool insecure = false,
   }) async {
     try {
-      return await methodChannel.invokeMethod<Map<Object?, Object?>>('directFetch', {
+      return await _directChannel.invokeMethod<Map<Object?, Object?>>('directFetch', {
         'url': url,
         'headers': headers,
         'connectTimeoutMs': connectTimeout.inMilliseconds,

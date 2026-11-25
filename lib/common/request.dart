@@ -6,6 +6,8 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 import 'package:intl/intl.dart';
+import 'package:bett_box/clash/clash.dart';
+import 'package:bett_box/enum/enum.dart';
 import 'package:bett_box/common/common.dart';
 import 'package:bett_box/meowx/net/subscription_fetch.dart';
 import 'package:bett_box/meowx/update/update_http.dart';
@@ -41,18 +43,32 @@ class Request {
     bypassDirect: _vpnBypassDirect,
   );
 
-  /// Android 上 VPN 开着时「直连」那一路在物理网络上发（不进自己的 VPN）；不是 Android / VPN 没开时返回 null 照常直连
+  /// 「直连」那一路不进自己的虚拟网卡（否则被内核按规则送进代理节点，节点全连不上时主控也连不上）：
+  /// - Android：VPN 开着时在 VPN 底下的物理网络上发（原生层，见 DirectFetch.kt）；
+  /// - Windows / Linux：内核起着时（虚拟网卡可能开着）交给内核发，套接字绑物理网卡（见 rust-core 的 direct_fetch.rs）。
+  /// 都不适用时返回 null，照常用 Dart 直连。
   static Future<Response<dynamic>?> _vpnBypassDirect(String url, Options options, Duration connectTimeout) async {
-    final v = vpn;
-    if (v == null) return null;
-    final reply = await v.directFetch(
-      url,
-      headers: {for (final e in (options.headers ?? const <String, dynamic>{}).entries) e.key: '${e.value}'},
-      connectTimeout: connectTimeout,
-      readTimeout: SubscriptionHttp.receiveTimeout,
-      insecure: true,
-    );
-    return reply == null ? null : SubscriptionHttp.nativeResponse(url, options, reply);
+    final headers = {for (final e in (options.headers ?? const <String, dynamic>{}).entries) e.key: '${e.value}'};
+    if (system.isAndroid) {
+      final reply = await Vpn.directFetch(
+        url,
+        headers: headers,
+        connectTimeout: connectTimeout,
+        readTimeout: SubscriptionHttp.receiveTimeout,
+        insecure: true,
+      );
+      return reply == null ? null : SubscriptionHttp.nativeResponse(url, options, reply);
+    }
+    if ((system.isWindows || system.isLinux) && globalState.appState.runTime != null) {
+      final total = connectTimeout + SubscriptionHttp.receiveTimeout;
+      final raw = await clashCore.clashInterface.invoke<String?>(
+        method: ActionMethod.meowDirectFetch,
+        data: jsonEncode({'url': url, 'headers': headers, 'insecure': true, 'timeout_ms': total.inMilliseconds}),
+        timeout: total + const Duration(seconds: 5),
+      );
+      return raw == null ? null : SubscriptionHttp.coreResponse(url, options, raw);
+    }
+    return null;
   }
 
   Uint8List _decompressIfNeeded(Uint8List bytes, Headers headers) {

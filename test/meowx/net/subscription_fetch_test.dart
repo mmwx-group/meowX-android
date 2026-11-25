@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -371,6 +372,21 @@ void main() {
         throwsA(isA<SubscriptionFetchException>()),
       );
       expect(logs.first, contains('直连（203.0.113.9）失败'));
+    });
+
+    test('coreResponse（桌面内核直连）：解出 base64 正文；{error} 抛 SocketException；旧内核认不出返回 null', () {
+      final res = SubscriptionHttp.coreResponse(url, options, jsonEncode({
+        'status': 200,
+        'url': url,
+        'headers': {'subscription-userinfo': ['upload=1']},
+        'body': base64Encode([1, 2, 3]),
+      }))!;
+      expect(res.data, [1, 2, 3]);
+      expect(res.headers.value('subscription-userinfo'), 'upload=1');
+      expect(() => SubscriptionHttp.coreResponse(url, options, jsonEncode({'error': '直连超时'})), throwsA(isA<SocketException>()));
+      expect(SubFetchPolicy.shouldRetry(const SocketException('直连超时')), isTrue);
+      expect(SubscriptionHttp.coreResponse(url, options, 'unknown method'), isNull);
+      expect(SubscriptionHttp.coreResponse(url, options, jsonEncode({'foo': 1})), isNull);
     });
 
     test('nativeResponse：响应头键小写、状态码不是 2xx 抛 badResponse（不换路）', () {

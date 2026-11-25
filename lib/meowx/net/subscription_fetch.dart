@@ -412,6 +412,21 @@ class SubscriptionHttp {
     return response;
   }
 
+  /// 内核 meowDirectFetch 的应答（JSON 文本）包成 [Response]：`{error}` 抛 [SocketException]（换下一条路）；
+  /// 认不出（旧内核没有这个动作）返回 null，照常用 Dart 直连。
+  static Response<dynamic>? coreResponse(String url, Options options, String raw) {
+    Object? reply;
+    try {
+      reply = jsonDecode(raw);
+    } catch (_) {
+      return null;
+    }
+    if (reply is! Map) return null;
+    if (reply['error'] is String) throw SocketException(reply['error'] as String);
+    if (reply['status'] is! int || reply['body'] is! String) return null;
+    return nativeResponse(url, options, {...reply, 'body': base64Decode(reply['body'] as String)});
+  }
+
   /// 连 [ip]、TLS 照原域名握手（SNI 与证书校验都是 [host]）；跳转到别的主机时照常按主机名连
   ConnectionTask<Socket> _connect(Uri uri, String host, InternetAddress ip) {
     final secure = uri.scheme == 'https';
