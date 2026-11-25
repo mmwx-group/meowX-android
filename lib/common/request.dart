@@ -11,6 +11,7 @@ import 'package:bett_box/meowx/net/subscription_fetch.dart';
 import 'package:bett_box/meowx/update/update_http.dart';
 import 'package:bett_box/meowx/update/update_manifest.dart';
 import 'package:bett_box/models/models.dart';
+import 'package:bett_box/plugins/vpn.dart';
 import 'package:bett_box/state.dart';
 import 'package:flutter/cupertino.dart';
 
@@ -37,7 +38,22 @@ class Request {
     userAgent: () => globalState.ua,
     proxyFor: BettboxHttpOverrides.handleFindProxy,
     acceptBadCertificates: true,
+    bypassDirect: _vpnBypassDirect,
   );
+
+  /// Android 上 VPN 开着时「直连」那一路在物理网络上发（不进自己的 VPN）；不是 Android / VPN 没开时返回 null 照常直连
+  static Future<Response<dynamic>?> _vpnBypassDirect(String url, Options options, Duration connectTimeout) async {
+    final v = vpn;
+    if (v == null) return null;
+    final reply = await v.directFetch(
+      url,
+      headers: {for (final e in (options.headers ?? const <String, dynamic>{}).entries) e.key: '${e.value}'},
+      connectTimeout: connectTimeout,
+      readTimeout: SubscriptionHttp.receiveTimeout,
+      insecure: true,
+    );
+    return reply == null ? null : SubscriptionHttp.nativeResponse(url, options, reply);
+  }
 
   Uint8List _decompressIfNeeded(Uint8List bytes, Headers headers) {
     final encodings =

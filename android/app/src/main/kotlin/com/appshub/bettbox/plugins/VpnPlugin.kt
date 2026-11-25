@@ -233,6 +233,29 @@ data object VpnPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 result.success(GlobalState.currentRunState == RunState.START)
             }
 
+            // MeowX：拉订阅「直连」那一路绕开自己的 VPN（见 DirectFetch）；VPN 没开 / 没有物理网络时回 null，Dart 照常直连
+            "directFetch" -> {
+                val network = (bettBoxService as? BettboxVpnService)?.physicalNetwork
+                val url = call.argument<String>("url")
+                if (network == null || url == null || GlobalState.currentRunState != RunState.START) {
+                    result.success(null)
+                    return
+                }
+                val headers = call.argument<Map<String, String>>("headers") ?: emptyMap()
+                val connectTimeout = call.argument<Int>("connectTimeoutMs") ?: 10_000
+                val readTimeout = call.argument<Int>("readTimeoutMs") ?: 30_000
+                val insecure = call.argument<Boolean>("insecure") ?: false
+                scope.launch(Dispatchers.IO) {
+                    val reply = runCatching { DirectFetch.get(network, url, headers, connectTimeout, readTimeout, insecure) }
+                    withContext(Dispatchers.Main) {
+                        reply.fold(
+                            onSuccess = { result.success(it) },
+                            onFailure = { result.error("DIRECT_FETCH", it.message ?: "", it.javaClass.simpleName) },
+                        )
+                    }
+                }
+            }
+
             else -> {
                 result.notImplemented()
             }

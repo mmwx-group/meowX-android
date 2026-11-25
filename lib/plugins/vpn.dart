@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:bett_box/clash/clash.dart';
 import 'package:bett_box/models/models.dart';
@@ -91,6 +92,30 @@ class Vpn {
     return await methodChannel.invokeMethod<bool>('smartResume', {
       'data': jsonEncode(options),
     });
+  }
+
+  /// MeowX：在 VPN 底下的物理网络上发一次 GET，不进自己的 VPN（android/…/plugins/DirectFetch.kt）。
+  /// 返回 status / url / headers / body；VPN 没开、没有物理网络时返回 null。连接层失败抛 [SocketException]（拉订阅据此换下一条路）。
+  Future<Map<Object?, Object?>?> directFetch(
+    String url, {
+    required Map<String, String> headers,
+    required Duration connectTimeout,
+    required Duration readTimeout,
+    bool insecure = false,
+  }) async {
+    try {
+      return await methodChannel.invokeMethod<Map<Object?, Object?>>('directFetch', {
+        'url': url,
+        'headers': headers,
+        'connectTimeoutMs': connectTimeout.inMilliseconds,
+        'readTimeoutMs': readTimeout.inMilliseconds,
+        'insecure': insecure,
+      });
+    } on PlatformException catch (e) {
+      throw SocketException([if (e.details != null) '${e.details}', if (e.message?.isNotEmpty == true) e.message!].join(': '));
+    } on MissingPluginException {
+      return null;
+    }
   }
 
   Future<bool> getStatus() async {
