@@ -270,6 +270,8 @@ abstract class CoreStatus with _$CoreStatus {
     @JsonKey(name: 'rule-providers') @Default(0) int ruleProviders,
     @JsonKey(name: 'proxy-providers') @Default(0) int proxyProviders,
     @JsonKey(name: 'geodata-use') @Default('None') String geodataUse,
+    /// 整个 App 进程的常驻内存（只有 Rust 内核报；Go 内核为 0）
+    @JsonKey(name: 'app-rss') @Default(0) int appRss,
   }) = _CoreStatus;
 
   factory CoreStatus.fromJson(Map<String, Object?> json) =>

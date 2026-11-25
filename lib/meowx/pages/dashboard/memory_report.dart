@@ -68,7 +68,7 @@ class _MemoryReportState extends State<MemoryReport> {
     final rows = s == null
         ? const <(String, String)>[]
         : [
-            // Rust 内核没有 Go 运行时的堆 / 协程 / GC 数（协程数为 0 即是它），只报内核自己的堆；那几行不画，免得一排 0
+            // Rust 内核没有 Go 运行时的堆 / 协程 / GC 数（协程数为 0 即是它）：那几行不画，换成整个 App 的常驻内存与其中内核自己的堆
             if (s.goroutines > 0) ...[
               ('常驻（使用中 + 未归还）', fmtSize(s.physical)),
               ('使用中（堆 + 栈）', fmtSize(s.inUse)),
@@ -76,8 +76,10 @@ class _MemoryReportState extends State<MemoryReport> {
               ('堆对象', '${s.heapObjects}'),
               ('协程', '${s.goroutines}'),
               ('上次 GC', _ago(s.lastGC)),
-            ] else
-              ('内核堆', fmtSize(s.physical)),
+            ] else ...[
+              if (s.appRss > 0) ('整个 App（常驻）', fmtSize(s.appRss)),
+              ('其中内核堆', fmtSize(s.physical)),
+            ],
             ('规则', '${s.rules}'),
             ('节点', '${s.proxies}'),
             ('代理组', '${s.proxyGroups}'),
@@ -93,7 +95,7 @@ class _MemoryReportState extends State<MemoryReport> {
         children: [
           Text('核心内存构成', style: TextStyle(fontSize: MeowFont.title3, fontWeight: FontWeight.w800, color: cs.onSurface)),
           const SizedBox(height: 4),
-          Text('每 3 秒刷新；首页「内存」格显示的是常驻那一项', style: TextStyle(fontSize: MeowFont.caption, color: cs.onSurfaceVariant)),
+          Text(s != null && s.goroutines == 0 ? '每 3 秒刷新；首页「内存」格显示的是内核堆' : '每 3 秒刷新；首页「内存」格显示的是常驻那一项', style: TextStyle(fontSize: MeowFont.caption, color: cs.onSurfaceVariant)),
           const SizedBox(height: 14),
           if (s == null)
             Padding(
