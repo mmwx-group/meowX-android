@@ -1,0 +1,636 @@
+import 'package:bett_box/common/common.dart';
+import 'package:flutter/material.dart';
+
+import '../../app/page_route.dart';
+import '../../theme/haptics.dart';
+import '../../theme/m3.dart';
+import '../../theme/m3_kit.dart';
+import '../../theme/morph_menu.dart';
+import '../../theme/page_background.dart';
+import '../../theme/tokens.dart';
+
+/// 「我的」页与它的二级页共用的元件：二级页骨架、白卡分组、设置行、胶囊钮、输入对话框。
+
+/// 紧凑行（宽屏三列里的 36 高、13 号字）；不在它下面的行是标准行（二级页里的 52 高、15 号字）。
+class MeDense extends InheritedWidget {
+  const MeDense({super.key, required super.child});
+
+  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<MeDense>() != null;
+
+  @override
+  bool updateShouldNotify(MeDense oldWidget) => false;
+}
+
+/// 二级页（M3 全屏页）：顶上一行返回钮 + 操作钮，下面是 Expressive 的大标题；正文限宽居中，左右留白由正文自己留。
+/// 「我的」页的设置入口、分组里的下一层（DNS 劫持、绕过、po0 服务器等）都是这样整页推入。
+class MeSubPage extends StatelessWidget {
+  const MeSubPage({
+    super.key,
+    required this.title,
+    this.actions = const [],
+    required Widget this.body,
+    this.contentMaxWidth = maxWidth,
+  }) : children = null;
+
+  /// 正文是一列卡片的二级页：整页可滚（大标题跟着滚走），卡片间距 12。
+  const MeSubPage.list({super.key, required this.title, this.actions = const [], required List<Widget> this.children})
+    : body = null,
+      contentMaxWidth = maxWidth;
+
+  final String title;
+  final List<Widget> actions;
+  final Widget? body;
+  final List<Widget>? children;
+
+  /// 页头与正文最宽多少（缺省 [maxWidth]；测速页的两栏宽版放宽，见 speed_test_wide.dart）
+  final double contentMaxWidth;
+
+  static const maxWidth = 720.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.cs;
+    // 正文自己排版的页（测速、规则编辑……）要一屏放下：标题放进顶栏（小号），不另起大标题
+    final inline = body != null;
+    final bar = Padding(
+      padding: EdgeInsets.fromLTRB(12, 6, 16, inline ? 8 : 0),
+      child: Row(
+        children: [
+          M3IconButton(
+            icon: Icons.arrow_back_rounded,
+            tooltip: '返回',
+            onPressed: () => Navigator.of(context).maybePop(),
+          ),
+          if (inline) ...[
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: cs.onSurface),
+              ),
+            ),
+          ] else
+            const Spacer(),
+          for (final a in actions) ...[const SizedBox(width: 8), a],
+        ],
+      ),
+    );
+    final heading = Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+      child: Text(
+        title,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontSize: 30, height: 1.15, fontWeight: FontWeight.w900, letterSpacing: -0.2, color: cs.onSurface),
+      ),
+    );
+    final bottom = 24 + MediaQuery.paddingOf(context).bottom;
+    return MeowPageBackground(
+      hostedByRoute: ModalRoute.of(context) is MeowPageRoute,
+      child: Scaffold(
+        backgroundColor: cs.surface,
+        body: SafeArea(
+          bottom: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: contentMaxWidth),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  bar,
+                  if (body != null) Expanded(child: body!),
+                  if (body == null)
+                    Expanded(
+                      child: ListView(
+                        padding: EdgeInsets.fromLTRB(16, 0, 16, bottom),
+                        children: [
+                          Transform.translate(offset: const Offset(-16, 0), child: heading),
+                          for (final (i, c) in children!.indexed) ...[if (i > 0) const SizedBox(height: 12), c],
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 进下一层设置页（整页推入）。
+Future<void> mePush(BuildContext context, Widget page) => BaseNavigator.push(context, page);
+
+/// 设置分组（M3 分段清单）：可选小标题（主色；[accent] = 平台专属分组，用第三色）在卡片外，
+/// 卡片里的各块之间隔 3、每块四角都是外角那么大的圆角（24）——看起来就是一组连着的行（[meDivided]）。
+/// [note] 是标题右侧的小字；[info] 不为 null 时标题旁画一个 ⓘ，点了弹出这段说明。
+class MeSection extends StatelessWidget {
+  const MeSection({super.key, this.title, this.note, this.info, this.accent = false, required this.children});
+
+  final String? title;
+  final String? note;
+  final String? info;
+  final bool accent;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.cs;
+    final dense = MeDense.of(context);
+    final card = Material(
+      color: cs.card,
+      borderRadius: BorderRadius.circular(dense ? 20 : 24),
+      clipBehavior: Clip.antiAlias,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: meDivided(context, children)),
+    );
+    if (title == null) return card;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(6, 2, 6, 8),
+          // 标题都很短，按自身宽度排；剩下的给右侧小字，放不下就省略
+          child: Row(
+            children: [
+              Text(
+                title!,
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: dense ? MeowFont.caption : MeowFont.footnote,
+                  fontWeight: FontWeight.w700,
+                  color: accent ? cs.tertiary : cs.primary,
+                ),
+              ),
+              if (info != null) MeInfoButton(title: title!, text: info!),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  note ?? '',
+                  maxLines: 1,
+                  textAlign: TextAlign.end,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: MeowFont.caption, color: cs.onSurfaceVariant),
+                ),
+              ),
+            ],
+          ),
+        ),
+        card,
+      ],
+    );
+  }
+}
+
+/// 标题旁的 ⓘ：点了弹出一段说明。
+class MeInfoButton extends StatelessWidget {
+  const MeInfoButton({super.key, required this.title, required this.text});
+
+  final String title;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final mm = context.mm;
+    return InkResponse(
+      radius: 16,
+      onTap: () => showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          scrollable: true,
+          title: Text(title),
+          content: Text(text, style: TextStyle(fontSize: MeowFont.subheadline, color: mm.t1, height: 1.5)),
+          actions: [TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('好'))],
+        ),
+      ),
+      child: Tooltip(
+        message: '说明',
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+          child: Icon(Icons.info_outline_rounded, size: 14, color: mm.t2),
+        ),
+      ),
+    );
+  }
+}
+
+/// 在相邻两项之间插一道 3 高的间隔（页面底色，两端挖出与卡片外角一样大的凹角）：一张卡片里的各块因此像分段清单里各自独立的行。
+/// [leading] = 第一项上面也画（卡片里有自己的标题行时）。
+List<Widget> meDivided(BuildContext context, List<Widget> children, {bool leading = false}) => [
+  for (final (i, c) in children.indexed) ...[
+    if (i > 0 || leading) const MeSegmentGap(),
+    c,
+  ],
+];
+
+/// 分组卡片里两块之间的间隔：一条页面底色的 3 高横条，两端往上下各画一个凹角，把两块的内角「挖」圆。
+/// 间隔的颜色取页面底（[ColorScheme.surface]）；画在两块上面，不占它们的位置以外的地方。
+/// 凹角的半径 = 卡片的外角（宽屏 20、其余 24）：每一块的四角都是完整的大圆角（2026-11-18 用户要求，以前是 6，看着像直角）。
+class MeSegmentGap extends StatelessWidget {
+  const MeSegmentGap({super.key});
+
+  static const height = 3.0;
+
+  static double radiusOf(BuildContext context) => MeDense.of(context) ? 20 : 24;
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(size: const Size.fromHeight(height), painter: _GapPainter(context.cs.surface, radiusOf(context)));
+}
+
+class _GapPainter extends CustomPainter {
+  const _GapPainter(this.color, this.radius);
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = radius;
+    final paint = Paint()..color = color;
+    canvas.drawRect(Offset.zero & size, paint);
+    final w = size.width, h = size.height;
+    // 四个凹角：在横条上下沿的两端，各填掉一个 r×r 方块减去四分之一圆
+    Path corner(Offset c, Offset square) {
+      final sq = Path()..addRect(Rect.fromPoints(c, square));
+      final circle = Path()..addOval(Rect.fromCircle(center: Offset(c.dx == 0 ? r : w - r, c.dy == 0 ? -r : h + r), radius: r));
+      return Path.combine(PathOperation.difference, sq, circle);
+    }
+
+    canvas.drawPath(corner(Offset.zero, Offset(r, -r)), paint);
+    canvas.drawPath(corner(Offset(w, 0), Offset(w - r, -r)), paint);
+    canvas.drawPath(corner(Offset(0, h), Offset(r, h + r)), paint);
+    canvas.drawPath(corner(Offset(w, h), Offset(w - r, h + r)), paint);
+  }
+
+  @override
+  bool shouldRepaint(_GapPainter old) => old.color != color || old.radius != radius;
+}
+
+/// 一组设置行：行间 1px 分隔线；[footer] 是组末的小字说明（[onFooterTap] 可点）。
+class MeRows extends StatelessWidget {
+  const MeRows({super.key, required this.children, this.footer, this.onFooterTap});
+
+  final List<Widget> children;
+  final String? footer;
+  final VoidCallback? onFooterTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final mm = context.mm;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ...meDivided(context, children),
+        if (footer != null)
+          InkWell(
+            onTap: onFooterTap,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+              child: Text(footer!, style: TextStyle(fontSize: MeowFont.caption, color: mm.t2)),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// 设置行：可选行首图标 + 标题（+ 副标题）+ 右侧的值 / 控件 / 箭头。
+class MeRow extends StatelessWidget {
+  const MeRow({
+    super.key,
+    required this.label,
+    this.subtitle,
+    this.subtitleColor,
+    this.subtitleMaxLines = 3,
+    this.leading,
+    this.value,
+    this.mono = false,
+    this.trailing,
+    this.chevron = false,
+    this.onTap,
+  });
+
+  final String label;
+  final String? subtitle;
+  final Color? subtitleColor;
+
+  /// 副标题最多几行（null = 不限，整句说明要完整显示时用）
+  final int? subtitleMaxLines;
+  final Widget? leading;
+  final String? value;
+  final bool mono;
+  final Widget? trailing;
+  final bool chevron;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final mm = context.mm;
+    final dense = MeDense.of(context);
+    final valueSize = dense ? MeowFont.caption : MeowFont.footnote;
+    return InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: dense ? 40 : 60),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(16, dense ? 4 : 10, dense ? 12 : 14, dense ? 4 : 10),
+          child: LayoutBuilder(
+            builder: (_, constraints) {
+              final title = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: dense ? MeowFont.footnote : MeowFont.body,
+                      fontWeight: dense ? FontWeight.w600 : FontWeight.w700,
+                      color: mm.t1,
+                    ),
+                  ),
+                  if (subtitle != null)
+                    Text(
+                      subtitle!,
+                      maxLines: subtitleMaxLines,
+                      // 不限行数时别设省略号：maxLines 为 null 时省略号会把整段截成一行
+                      overflow: subtitleMaxLines == null ? null : TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: dense ? MeowFont.caption2 : MeowFont.caption,
+                        color: subtitleColor ?? mm.t2,
+                      ),
+                    ),
+                ],
+              );
+              return Row(
+                children: [
+                  if (leading != null) ...[leading!, SizedBox(width: dense ? 12 : 14)],
+                  // 有值的行：标题按自身宽度排（最多占行宽六成），值占剩下的、放不下就省略——
+                  // 长选项（如测速地址）和放大字号都不会把标题挤成两行
+                  if (value == null)
+                    Expanded(child: title)
+                  else ...[
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.6),
+                      child: title,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        value!,
+                        maxLines: 1,
+                        softWrap: false,
+                        textAlign: TextAlign.end,
+                        overflow: TextOverflow.ellipsis,
+                        style: mono
+                            ? MeowFont.mono(size: valueSize, color: mm.t2)
+                            : TextStyle(fontSize: valueSize, color: mm.t2),
+                      ),
+                    ),
+                  ],
+                  if (trailing != null) ...[
+                    const SizedBox(width: 8),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.6),
+                      child: trailing,
+                    ),
+                  ],
+                  if (chevron) ...[
+                    const SizedBox(width: 8),
+                    Icon(Icons.chevron_right_rounded, color: mm.t2),
+                  ],
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 开关行：点整行切换；[onChanged] 为 null = 不可用。
+class MeSwitchRow extends StatelessWidget {
+  const MeSwitchRow({
+    super.key,
+    this.leading,
+    required this.label,
+    this.subtitle,
+    this.subtitleColor,
+    this.subtitleMaxLines = 3,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final Widget? leading;
+  final String label;
+  final String? subtitle;
+  final Color? subtitleColor;
+  final int? subtitleMaxLines;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final sw = Switch(value: value, onChanged: MeowHaptics.onSwitch(onChanged), materialTapTargetSize: MaterialTapTargetSize.shrinkWrap);
+    return MeRow(
+      leading: leading,
+      label: label,
+      subtitle: subtitle,
+      subtitleColor: subtitleColor,
+      subtitleMaxLines: subtitleMaxLines,
+      // 紧凑行里把开关缩到设计稿的 42×26
+      trailing: MeDense.of(context) ? SizedBox(height: 26, child: FittedBox(child: sw)) : sw,
+      onTap: onChanged == null ? null : () => onChanged!(!value),
+    );
+  }
+}
+
+/// 选项行：点开一个带勾选的菜单。
+class MePickerRow<T> extends StatelessWidget {
+  const MePickerRow({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.values,
+    required this.text,
+    required this.onChanged,
+  });
+
+  final String label;
+  final T value;
+  final List<T> values;
+  final String Function(T) text;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    // 整行可点，但面板只从行尾（值 + 箭头那一段）变形出来，行首的标题不动
+    return MeowMenuButton<T>(
+      width: 240,
+      alignEnd: true,
+      anchorWidth: 160,
+      fadeTrigger: false,
+      fromRadius: 12,
+      onSelected: onChanged,
+      entries: () => [for (final v in values) MeowMenuItem(v, text(v), checked: v == value)],
+      builder: (_, open) => MeRow(label: label, value: text(value), chevron: true, onTap: open),
+    );
+  }
+}
+
+/// 胶囊钮（M3）：次色容器底；[selected] = 主色实底。
+class MePill extends StatelessWidget {
+  const MePill({super.key, required this.label, required this.onTap, this.selected = false, this.height = 44});
+
+  final String label;
+  final VoidCallback? onTap;
+  final bool selected;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.cs;
+    final (bg, fg) = selected ? (cs.primary, cs.onPrimary) : (cs.secondaryContainer, cs.onSecondaryContainer);
+    return Material(
+      color: bg,
+      shape: const StadiumBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: height),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            // 只包住文字，不撑满父级给的宽高
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                style: TextStyle(fontSize: MeowFont.subheadline, fontWeight: FontWeight.w700, color: fg),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 列表型二级页（DNS 劫持 / 绕过 / 排除域名）里的一张条目卡：每条右侧一个删除钮；没有条目时显示 [empty]。
+class MeItemsCard extends StatelessWidget {
+  const MeItemsCard({
+    super.key,
+    this.title,
+    required this.items,
+    required this.onDelete,
+    this.subtitles,
+    this.empty = '暂无',
+  });
+
+  final String? title;
+  final List<String> items;
+
+  /// 与 [items] 等长的第二行文字（DNS 劫持的 IP）
+  final List<String>? subtitles;
+  final void Function(int index) onDelete;
+  final String empty;
+
+  @override
+  Widget build(BuildContext context) {
+    final mm = context.mm;
+    return MeSection(
+      title: title,
+      children: [
+        if (items.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+            child: Text(empty, style: TextStyle(fontSize: MeowFont.subheadline, color: mm.t2)),
+          ),
+        for (final (i, item) in items.indexed)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: MeowFont.mono(size: MeowFont.subheadline, color: mm.t1),
+                      ),
+                      if (subtitles != null)
+                        Text(
+                          subtitles![i],
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: MeowFont.mono(size: MeowFont.footnote, color: mm.t2),
+                        ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: '删除',
+                  icon: Icon(Icons.close_rounded, size: 18, color: mm.t2),
+                  onPressed: () => onDelete(i),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// 二级页里卡片下方的小字说明。
+class MeCaption extends StatelessWidget {
+  const MeCaption(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+    child: Text(text, style: TextStyle(fontSize: MeowFont.footnote, color: context.mm.t2, height: 1.45)),
+  );
+}
+
+/// 单行输入对话框；取消返回 null。
+Future<String?> mePrompt(
+  BuildContext context,
+  String title,
+  String initial, {
+  TextInputType? keyboard,
+  bool obscure = false,
+  String? helper,
+}) {
+  final c = TextEditingController(text: initial);
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      // 横屏弹键盘时高度不够：整体可滚，别把输入框压到按钮上
+      scrollable: true,
+      title: Text(title),
+      content: TextField(
+        controller: c,
+        autofocus: true,
+        keyboardType: keyboard,
+        obscureText: obscure,
+        decoration: InputDecoration(helperText: helper),
+        onSubmitted: (v) => Navigator.of(ctx).pop(v),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('取消')),
+        FilledButton(onPressed: () => Navigator.of(ctx).pop(c.text), child: const Text('确定')),
+      ],
+    ),
+  );
+}
