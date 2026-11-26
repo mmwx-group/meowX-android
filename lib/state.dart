@@ -626,6 +626,8 @@ class GlobalState {
         for (final key in const [
           'mode', 'proxies', 'proxy-groups', 'rules', 'priority-rules',
           'rule-providers', 'proxy-providers', 'sub-rules', 'dns', 'hosts', 'unified-delay', 'global-ua', 'ipv6',
+          // 「TCP 并发」开关：以前没写进隧道的运行配置，开了也不生效
+          'tcp-concurrent',
         ])
           if (clashConfig[key] != null && !(clashConfig[key] is Map && (clashConfig[key] as Map).isEmpty)) key: clashConfig[key],
         'selected-map': config.currentProfile?.selectedMap ?? {},
