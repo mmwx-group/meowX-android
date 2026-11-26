@@ -297,7 +297,12 @@ class _ConnectionsPageState extends ConsumerState<ConnectionsPage> {
                       final time = seconds is int ? DateTime.fromMillisecondsSinceEpoch(seconds * 1000).toLocal() : null;
                       return ListTile(
                         contentPadding: EdgeInsets.zero,
-                        title: Text([e['kind'], e['subject']].whereType<String>().where((s) => s.isNotEmpty).join(' · ')),
+                        // 一小时内同类同对象的事件合并成一条，count 是次数
+                        title: Text([
+                          e['kind'],
+                          e['subject'],
+                          if (e['count'] case final int n when n > 1) '$n 次',
+                        ].whereType<String>().where((s) => s.isNotEmpty).join(' · ')),
                         subtitle: time == null ? null : Text(time.toString().split('.').first),
                       );
                     },
