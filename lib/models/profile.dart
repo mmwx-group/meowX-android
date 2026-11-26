@@ -1,6 +1,7 @@
 // ignore_for_file: invalid_annotation_target
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:bett_box/clash/core.dart';
@@ -8,6 +9,7 @@ import 'package:bett_box/common/common.dart';
 import 'package:bett_box/meowx/config/subscription_headers.dart';
 import 'package:bett_box/meowx/config/subscription_meta.dart';
 import 'package:bett_box/meowx/state/mesh_whitelist.dart';
+import 'package:bett_box/meowx/state/selection_sync.dart';
 import 'package:bett_box/meowx/state/subscription_meta_store.dart';
 import 'package:bett_box/enum/enum.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
@@ -258,8 +260,22 @@ extension ProfileExtension on Profile {
       }
     }
     final file = await getFile();
+    // MeowX：节点只是改了名（主控把外部节点的剩余流量 / 天数拼在名字后面，用量一变名字就变）时，
+    // 把保存的选择跟着换成新名字，不然每更新一次订阅各组的选择就丢一次。见 renamedNodes
+    SelectedMap? remapped;
+    if (selectedMap.isNotEmpty && await file.exists()) {
+      try {
+        final previous = await file.readAsString();
+        final updated = content;
+        if (previous != updated) {
+          remapped = remapSelections(selectedMap, await Isolate.run(() => renamedNodes(previous, updated)));
+        }
+      } catch (e) {
+        commonPrint.log('remap selections after profile update failed: $e');
+      }
+    }
     await file.writeAsString(content);
-    return copyWith(lastUpdateDate: DateTime.now());
+    return copyWith(lastUpdateDate: DateTime.now(), selectedMap: remapped ?? selectedMap);
   }
 
   Future<List<String>> configWarnings() async {

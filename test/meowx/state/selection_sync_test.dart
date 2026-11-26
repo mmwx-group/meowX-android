@@ -60,6 +60,63 @@ void main() {
     expect(gone.currentSelected(null), '新节点');
   });
 
+  group('节点改名后认回同一个节点', () {
+    const before = '''
+mixed-port: 7890
+proxies:
+  - {name: "香港 398.22GB📊 26Days⏳", type: trojan, server: hk.example.com, port: 443, password: p}
+  - name: 东京
+    type: ss
+    server: jp.example.com
+    port: 8388
+    cipher: aes-128-gcm
+    password: p
+  - {name: 同机房 A, type: vless, server: dup.example.com, port: 443, uuid: a}
+  - {name: 同机房 B, type: vless, server: dup.example.com, port: 443, uuid: b}
+  - {name: 要下线的, type: ss, server: gone.example.com, port: 1, cipher: aes-128-gcm, password: p}
+proxy-groups:
+  - {name: 代理, type: select, proxies: [东京]}
+rules:
+  - MATCH,代理
+''';
+    const after = '''
+proxies:
+- {name: 新节点, type: trojan, server: new.example.com, port: 443, password: p}
+- {name: "香港 397.10GB📊 25Days⏳", type: trojan, server: hk.example.com, port: 443, password: p}
+- {name: 东京, type: ss, server: jp.example.com, port: 8388, cipher: aes-128-gcm, password: p}
+- {name: 同机房 甲, type: vless, server: dup.example.com, port: 443, uuid: a}
+- {name: 同机房 乙, type: vless, server: dup.example.com, port: 443, uuid: b}
+proxy-groups:
+- {name: 代理, type: select, proxies: [新节点]}
+rules: [MATCH,代理]
+''';
+
+    test('同一（类型, 服务器, 端口）只是名字变了：旧名对到新名；分不清的、没变的、下线的不动', () {
+      expect(renamedNodes(before, after), {'香港 398.22GB📊 26Days⏳': '香港 397.10GB📊 25Days⏳'});
+    });
+
+    test('保存的选择跟着换名；没有改名时返回 null', () {
+      final renames = renamedNodes(before, after);
+      expect(
+        remapSelections({'代理': '香港 398.22GB📊 26Days⏳', '流媒体': '东京', '自动': ''}, renames),
+        {'代理': '香港 397.10GB📊 25Days⏳', '流媒体': '东京', '自动': ''},
+      );
+      expect(remapSelections({'代理': '东京'}, renames), isNull);
+      expect(remapSelections({'代理': '东京'}, const {}), isNull);
+    });
+
+    test('旧名在新订阅里还在（换给了别的节点）、内容解析不了：不改', () {
+      const swapped = '''
+proxies:
+  - {name: 东京, type: trojan, server: hk.example.com, port: 443, password: p}
+  - {name: "香港 398.22GB📊 26Days⏳", type: ss, server: jp.example.com, port: 8388, cipher: aes-128-gcm, password: p}
+''';
+      expect(renamedNodes(before, swapped), isEmpty);
+      expect(renamedNodes(before, 'not: [yaml'), isEmpty);
+      expect(renamedNodes('rules: []', after), isEmpty);
+    });
+  });
+
   test('当前成员没变、自动组、新出现的组：都不动保存的选择', () {
     expect(
       syncSelectionsFromCore(
