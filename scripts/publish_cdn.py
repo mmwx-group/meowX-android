@@ -31,6 +31,7 @@ import subprocess
 import sys
 import tempfile
 import urllib.request
+import zipfile
 from pathlib import Path
 
 PUBLIC_BASE = 'https://dl.miaomiaowux.com'
@@ -96,6 +97,33 @@ def build_number() -> str:
     return m.group(1) if m else ''
 
 
+def download(run: str, work: Path) -> list[Path]:
+    """取这次运行的 MeowX-Rust-* 产物。安卓 APK 是不打包上传的（archive: false，产物名就是文件名），
+    gh run download 会把它当 zip 解开（APK 本身是 zip），所以经 API 逐个取：单文件产物原样保存，打包的才解压。"""
+    listing = subprocess.run(['gh', 'api', f'repos/{REPO}/actions/runs/{run}/artifacts', '--paginate',
+                              '--jq', '.artifacts[] | select(.expired | not) | "\\(.id) \\(.name)"'],
+                             check=True, text=True, capture_output=True).stdout.split('\n')
+    files = []
+    for line in filter(None, listing):
+        aid, name = line.split(' ', 1)
+        if not name.startswith('MeowX-Rust-'):
+            continue
+        raw = subprocess.run(['gh', 'api', f'repos/{REPO}/actions/artifacts/{aid}/zip'], check=True, capture_output=True).stdout
+        if classify(name):
+            out = work / name
+            out.write_bytes(raw)
+            files.append(out)
+        else:
+            d = work / name
+            d.mkdir()
+            zipped = work / f'{name}.zip'
+            zipped.write_bytes(raw)
+            with zipfile.ZipFile(zipped) as z:
+                z.extractall(d)
+            files += [p for p in d.rglob('*') if p.is_file()]
+    return files
+
+
 def merge(doc: dict, entries: list[dict], build: str, now: str) -> dict:
     """把本次的平台条目并进清单；比线上旧的拒绝（避免在老提交上重发把所有人「更新」回旧版）。"""
     platforms = doc.setdefault('platforms', {})
@@ -134,8 +162,7 @@ def main() -> None:
 
     work = Path(tempfile.mkdtemp(prefix='meowx-rust-cdn-'))
     if args.run:
-        subprocess.run(['gh', 'run', 'download', args.run, '-R', REPO, '-p', 'MeowX-Rust-*', '-D', str(work)], check=True)
-        files = [p for p in work.rglob('*') if p.is_file()]
+        files = download(args.run, work)
     else:
         files = [p for p in Path(args.dist).iterdir() if p.is_file()]
 
