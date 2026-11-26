@@ -310,12 +310,14 @@ class Request {
         options: Options(responseType: ResponseType.json),
       );
       final data = response.data;
+      // MeowX Rust 内核版读自己的条目（android-rust / windows-rust / linux-rust）。android / windows / linux
+      // 是 Go 内核版（meowC）的，那是另一个应用，读它会被「更新」成 Go 内核版。没有条目时当作没有新版
       final platform = system.isAndroid
-          ? 'android'
+          ? 'android-rust'
           : system.isWindows
-          ? 'windows'
+          ? 'windows-rust'
           : system.isLinux
-          ? 'linux'   // MeowX：latest.json 还没有 Linux 条目时取不到 → 当作没有新版
+          ? 'linux-rust'
           : null;
       if (data is! Map || platform == null) return null;
       final entry = (data['platforms'] as Map?)?[platform];

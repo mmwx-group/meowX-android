@@ -73,15 +73,15 @@ IDI_APP_ICON            ICON                    "resources\\app_icon.ico"
 #endif
 
 #ifdef BETTBOX_DEV
-#define APP_FILE_DESCRIPTION "MeowX Dev"
-#define APP_INTERNAL_NAME "meowx_dev"
-#define APP_ORIGINAL_FILENAME "MeowX.exe"
-#define APP_PRODUCT_NAME "MeowX Dev"
+#define APP_FILE_DESCRIPTION "MeowX Rust Dev"
+#define APP_INTERNAL_NAME "meowx_rust_dev"
+#define APP_ORIGINAL_FILENAME "MeowXRust.exe"
+#define APP_PRODUCT_NAME "MeowX Rust Dev"
 #else
-#define APP_FILE_DESCRIPTION "MeowX"
-#define APP_INTERNAL_NAME "meowx"
-#define APP_ORIGINAL_FILENAME "MeowX.exe"
-#define APP_PRODUCT_NAME "MeowX"
+#define APP_FILE_DESCRIPTION "MeowX Rust"
+#define APP_INTERNAL_NAME "meowx_rust"
+#define APP_ORIGINAL_FILENAME "MeowXRust.exe"
+#define APP_PRODUCT_NAME "MeowX Rust"
 #endif
 
 VS_VERSION_INFO VERSIONINFO

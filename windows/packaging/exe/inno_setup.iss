@@ -83,8 +83,9 @@ var
   i: Integer;
 begin
   SetArrayLength(RegistryKeys, 2);
-  RegistryKeys[0] := 'Software\com.miaomiaowux.app';
-  RegistryKeys[1] := 'Software\com.miaomiaowux\MeowX';
+  { 只清 MeowX Rust 自己的：Software\com.miaomiaowux\MeowX 等是 Go 内核版的，它可能也装着 }
+  RegistryKeys[0] := 'Software\MeowXRust';
+  RegistryKeys[1] := 'Software\com.miaomiaowux\MeowX Rust';
   
   for i := 0 to GetArrayLength(RegistryKeys)-1 do
   begin
@@ -101,8 +102,9 @@ begin
   AppDataPath := ExpandConstant('{userappdata}');
   
   SetArrayLength(UserDataPaths, 2);
-  UserDataPaths[0] := AppDataPath + '\com.miaomiaowux.app';
-  UserDataPaths[1] := AppDataPath + '\com.miaomiaowux\MeowX';
+  { 数据目录 = %APPDATA%\<CompanyName>\<ProductName>（Runner.rc）；com.miaomiaowux\MeowX 是 Go 内核版的，不动 }
+  UserDataPaths[0] := AppDataPath + '\com.miaomiaowux\MeowX Rust';
+  UserDataPaths[1] := AppDataPath + '\com.miaomiaowux\MeowX Rust Dev';
   
   for i := 0 to GetArrayLength(UserDataPaths)-1 do
   begin

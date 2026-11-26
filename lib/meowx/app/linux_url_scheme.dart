@@ -29,7 +29,7 @@ Future<void> registerAppImageUrlSchemes() async {
   if (base == null) return;
   try {
     final dir = Directory('$base/applications');
-    final file = File('${dir.path}/meowx-appimage.desktop');
+    final file = File('${dir.path}/meowx-rust-appimage.desktop');
     if (await file.exists() && await file.readAsString() == content) return;
     await dir.create(recursive: true);
     await file.writeAsString(content);
@@ -50,15 +50,15 @@ String? appImageUrlHandlerEntry(String appImage) {
   final mime = linuxUrlSchemes.map((s) => 'x-scheme-handler/$s;').join();
   return '[Desktop Entry]\n'
       'Type=Application\n'
-      'Name=MeowX\n'
-      'Comment=MeowX (AppImage) link handler\n'
+      'Name=MeowX Rust\n'
+      'Comment=MeowX Rust (AppImage) link handler\n'
       'TryExec=${_escapeString(appImage)}\n'
       'Exec=${_escapeString(_quoteExecArg(appImage))} %u\n'
-      'Icon=meowx\n'
+      'Icon=meowx-rust\n'
       'Terminal=false\n'
       'NoDisplay=true\n'
       'MimeType=$mime\n'
-      'StartupWMClass=com.miaomiaowux.app\n';
+      'StartupWMClass=com.miaomiaowux.app.rust\n';
 }
 
 /// Exec 里的一个参数：整个加双引号，引号里的 " ` $ \ 前面加反斜杠（Desktop Entry 规范「The Exec key」）。

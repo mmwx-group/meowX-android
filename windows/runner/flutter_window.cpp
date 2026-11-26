@@ -9,9 +9,9 @@
 #include "flutter/generated_plugin_registrant.h"
 
 #ifdef BETTBOX_DEV
-#define BETTBOX_REG_KEY L"Software\\BettboxDev"
+#define BETTBOX_REG_KEY L"Software\\MeowXRustDev"
 #else
-#define BETTBOX_REG_KEY L"Software\\Bettbox"
+#define BETTBOX_REG_KEY L"Software\\MeowXRust"
 #endif
 
 // TODO: Legacy cleanup routines to revert modified shortcuts/registry for users

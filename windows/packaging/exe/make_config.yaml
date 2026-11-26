@@ -1,11 +1,12 @@
 script_template: inno_setup.iss
-app_id: 3BC7304F-FAA1-476F-AD61-5D269C8B56A2
-app_name: MeowX
+# 和 Go 内核版（3BC7304F-…）不同：两个可以同时装，互不覆盖、互不卸载
+app_id: 67EEA7BD-AA46-4140-833B-4A4BB03D0418
+app_name: MeowX Rust
 publisher: miaomiaowu
-publisher_url: https://github.com/mmwx-group/meowC
-display_name: MeowX
-executable_name: MeowX.exe
-output_base_file_name: MeowX.exe
+publisher_url: https://app.meowx.net
+display_name: MeowX Rust
+executable_name: MeowXRust.exe
+output_base_file_name: MeowXRust.exe
 setup_icon_file: ..\windows\runner\resources\app_icon.ico
 locales:
   - lang: zh

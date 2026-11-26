@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:launch_at_startup/launch_at_startup.dart';
 
-import 'constant.dart';
+import 'identity.dart';
 import 'system.dart';
 
 class AutoLaunch {
@@ -12,7 +12,8 @@ class AutoLaunch {
 
   AutoLaunch._internal() {
     launchAtStartup.setup(
-      appName: appName,
+      // 不用 appName（MeowX）：Go 内核版的开机自启任务 / 自启项就叫这个名字
+      appName: AppIdentity.compactName,
       appPath: Platform.resolvedExecutable,
     );
   }
@@ -29,7 +30,7 @@ class AutoLaunch {
         final result = await Process.run('schtasks', [
           '/Query',
           '/TN',
-          appName,
+          AppIdentity.compactName,
         ]);
         return result.exitCode == 0;
       } catch (_) {
@@ -42,14 +43,14 @@ class AutoLaunch {
   Future<bool> enable() async {
     if (system.isWindows) {
       // 使用任务计划实现 Windows 开机自启动（管理员模式）
-      return await windows?.registerTask(appName) ?? false;
+      return await windows?.registerTask(AppIdentity.compactName) ?? false;
     }
     return await launchAtStartup.enable();
   }
 
   Future<bool> disable() async {
     if (system.isWindows) {
-      return await windows?.unregisterTask(appName) ?? false;
+      return await windows?.unregisterTask(AppIdentity.compactName) ?? false;
     }
     return await launchAtStartup.disable();
   }

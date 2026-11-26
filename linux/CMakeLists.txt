@@ -19,7 +19,8 @@ endif()
 
 # The unique GTK application identifier for this application. See:
 # https://wiki.gnome.org/HowDoI/ChooseApplicationID
-set(APPLICATION_ID "com.miaomiaowux.app")
+# 和 Go 内核版（com.miaomiaowux.app）不同：单实例、数据目录（~/.local/share/<应用 ID>）各管各的
+set(APPLICATION_ID "com.miaomiaowux.app.rust")
 if(_app_dev_found GREATER -1)
   set(APPLICATION_ID "${APPLICATION_ID}.dev")
 endif()

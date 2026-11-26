@@ -36,7 +36,7 @@ void main(List<String> arguments) async {
   final appVersion = versionMatch.group(1)!;
   print('App Version: $appVersion');
 
-  final outputBaseName = 'MeowX-$appVersion-windows-$desc-setup';
+  final outputBaseName = 'MeowX-Rust-$appVersion-windows-$desc-setup';
 
   // 2. Parse make_config.yaml
   final configFile = File('windows/packaging/exe/make_config.yaml');
@@ -57,7 +57,8 @@ void main(List<String> arguments) async {
   }
 
   // 4. Map variables for Inno Setup template
-  final taskName = isDev ? 'MeowX Dev' : 'MeowX';
+  // 和 App 里开机自启用的任务名一致（AppIdentity.compactName）
+  final taskName = isDev ? 'MeowXRustDev' : 'MeowXRust';
   
   // Format locales - resolve file paths to absolute to avoid Inno Setup relative path issues
   final packagingDir = path.absolute('windows/packaging/exe');
@@ -77,7 +78,7 @@ void main(List<String> arguments) async {
     'APP_ID': makeConfig['app_id'],
     'APP_NAME': makeConfig['app_name'],
     'APP_VERSION': appVersion,
-    'EXECUTABLE_NAME': makeConfig['executable_name'] ?? 'MeowX.exe',
+    'EXECUTABLE_NAME': makeConfig['executable_name'] ?? 'MeowXRust.exe',
     'DISPLAY_NAME': makeConfig['display_name'] ?? 'MeowX',
     'PUBLISHER_NAME': makeConfig['publisher'] ?? 'appshub.cc',
     'ARCH': arch == 'arm64' ? 'arm64' : 'x64',
