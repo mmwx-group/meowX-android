@@ -92,6 +92,18 @@ Future<void> proxyDelayTest(Proxy proxy, [String? testUrl]) async {
   appController.updateGroupsDebounce();   // MeowX：fallback / url-test 的当前节点随测速结果变化
 }
 
+/// MeowX：按名字测一个节点的延迟并记入延迟表（连上后自动测当前节点用），不动节点排序。
+Future<void> probeNodeDelay(String name, [String? testUrl]) async {
+  if (_isNonTestableProxyName(name)) return;
+  final appController = globalState.appController;
+  final state = appController.getProxyCardState(name);
+  if (state.proxyName.isEmpty) return;
+  final url = appController.getRealTestUrl(
+    state.testUrl.getSafeValue(testUrl ?? ''),
+  );
+  await _testProxyDelay(DelayTestTarget(name: state.proxyName, url: url));
+}
+
 Future<Delay> _testProxyDelay(DelayTestTarget target) {
   return _delayTestRequestPool.run(target, () async {
     final appController = globalState.appController;

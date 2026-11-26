@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bett_box/common/common.dart';
+import 'package:bett_box/common/delay_test.dart';
 import 'package:bett_box/enum/enum.dart';
 import 'package:bett_box/models/models.dart';
 import 'package:bett_box/providers/providers.dart';
@@ -58,6 +59,7 @@ class _MeowRootState extends ConsumerState<MeowRoot> {
   late final ProviderSubscription<(bool, String, bool)> _ggySub;
   late final ProviderSubscription<(bool, String, String, bool)> _akileSub;
   late final ProviderSubscription<bool> _batterySub;
+  late final ProviderSubscription<bool> _probeSub;
   final List<ProviderSubscription<Object?>> _wifiSubs = [];
   /// 安卓桌面小组件的数据同步（只 Android，见 state/home_widget.dart）
   late final HomeWidgetSync _homeWidget = HomeWidgetSync(ref);
@@ -159,6 +161,13 @@ class _MeowRootState extends ConsumerState<MeowRoot> {
         unawaited(Future<void>.delayed(const Duration(seconds: 2), maybePromptBatteryOptimization));
       }
     });
+    // 连上之后自动测一次当前节点（首页节点卡上的延迟）。以前只有手动测速和节点集的健康检查会写入延迟，
+    // 没有节点集的订阅连上后首页一直是「— ms」。打开 App 时代理已经在跑也测一次。
+    _probeSub = ref.listenManual(isRunningProvider, (prev, next) {
+      if (next && prev != true) {
+        unawaited(Future<void>.delayed(const Duration(milliseconds: 1500), _probeCurrentNode));
+      }
+    }, fireImmediately: true);
     if (system.isAndroid) _listenWifiSwitch();
     _homeWidget.start();
     // 喵窝：建出控制器（登录 / 启动后问主控能不能用；配置生效后叫醒内核里的喵窝节点）
@@ -271,11 +280,22 @@ class _MeowRootState extends ConsumerState<MeowRoot> {
     _ggySub.close();
     _akileSub.close();
     _batterySub.close();
+    _probeSub.close();
     for (final sub in _wifiSubs) {
       sub.close();
     }
     _homeWidget.stop();
     super.dispose();
+  }
+
+  /// 只测当前节点这一个：全部节点留给用户点「全部测速」，不在每次连接时替用户发几十个探测。
+  /// 已经有结果（内核健康检查推来的、或刚手动测过）就不再测。
+  Future<void> _probeCurrentNode() async {
+    if (!mounted || !ref.read(isRunningProvider)) return;
+    final node = ref.read(currentNodeProvider);
+    if (node == null || node.leaf.isEmpty) return;
+    if (ref.read(currentNodeDelayProvider) != null) return;
+    await probeNodeDelay(node.leaf, node.testUrl);
   }
 
   void _pushBettboxPage(PageLabel label) {
