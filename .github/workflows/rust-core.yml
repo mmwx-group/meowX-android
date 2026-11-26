@@ -1,0 +1,77 @@
+name: rust-core
+
+on:
+  push:
+    paths: ["android/rust-core/**", ".github/workflows/rust-core.yml"]
+  pull_request:
+    paths: ["android/rust-core/**", ".github/workflows/rust-core.yml"]
+
+concurrency:
+  group: rust-core-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: android/rust-core
+
+jobs:
+  test:
+    # 与本地开发机一致；Linux 下还会编进桌面端代码，那条路径由桌面构建覆盖
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: android/rust-core
+      - name: 单元测试
+        run: cargo test --locked
+      - name: 非测试代码不得跨 await 持有同步锁（数据面是多线程运行时）
+        run: cargo clippy --locked -- -D clippy::await_holding_lock
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: android/rust-core
+      - name: Android 目标编译检查
+        run: |
+          nd=$(ls -d "$ANDROID_NDK_LATEST_HOME"/toolchains/llvm/prebuilt/* | head -1)
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$nd/bin/aarch64-linux-android28-clang"
+          export CC_aarch64_linux_android="$nd/bin/clang" CXX_aarch64_linux_android="$nd/bin/clang++"
+          export AR_aarch64_linux_android="$nd/bin/llvm-ar"
+          export CFLAGS_aarch64_linux_android="--target=aarch64-linux-android28"
+          export CXXFLAGS_aarch64_linux_android="--target=aarch64-linux-android28"
+          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          cargo check --locked --target aarch64-linux-android
+
+  deny:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          manifest-path: android/rust-core/Cargo.toml
+
+  fuzz-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: android/rust-core/fuzz
+      - run: cargo install cargo-fuzz --locked
+      - name: 每个目标跑 60 秒
+        working-directory: android/rust-core/fuzz
+        run: |
+          for target in rule_line share_links config; do
+            cargo +nightly fuzz run "$target" -- -max_total_time=60 -rss_limit_mb=2048
+          done
