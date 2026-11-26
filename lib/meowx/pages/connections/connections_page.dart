@@ -1,5 +1,6 @@
 import '../../theme/card_surface.dart';
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:bett_box/clash/clash.dart';
 import 'package:bett_box/common/common.dart';
@@ -34,7 +35,7 @@ import 'conn_rule_card.dart';
 enum _Seg { connections, logs }
 
 /// 「已关闭」那份记录：放在页面外，页面重建 / 离开再回来都还在；断开代理、内核重启时清空。
-/// 只有动态页在轮询（页面可见、App 在前台）时才比得出谁关了，所以只记这段时间里关闭的。
+/// 打开「已关闭」时读取内核历史，也包含页面不可见时结束的连接。
 final _closedConnsProvider = Provider<ClosedConnections>((ref) {
   final closed = ClosedConnections();
   ref.listen(isRunningProvider, (prev, next) => closed.clear());
@@ -109,7 +110,13 @@ class _ConnectionsPageState extends ConsumerState<ConnectionsPage> {
   List<TrackerInfo> _conns = const [];
   String? _selectedId;
   Timer? _timer;
+  StreamSubscription<Map<String, Object?>>? _connectionEvents;
+  final _pendingActivity = <String, TrackerInfo?>{};
+  Map<String, TrackerInfo?>? _activityDuringPoll;
+  final _pendingClosed = <String, ClosedConnection>{};
+  Timer? _flushEvents;
   bool _polling = false;
+  int _session = 0;
 
   /// 进入本页后是否已拿到过一次快照（之前显示「加载中」而不是「暂无连接」）
   bool _loaded = false;
@@ -134,6 +141,9 @@ class _ConnectionsPageState extends ConsumerState<ConnectionsPage> {
   @override
   void initState() {
     super.initState();
+    if (widget.fetch == null) {
+      _connectionEvents = clashMessage.controller.stream.listen(_onConnectionEvent);
+    }
     _timer = Timer.periodic(const Duration(milliseconds: 1500), (_) => unawaited(_poll()));
     // 退到后台期间不拉（见 _poll）：回到前台立即补一次，不等定时器
     globalState.backgroundMode.addListener(_onBackgroundChanged);
@@ -145,6 +155,12 @@ class _ConnectionsPageState extends ConsumerState<ConnectionsPage> {
       }
     });
     ref.listenManual(isRunningProvider, (prev, next) {
+      _session++;
+      _pendingActivity.clear();
+      _activityDuringPoll?.clear();
+      _flushEvents?.cancel();
+      _flushEvents = null;
+      _pendingClosed.clear();
       _loaded = false;
       // 「已关闭」随之清空（见 _closedConnsProvider）；手上的旧快照不能拿来和新内核的比
       _polledAt = null;
@@ -153,6 +169,12 @@ class _ConnectionsPageState extends ConsumerState<ConnectionsPage> {
     });
     // 内核重启：连接 id 全换了，旧快照里的不是「关闭了」
     ref.listenManual(isRestartingCoreProvider, (prev, next) {
+      _session++;
+      _pendingActivity.clear();
+      _pendingClosed.clear();
+      _activityDuringPoll?.clear();
+      _flushEvents?.cancel();
+      _flushEvents = null;
       _polledAt = null;
       _polled.fire();
     });
@@ -165,6 +187,8 @@ class _ConnectionsPageState extends ConsumerState<ConnectionsPage> {
 
   @override
   void dispose() {
+    _flushEvents?.cancel();
+    _connectionEvents?.cancel();
     _timer?.cancel();
     globalState.backgroundMode.removeListener(_onBackgroundChanged);
     _search.dispose();
@@ -174,6 +198,119 @@ class _ConnectionsPageState extends ConsumerState<ConnectionsPage> {
   }
 
   bool get _visible => ref.read(meowTabProvider) == MeowTab.connections;
+
+  void _onConnectionEvent(Map<String, Object?> event) {
+    final kind = event['type'];
+    if (kind != 'request' && kind != 'meowConnectionClosed') return;
+    if (!mounted || !_visible || !ref.read(isRunningProvider) || connPollingPaused(
+      background: globalState.backgroundMode.value, desktop: system.isDesktop,
+      lifecycle: WidgetsBinding.instance.lifecycleState,
+    )) {
+      return;
+    }
+    final data = event['data'];
+    if (data is! Map<String, dynamic>) return;
+    final closing = kind == 'meowConnectionClosed';
+    if (closing ? data['closedAt'] is! String : data['connectionPhase'] != 'open') return;
+    final info = TrackerInfo.fromJson(data);
+    final activity = closing ? null : info;
+    _rememberActivity(_pendingActivity, info.id, activity);
+    final inFlight = _activityDuringPoll;
+    if (inFlight != null) _rememberActivity(inFlight, info.id, activity);
+    if (closing) {
+      _pendingClosed[info.id] = ClosedConnection(info, DateTime.parse(data['closedAt']).toLocal());
+      if (_pendingClosed.length > ClosedConnections.capacity) _pendingClosed.remove(_pendingClosed.keys.first);
+    }
+    _flushEvents ??= Timer(const Duration(milliseconds: 100), () {
+      _flushEvents = null;
+      if (!mounted) return;
+      _conns = _mergeActivity(_conns, _pendingActivity);
+      _pendingActivity.clear();
+      if (_pendingClosed.isNotEmpty) {
+        final history = _closed;
+        final rows = [
+          ..._pendingClosed.values.toList().reversed,
+          ...history.items.where((e) => !_pendingClosed.containsKey(e.info.id)),
+        ];
+        history.applySnapshot(rows.take(ClosedConnections.capacity).toList());
+        _pendingClosed.clear();
+      }
+      _polled.fire();
+    });
+  }
+
+  void _rememberActivity(Map<String, TrackerInfo?> events, String id, TrackerInfo? value) {
+    if (!events.containsKey(id) && events.length >= 4096) events.remove(events.keys.first);
+    events[id] = value;
+  }
+
+  // 快照提供字节数；取快照期间发生的开关事件决定哪些连接仍在列表里。
+  List<TrackerInfo> _mergeActivity(List<TrackerInfo> snapshot, Map<String, TrackerInfo?> changes) {
+    if (changes.isEmpty) return snapshot;
+    final rows = {for (final c in snapshot) c.id: c};
+    for (final entry in changes.entries) {
+      final opened = entry.value;
+      if (opened == null) {
+        rows.remove(entry.key);
+      } else {
+        rows.putIfAbsent(entry.key, () => opened);
+      }
+    }
+    return rows.values.toList();
+  }
+
+  Future<void> _showEventHistory() async {
+    final history = Future.sync(() async {
+      final raw = await clashCore.clashInterface.getCoreStatus(events: true);
+      final data = jsonDecode(raw) as Map;
+      return (data['events'] as List? ?? []).whereType<Map>().toList();
+    });
+    var query = '';
+    await showDialog<void>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('本机事件'),
+        content: SizedBox(
+          width: 420,
+          child: FutureBuilder<List<Map>>(
+            future: history,
+            builder: (_, snapshot) {
+              if (snapshot.hasError) return const Text('读取本机事件失败');
+              final events = snapshot.data;
+              if (events == null) return const Center(heightFactor: 2, child: CircularProgressIndicator());
+              if (events.isEmpty) return const Text('最近 7 天暂无事件');
+              return StatefulBuilder(builder: (context, setFilter) {
+                final rows = events.where((e) => [e['kind'], e['subject']]
+                    .whereType<String>().any((s) => s.toLowerCase().contains(query))).toList();
+                return Column(mainAxisSize: MainAxisSize.min, children: [
+                  TextField(
+                    decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: '搜索事件、节点或代理组'),
+                    onChanged: (value) => setFilter(() => query = value.trim().toLowerCase()),
+                  ),
+                  if (rows.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('没有匹配的事件')),
+                  if (rows.isNotEmpty) Flexible(child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: rows.length,
+                    itemBuilder: (_, i) {
+                      final e = rows[i];
+                      final seconds = e['at'];
+                      final time = seconds is int ? DateTime.fromMillisecondsSinceEpoch(seconds * 1000).toLocal() : null;
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text([e['kind'], e['subject']].whereType<String>().where((s) => s.isNotEmpty).join(' · ')),
+                        subtitle: time == null ? null : Text(time.toString().split('.').first),
+                      );
+                    },
+                  )),
+                ]);
+              });
+            },
+          ),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('关闭'))],
+      ),
+    );
+  }
 
   void _onBackgroundChanged() {
     if (!globalState.backgroundMode.value) unawaited(_poll());
@@ -208,15 +345,30 @@ class _ConnectionsPageState extends ConsumerState<ConnectionsPage> {
       return;
     }
     _polling = true;
+    final changes = _activityDuringPoll = <String, TrackerInfo?>{};
     try {
       // 经壳的 ConnStatsController 取：这份快照顺手更新连接计数，壳这段时间不再另拉一次
-      final list = await (widget.fetch ?? ref.read(connStatsProvider.notifier).fetchConnections)();
-      if (!mounted) return;
+      final session = _session;
+      final fetched = await (widget.fetch ?? ref.read(connStatsProvider.notifier).fetchConnections)();
+      if (!mounted || session != _session) return;
+      List<ClosedConnection>? history;
+      if (_closedMode && widget.fetch == null) {
+        history = await ref.read(connSourceProvider).closed();
+        if (!mounted || session != _session) return;
+      }
+      final list = _mergeActivity(fetched, changes);
       final now = DateTime.now();
       final ms = _polledAt == null ? 0 : now.difference(_polledAt!).inMilliseconds;
       // 上一轮有、这一轮没有 = 关闭了。中间隔了一段没拉（切到别的 Tab、退到后台、刚连上 / 内核重启）时，
       // 不知道是什么时候关的，只拿这一份当新的基准
-      if (_polledAt != null && !ref.read(isRestartingCoreProvider)) _closed.recordDiff(_conns, list, now);
+      if (history != null) {
+        final updated = changes.entries.where((e) => e.value == null).map((e) => e.key).toSet();
+        final newer = _closed.items.where((c) => updated.contains(c.info.id)).toList();
+        final known = newer.map((c) => c.info.id).toSet();
+        _closed.applySnapshot([...newer, ...history.where((c) => !known.contains(c.info.id))].take(ClosedConnections.capacity).toList());
+      } else if (_polledAt != null && !ref.read(isRestartingCoreProvider)) {
+        _closed.recordDiff(_conns, list, now);
+      }
       final old = {for (final c in _conns) c.id: c};
       // 上一份快照里没有的连接（新建的、刚回到本页的）速率记 0
       int rate(int cur, int? prev) => (prev == null || ms <= 0 || cur <= prev) ? 0 : (cur - prev) * 1000 ~/ ms;
@@ -238,6 +390,7 @@ class _ConnectionsPageState extends ConsumerState<ConnectionsPage> {
       }
     } catch (_) {
     } finally {
+      _activityDuringPoll = null;
       _polling = false;
     }
   }
@@ -247,6 +400,7 @@ class _ConnectionsPageState extends ConsumerState<ConnectionsPage> {
     return conns.where((c) {
       return c.metadata.host.toLowerCase().contains(q) ||
           c.metadata.sniffHost.toLowerCase().contains(q) ||
+          c.metadata.process.toLowerCase().contains(q) ||
           c.metadata.destinationIP.contains(q) ||
           c.chains.any((s) => s.toLowerCase().contains(q)) ||
           c.rule.toLowerCase().contains(q) ||
@@ -387,7 +541,12 @@ class _ConnectionsPageState extends ConsumerState<ConnectionsPage> {
             builder: (context, empty) => _PillButton(label: '全部关闭', color: mm.slow, onTap: empty ? null : _closeAll),
           )
         : _PillButton(label: '清空', color: mm.slow, onTap: () => ref.read(logsProvider.notifier).clearLogs());
-    final kindFilter = _KindFilter(value: _kind, compact: twoPane, onChanged: (k) => setState(() => _kind = k));
+    void selectKind(ActivityKind k) {
+      setState(() => _kind = k);
+      if (_closedMode && widget.fetch == null) unawaited(_poll());
+    }
+    final historyButton = IconButton(tooltip: '本机事件', icon: const Icon(Icons.history_rounded), onPressed: _showEventHistory);
+    final kindFilter = _KindFilter(value: _kind, compact: twoPane, onChanged: selectKind);
     final emptyText = _query.isNotEmpty
         ? '无匹配连接'
         : switch (_kind) {
@@ -416,7 +575,10 @@ class _ConnectionsPageState extends ConsumerState<ConnectionsPage> {
           builder: (context, _) {
             if (!_loaded) return loading;
             final (:items, sum: _) = _view(true);
-            if (items.isEmpty) return _Empty(icon: Icons.inbox_rounded, text: emptyText);
+            if (items.isEmpty) {
+              return _Empty(icon: Icons.inbox_rounded, text: emptyText,
+                onShowClosed: _kind == ActivityKind.all && _query.isEmpty ? () => selectKind(ActivityKind.closed) : null);
+            }
             // 分段清单（画布稿）：一条连接一行，左滑关闭
             return ListView.builder(
               padding: EdgeInsets.only(bottom: bottom),
@@ -478,6 +640,7 @@ class _ConnectionsPageState extends ConsumerState<ConnectionsPage> {
                   ),
                 ),
                 if (rowAction != null) ...[const SizedBox(width: 8), rowAction],
+                historyButton,
               ],
             ),
             const SizedBox(height: 12),
@@ -567,6 +730,7 @@ class _ConnectionsPageState extends ConsumerState<ConnectionsPage> {
                   const SizedBox(width: 8),
                   Expanded(child: search),
                   if (rowAction != null) ...[const SizedBox(width: 8), rowAction],
+                  historyButton,
                 ],
               ),
             ),
@@ -816,7 +980,8 @@ class _PillButton extends StatelessWidget {
 }
 
 class _Empty extends StatelessWidget {
-  const _Empty({required this.icon, required this.text});
+  const _Empty({required this.icon, required this.text, this.onShowClosed});
+  final VoidCallback? onShowClosed;
   final IconData icon;
   final String text;
 
@@ -832,6 +997,7 @@ class _Empty extends StatelessWidget {
             Icon(icon, size: 40, color: mm.t3),
             const SizedBox(height: 10),
             Text(text, textAlign: TextAlign.center, style: TextStyle(fontSize: MeowFont.subheadline, color: mm.t2)),
+            if (onShowClosed != null) TextButton(onPressed: onShowClosed, child: const Text('查看已关闭的连接')),
           ],
         ),
       ),
@@ -1322,12 +1488,17 @@ class _ConnDetail extends StatelessWidget {
     final inbound = _inboundOf(c);
     final facts = <(String, String)>[
       ('网络', c.metadata.network.toUpperCase()),
+      if (c.metadata.process.isNotEmpty) ('应用', c.metadata.process),
       if (inbound.isNotEmpty) ('入站', '$inbound${c.metadata.inboundName.isEmpty ? '' : ' · ${c.metadata.inboundName}'}'),
       ('主机', '${_hostOf(c)}:${c.metadata.destinationPort}'),
       // 嗅探到的域名与 DNS 映射的域名不同时两个都列出来：规则按前者（主机）匹配
       if (c.metadata.sniffHost.isNotEmpty && c.metadata.host.isNotEmpty && c.metadata.host != c.metadata.sniffHost)
         ('DNS 映射', c.metadata.host),
       if (c.metadata.destinationIP.isNotEmpty && _ruleHostOf(c).isNotEmpty) ('目标 IP', c.metadata.destinationIP),
+      if (c.transportMs case final ms?) ('建立传输', '$ms ms'),
+      if (c.dnsQueries.isNotEmpty) ('关联 DNS 查询', c.dnsQueries.join('\n')),
+      if (c.firstReplyMs case final ms?) ('首个回包', '$ms ms'),
+      if (c.closeReason.isNotEmpty) ('结束原因', c.closeReason),
       if (closedAt case final at?) ...[
         ('用时', fmtClosedDuration(ClosedConnection(c, at).duration)),
         ('关闭于', fmtClockTime(at)),

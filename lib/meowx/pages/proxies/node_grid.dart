@@ -239,6 +239,7 @@ class NodeSliverGrid extends ConsumerWidget {
 
 /// 节点的副标题：协议（+ 版本）· 安全性；内置出站（直连 / 拒绝）写用途；成员是代理组写「代理组 · 类型」。
 String nodeSubtitle(Proxy proxy, ProxyMeta? meta, MeowTokens mm) {
+  if (proxy.type == 'Unavailable') return '不可用 · 订阅节点配置不受支持';
   final builtin = builtinSubtitle(proxy.name);
   if (builtin != null) return builtin;
   if (isGroupType(proxy.type)) return '${S.nestedGroup} · ${groupBadge(proxy.type, mm).label}';

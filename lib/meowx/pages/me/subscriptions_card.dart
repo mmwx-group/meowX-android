@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
+
+import 'package:bett_box/clash/clash.dart';
 import 'package:collection/collection.dart';
 
 import 'package:bett_box/common/common.dart';
@@ -24,7 +27,7 @@ import '../../theme/tokens.dart';
 import 'me_kit.dart';
 import 'settings_rows.dart' show SyncRows;
 
-enum _ProfileAction { refresh, rename, view, delete }
+enum _ProfileAction { refresh, rename, view, diagnostics, delete }
 
 /// 订阅卡：本机的配置档（当前档展开显示用量，点其它档 = 切换；内置直连档恒在末尾）
 /// + 账户下的订阅（单独一组、带刷新钮；点 = 已下载的直接切换，没下载的下载并切换）+ 导入入口。[compact] = 宽屏第 1 列里的小一号，导入钮在卡片底部。
@@ -76,6 +79,7 @@ class _SubscriptionsCardState extends ConsumerState<SubscriptionsCard> {
     if (p.url.isNotEmpty) const MeowMenuItem(_ProfileAction.refresh, '刷新'),
     if (!isDirectProfile(p.id)) const MeowMenuItem(_ProfileAction.rename, '重命名'),
     const MeowMenuItem(_ProfileAction.view, '查看配置'),
+    const MeowMenuItem(_ProfileAction.diagnostics, '配置诊断'),
     if (!isDirectProfile(p.id)) MeowMenuItem(_ProfileAction.delete, '删除', color: context.mm.slow),
   ];
 
@@ -94,6 +98,33 @@ class _SubscriptionsCardState extends ConsumerState<SubscriptionsCard> {
           // setProfile 与 appController.setProfile 同一句，重名会自动加后缀
           final latest = ref.read(profilesProvider).getProfile(p.id);
           if (latest != null) ref.read(profilesProvider.notifier).setProfile(latest.copyWith(label: name));
+        case _ProfileAction.diagnostics:
+          final active = p.id == ref.read(currentProfileIdProvider);
+          final status = active ? jsonDecode(await clashCore.clashInterface.getCoreStatus()) as Map : const {};
+          final warnings = (await p.configWarnings()).toSet();
+          final effective = {
+            for (final w in (status['profile-warnings'] as List? ?? []).whereType<Map>()) "${w['node']}：${w['message']}",
+          }..removeAll(warnings);
+          final failures = (status['failureJournal'] as List?) ?? const [];
+          if (!mounted) return;
+          await showDialog<void>(
+            context: context,
+            builder: (dialogContext) => AlertDialog(
+              title: const Text('配置诊断'),
+              content: SingleChildScrollView(
+                child: SelectableText([
+                  if (warnings.isEmpty && effective.isEmpty) '当前配置未报告兼容性警告。',
+                  if (warnings.isNotEmpty) '订阅原文',
+                  ...warnings,
+                  if (effective.isNotEmpty) '运行配置（含本机设置）',
+                  ...effective,
+                  if (failures.isNotEmpty) '\n本机故障记录',
+                  for (final f in failures) "${f['kind']} · ${f['count']} 次 · ${f['last']}",
+                ].join('\n')),
+              ),
+              actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('关闭'))],
+            ),
+          );
         case _ProfileAction.view:
           final content = await (await p.getFile()).readAsString();
           await ensureEditorRuntime();   // 编辑器的 Rust 库按需加载，进页面前等它就绪

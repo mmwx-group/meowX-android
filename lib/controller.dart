@@ -442,6 +442,18 @@ class AppController {
   Future<void> addProfile(Profile profile) async {
     _ref.read(profilesProvider.notifier).setProfile(profile);
     _ref.read(currentProfileIdProvider.notifier).value = profile.id;
+    List<String> warnings;
+    try {
+      warnings = await profile.configWarnings();
+    } catch (_) {
+      globalState.showNotifier('订阅已导入，暂时无法读取配置诊断');
+      return;
+    }
+    if (warnings.isNotEmpty) {
+      globalState.showNotifier('订阅已导入，有 ${warnings.length} 条配置提示', actionLabel: '查看', onAction: () {
+        globalState.showMessage(title: '配置诊断', message: TextSpan(text: warnings.join('\n')), cancelable: false);
+      });
+    }
   }
 
   Future<void> deleteProfile(String id) async {
@@ -488,6 +500,9 @@ class AppController {
       if (profile.id == _ref.read(currentProfileIdProvider)) {
         applyProfileDebounce(silence: true);
       }
+    } catch (_) {
+      try { await clashCore.clashInterface.subscriptionRefreshFailed(); } catch (_) {}
+      rethrow;
     } finally {
       _updatingProfileIds.remove(profile.id);
     }

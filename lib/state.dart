@@ -615,6 +615,8 @@ class GlobalState {
       // The Rust VPN answers DNS on its dedicated /32.
       final rust = <String, dynamic>{
         'android-dns-port': 10053,
+        if (clashConfig['tun'] case final Map tun)
+          'tun': {'disable-icmp-forwarding': tun['disable-icmp-forwarding'] ?? false},
         // The remaining global TLS keys configure the app's inbound listeners.
         if (clashConfig['tls'] case final Map tls)
           'tls': {

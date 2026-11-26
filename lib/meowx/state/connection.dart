@@ -14,6 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/meow_tab.dart';
 import '../app/window_controls.dart' show isLinuxDesktop;
+import 'closed_connections.dart';
 import 'log_source.dart';
 import 'meow_settings.dart';
 import 'status.dart';
@@ -221,6 +222,16 @@ class ConnSource {
 
   /// 完整列表：动态页、宽屏首页的「活跃连接」卡要逐条显示。
   Future<List<TrackerInfo>> list() => clashCore.getConnections();
+
+  Future<List<ClosedConnection>?> closed() async {
+    final raw = await clashCore.clashInterface.getConnections(closed: true);
+    if (raw.isEmpty) return null;
+    return Isolate.run(() {
+      final entries = jsonDecode(raw)['closedConnections'];
+      if (entries is! List) return null;
+      return [for (final row in entries) ClosedConnection(TrackerInfo.fromJson(row), DateTime.parse(row['closedAt']).toLocal())];
+    });
+  }
 
   /// 只要三个计数（壳自己轮询时）：解析和计数都在后台 isolate 里做完，回到 UI 线程的只有三个整数，
   /// 不把 N 个 TrackerInfo 建出来再搬回主堆。

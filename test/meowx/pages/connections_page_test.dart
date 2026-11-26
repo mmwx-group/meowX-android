@@ -1,4 +1,7 @@
+import 'package:bett_box/meowx/state/closed_connections.dart';
 import 'dart:async';
+import 'dart:convert';
+import 'package:bett_box/clash/message.dart';
 
 import 'package:bett_box/common/common.dart';
 import 'package:bett_box/enum/enum.dart';
@@ -89,6 +92,14 @@ class _Source extends ConnSource {
   }
 }
 
+class _HistorySource extends _Source {
+  @override
+  Future<List<TrackerInfo>> list() async => [];
+
+  @override
+  Future<List<ClosedConnection>?> closed() async => [ClosedConnection(_conns.first, DateTime.now())];
+}
+
 /// 按给定窗口尺寸与文字缩放把页面摆出来（溢出会作为异常让用例失败）。
 Future<void> _pump(
   WidgetTester tester, {
@@ -150,6 +161,21 @@ ScrollPosition _logScroll(WidgetTester tester) =>
     tester.state<ScrollableState>(find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable))).position;
 
 void main() {
+  testWidgets('活动页从内核事件显示新连接并及时移除短连接', (tester) async {
+    final source = _HistorySource();
+    await _pump(tester, size: const Size(390, 844), wide: false, twoPane: false, source: source);
+    final info = _conn('live-99', 'live-events.test', ['DIRECT']);
+    final data = jsonDecode(jsonEncode(info)) as Map<String, dynamic>;
+    clashMessage.controller.add({'type': 'request', 'data': {...data, 'connectionPhase': 'open'}});
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 110));
+    expect(find.textContaining('live-events.test'), findsWidgets);
+    clashMessage.controller.add({'type': 'meowConnectionClosed', 'data': {...data, 'closedAt': DateTime.now().toIso8601String()}});
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 110));
+    expect(find.textContaining('live-events.test'), findsNothing);
+  });
+
   testWidgets('手机：标题 / 分段 / 搜索行 + 类型筛选 / 连接卡片，1.4 倍字号不溢出；点行弹出详情', (tester) async {
     await _pump(tester, size: const Size(360, 780), wide: false, twoPane: false, bottomInset: 96);
 
@@ -414,6 +440,14 @@ void main() {
     expect(find.text('github.com:443'), findsNothing);
     expect(tester.widget(find.byType(PageTitle)), same(title));
     expect(tester.widget(find.byType(TextField)), same(field));
+  });
+
+  testWidgets('回到动态时已经没有活动连接，仍可查看后台完成的连接', (tester) async {
+    await _pump(tester, size: const Size(412, 892), wide: false, twoPane: false, source: _HistorySource());
+    await tester.tap(find.text('查看已关闭的连接'));
+    await tester.pump();
+    expect(find.textContaining(_conns.first.metadata.host), findsOneWidget);
+    expect(find.byTooltip('关闭连接'), findsNothing);
   });
 
   testWidgets('已关闭：轮询里消失的与手动关的入列（新的在前），行上是用时与关闭时刻、没有关闭按钮；日志按全部', (tester) async {

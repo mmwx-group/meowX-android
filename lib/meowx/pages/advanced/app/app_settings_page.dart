@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../state/connection.dart';
 import '../../me/me_kit.dart';
+import 'traffic_history.dart';
 
 /// 应用设置（原 Bettbox「工具 › 应用程序」，`ApplicationSettingView`）：各开关读写原样（[appSettingProvider]，
 /// 标题按钮在 [vpnSettingProvider]）。和「我的」页重复的不再放：
@@ -85,6 +86,8 @@ class AppSettingsPage extends ConsumerWidget {
               value: app.closeConnections,
               onChanged: (v) => setting.updateState((s) => s.copyWith(closeConnections: v)),
             ),
+            MeRow(label: '历史流量', subtitle: '最近 30 天的应用、节点与网络用量', chevron: true,
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const TrafficHistoryPage()))),
             MeSwitchRow(
               label: '代理流量统计',
               subtitle: '开启后将只统计代理流量',

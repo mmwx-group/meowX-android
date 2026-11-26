@@ -13,7 +13,7 @@ class ClosedConnection {
   }
 }
 
-/// 动态页「已关闭」：最近关闭的 [capacity] 条连接，新的在前。内核只给活动连接，关没关由客户端比两轮快照得出。
+/// 动态页「已关闭」：最近关闭的 [capacity] 条连接，新的在前。
 class ClosedConnections {
   static const capacity = 50;
 
@@ -52,6 +52,17 @@ class ClosedConnections {
     final next = [for (final c in fresh) ClosedConnection(c, now), ..._items];
     _set(next.length > capacity ? next.sublist(0, capacity) : next);
     return fresh.length;
+  }
+
+  /// 内核在连接结束时保存了最终计数和时间，覆盖页面轮询得到的估计值。
+  void applySnapshot(List<ClosedConnection> rows) {
+    if (rows.length == _items.length && rows.indexed.every((pair) {
+      final old = _items[pair.$1];
+      final row = pair.$2;
+      return old.info.id == row.info.id && old.closedAt == row.closedAt &&
+          old.info.upload == row.info.upload && old.info.download == row.info.download;
+    })) return;
+    _set(rows);
   }
 
   void clear() {

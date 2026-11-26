@@ -96,6 +96,14 @@ void main() {
       expect(auto.testUrl, 'https://test.example/204');
     });
 
+    test('订阅更新后保留不可用的手选节点，provider 元数据不能将其重新启用', () {
+      final proxies = _proxies()..['香港 01'] = _node('香港 01', 'Unavailable');
+      final providers = jsonEncode([{'name': 'air', 'proxies': [_node('香港 01', 'Vless')]}]);
+      final group = parseGroupsSnapshot(_envelope(proxies), providersRaw: providers).groups[1];
+      expect(group.now, '香港 01');
+      expect(group.all.singleWhere((node) => node.name == group.now).type, 'Unavailable');
+    });
+
     test('同一个节点在各组里是同一个 Proxy 实例', () {
       final groups = parseGroupsSnapshot(_envelope(_proxies())).groups;
       Proxy pick(Group g) => g.all.firstWhere((p) => p.name == '香港 01');

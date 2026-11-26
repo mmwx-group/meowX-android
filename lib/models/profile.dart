@@ -262,6 +262,16 @@ extension ProfileExtension on Profile {
     return copyWith(lastUpdateDate: DateTime.now());
   }
 
+  Future<List<String>> configWarnings() async {
+    final file = await getFile();
+    final result = await clashCore.clashInterface.validateConfig(
+      await file.readAsString(), ageSecretKey: ageSecretKey, withWarnings: true,
+    );
+    if (result.isEmpty) return []; // Older cores only return validation errors.
+    if (!result.startsWith('[')) return [result];
+    return (jsonDecode(result) as List).whereType<Map>().map((w) => "${w['node']}：${w['message']}").toList();
+  }
+
   Future<Profile> saveFileWithString(String value) async {
     String content = value;
     final key = ageSecretKey;

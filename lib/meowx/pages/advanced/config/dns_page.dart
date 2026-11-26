@@ -228,7 +228,7 @@ class _FakeIpRangeV6Row extends ConsumerWidget {
   }
 }
 
-/// FakeIP 过滤模式：只给黑名单 / 白名单两项（配置里读到的「规则」仍能显示）。
+/// FakeIP 过滤模式与订阅中可用的三种写法一致。
 class _FakeIpFilterModeRow extends ConsumerWidget {
   const _FakeIpFilterModeRow();
 
@@ -238,7 +238,7 @@ class _FakeIpFilterModeRow extends ConsumerWidget {
     return CcPickerRow<FilterMode>(
       label: 'FakeIP 过滤模式',
       value: mode,
-      values: const [FilterMode.blacklist, FilterMode.whitelist],
+      values: FilterMode.values,
       text: (v) => switch (v) {
         FilterMode.blacklist => '黑名单',
         FilterMode.whitelist => '白名单',
@@ -323,14 +323,18 @@ class _DnsListRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final count = ref.watch(patchClashConfigProvider.select((s) => field.read(s.dns).length));
+    final ruleMode = field == _DnsList.fakeIpFilter &&
+        ref.watch(patchClashConfigProvider.select((s) => s.dns.fakeIpFilterMode == FilterMode.rule));
     return CcLinkRow(
       label: field.label,
-      subtitle: field.subtitle,
+      subtitle: ruleMode ? '按顺序匹配，首条命中生效' : field.subtitle,
       value: '$count 条',
       onTap: () => mePush(
         context,
         CcListPage(
           title: field.label,
+          caption: ruleMode ? '每条规则以 real-ip 或 fake-ip 结尾。未命中时使用 Fake-IP。' : null,
+          hint: ruleMode ? 'DOMAIN-SUFFIX,lan,real-ip' : null,
           watch: (ref) => ref.watch(patchClashConfigProvider.select((s) => field.read(s.dns))),
           onChange: (ref, items) => _patch(ref).updateState((s) => field.write(s, items)),
         ),

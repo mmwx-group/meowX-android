@@ -39,7 +39,9 @@ enum GroupType {
   Selector,
   URLTest,
   Fallback,
-  LoadBalance;
+  LoadBalance,
+  Relay,
+  Smart;
 
   static GroupType parseProfileType(String type) {
     return switch (type) {
@@ -47,6 +49,8 @@ enum GroupType {
       'select' => Selector,
       'fallback' => Fallback,
       'load-balance' => LoadBalance,
+      'relay' => Relay,
+      'smart' => Smart,
       String() => throw UnimplementedError(),
     };
   }
@@ -59,7 +63,7 @@ extension GroupTypeExtension on GroupType {
       GroupType.values.map((e) => e.toString().split('.').last).toList();
 
   bool get isComputedSelected {
-    return [GroupType.URLTest, GroupType.Fallback].contains(this);
+    return [GroupType.URLTest, GroupType.Fallback, GroupType.LoadBalance, GroupType.Smart].contains(this);
   }
 
   static GroupType? getGroupType(String value) {
@@ -257,6 +261,7 @@ enum ActionMethod {
   getMode,
   parseExternalProviderContent,
   getCoreStatus,
+  subscriptionRefreshFailed,
 
   /// MeowX：po0 客户端 IP 加白上报（核心直连 POST）
   meowPo0Report,

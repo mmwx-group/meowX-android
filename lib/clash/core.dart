@@ -72,6 +72,8 @@ GroupsSnapshot parseGroupsSnapshot(
         final proxyMap = Map<String, dynamic>.from(proxy);
         final name = proxyMap['name'];
         if (name != null) {
+          final active = allProxies[name];
+          if (active is Map && active['type'] == 'Unavailable') continue;
           allProxies[name] = proxyMap;
           final suffix = '[$providerName]';
           if (!name.endsWith(suffix)) {

@@ -18,7 +18,7 @@ mixin ClashInterface {
 
   Future<bool> forceGc({bool forceFreeOSMemory = false});
 
-  FutureOr<String> validateConfig(String data, {String? ageSecretKey});
+  FutureOr<String> validateConfig(String data, {String? ageSecretKey, bool withWarnings = false});
 
   FutureOr<String> decryptAgeConfig(String data, String ageSecretKey);
 
@@ -66,7 +66,8 @@ mixin ClashInterface {
 
   FutureOr<String> getMemory();
 
-  FutureOr<String> getCoreStatus();
+  FutureOr<String> getCoreStatus({bool events = false, bool trafficHistory = false});
+  FutureOr<bool> subscriptionRefreshFailed();
 
   FutureOr<void> resetTraffic();
 
@@ -76,7 +77,7 @@ mixin ClashInterface {
 
   Future<bool> crash();
 
-  FutureOr<String> getConnections();
+  FutureOr<String> getConnections({bool closed = false});
 
   FutureOr<bool> closeConnection(String id);
 
@@ -290,8 +291,9 @@ abstract class ClashHandlerInterface with ClashInterface {
   }
 
   @override
-  FutureOr<String> validateConfig(String data, {String? ageSecretKey}) {
+  FutureOr<String> validateConfig(String data, {String? ageSecretKey, bool withWarnings = false}) {
     final params = {
+      if (withWarnings) 'with-warnings': true,
       'data': data,
       'age-secret-key': ageSecretKey ?? '',
     };
@@ -419,8 +421,8 @@ abstract class ClashHandlerInterface with ClashInterface {
   }
 
   @override
-  FutureOr<String> getConnections() {
-    return invoke<String>(method: ActionMethod.getConnections);
+  FutureOr<String> getConnections({bool closed = false}) {
+    return invoke<String>(method: ActionMethod.getConnections, data: closed ? {'closed': true} : null);
   }
 
   @override
@@ -502,8 +504,11 @@ abstract class ClashHandlerInterface with ClashInterface {
   }
 
   @override
-  FutureOr<String> getCoreStatus() {
-    return invoke<String>(method: ActionMethod.getCoreStatus);
+  FutureOr<bool> subscriptionRefreshFailed() => invoke<bool>(method: ActionMethod.subscriptionRefreshFailed);
+
+  @override
+  FutureOr<String> getCoreStatus({bool events = false, bool trafficHistory = false}) {
+    return invoke<String>(method: ActionMethod.getCoreStatus, data: events ? '{"events":true}' : trafficHistory ? '{"traffic-history":true}' : null);
   }
 
   @override

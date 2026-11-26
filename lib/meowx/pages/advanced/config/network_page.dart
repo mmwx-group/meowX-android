@@ -217,7 +217,7 @@ class _IcmpForwardingRow extends ConsumerWidget {
     final icmpForwarding = ref.watch(patchClashConfigProvider.select((s) => !s.tun.disableIcmpForwarding));
     return MeSwitchRow(
       label: 'ICMP 转发',
-      subtitle: '开启后将支持 ICMP Ping',
+      subtitle: '开启后转发 Ping，关闭时由本机应答',
       value: icmpForwarding,
       onChanged: (v) async {
         _patch(ref).updateState((s) => s.copyWith.tun(disableIcmpForwarding: !v));
