@@ -1,0 +1,295 @@
+name: build
+
+# MeowX Rust 内核版的安装包：Android（arm64）、Windows（x64 安装包 + 便携版）、Linux（deb + AppImage，amd64 / arm64）。
+# 打 tag（v*）或手动触发（workflow_dispatch 要求本文件在默认分支上）。产物只上传为 Actions artifacts，
+# 推 CDN（dl.miaomiaowux.com/meowx/rust/，latest.json 的 android-rust / windows-rust / linux-rust 条目）在本机做。
+#
+# 和 Go 内核版（meowC）是两个独立的应用：包名 / 安装身份不同，文件名以 MeowX-Rust- 开头。
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: '构建哪一端'
+        type: choice
+        default: all
+        options: [all, android, windows, linux]
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  FLUTTER_VERSION: '3.44.9'
+  GO_VERSION: '1.26.10'
+  NDK_VERSION: '28.2.13676358'
+  # 正式签名证书（~/.config/meowx/android-rust-release.jks）的 SHA-256。Gradle 找不到密钥时会静默退回调试签名，
+  # 这里对不上就让构建失败，免得调试签名的包被发出去（之后的正式包就再也装不上去了）
+  RELEASE_CERT_SHA256: '5469c5e31d40798421f7f14d823246d178631ff0de989ad1260cf2c50e338353'
+  GRADLE_OPTS: -Dorg.gradle.vfs.watch=false
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  android:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'android' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: 'gradle'
+
+      - name: Setup Golang
+        uses: actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+
+      - name: Setup Android SDK packages
+        run: |
+          yes | "${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" --install "ndk;${NDK_VERSION}" "platforms;android-35" >/dev/null
+          echo "ANDROID_HOME=${ANDROID_SDK_ROOT}" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=${ANDROID_SDK_ROOT}/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+
+      - name: Setup Keystore
+        env:
+          KEYSTORE: ${{ secrets.KEYSTORE }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          [ -n "$KEYSTORE" ] || { echo "缺少 KEYSTORE secret，不能出正式签名的包" >&2; exit 1; }
+          echo "$KEYSTORE" | base64 --decode > android/app/keystore.jks
+          {
+            echo "keyAlias=$KEY_ALIAS"
+            echo "storePassword=$STORE_PASSWORD"
+            echo "keyPassword=$KEY_PASSWORD"
+          } >> android/local.properties
+
+      - name: Build Rust core (aar)
+        run: bash android/rust-core/build.sh
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+          cache-key: flutter-android-${{ hashFiles('**/pubspec.lock') }}
+
+      - name: Build APK
+        run: |
+          flutter pub get
+          flutter build apk --release --target-platform android-arm64 \
+            --dart-define=APP_ENV=stable --dart-define=APP_ASSET_SUFFIX=android-arm64-v8a.apk
+
+      - name: Check signature and rename
+        run: |
+          ver=$(sed -nE 's/^version:[[:space:]]*([^+[:space:]]+).*/\1/p' pubspec.yaml)
+          apk=build/app/outputs/flutter-apk/app-release.apk
+          apksigner=$(ls -d "${ANDROID_SDK_ROOT}"/build-tools/*/apksigner | sort -V | tail -1)
+          "$apksigner" verify --print-certs "$apk" | tee signer.txt
+          got=$(sed -nE 's/.*certificate SHA-256 digest: ([0-9a-f]+).*/\1/p' signer.txt | head -1)
+          [ "$got" = "$RELEASE_CERT_SHA256" ] || { echo "签名证书不是正式密钥：$got" >&2; exit 1; }
+          mkdir -p dist
+          cp "$apk" "dist/MeowX-Rust-$ver-android-arm64-v8a.apk"
+          ls -la dist
+
+      - name: Upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: MeowX-Rust-android-arm64-v8a
+          path: ./dist/*
+          archive: false
+          overwrite: true
+
+  windows:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'windows' }}
+    runs-on: windows-2022
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    env:
+      ARCH: amd64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Enable Git long paths
+        run: git config --global core.longpaths true
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      # BoringSSL（boring-sys）在 Windows x64 上用 NASM 编汇编
+      - name: Setup NASM
+        uses: ilammy/setup-nasm@v1
+
+      - name: Setup Golang
+        uses: actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+          cache-key: flutter-windows-${{ hashFiles('**/pubspec.lock') }}
+
+      # CMake（cmake/RustCore.cmake）在 flutter build 里顺带编 Rust 内核和 meowx-tun
+      - name: Build MeowX Rust (Windows)
+        shell: pwsh
+        run: |
+          flutter pub get
+          flutter build windows --release "--dart-define=APP_ENV=stable" "--dart-define=APP_ASSET_SUFFIX=windows-$env:ARCH-setup.exe"
+
+      - name: Package Installer (Inno Setup)
+        shell: bash
+        run: dart windows/packaging/exe/package_windows.dart --arch ${ARCH} --env stable
+
+      # 便携版：Release 目录 + `portable` 标记文件（有它数据就放程序目录的 data/），打成 zip
+      - name: Package Portable (zip)
+        shell: pwsh
+        run: |
+          $ver = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([^+\s]+)').Matches[0].Groups[1].Value
+          $src = "build/windows/x64/runner/Release"
+          $stage = "portable/MeowXRust"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item -Path "$src/*" -Destination $stage -Recurse -Force
+          New-Item -ItemType File -Force -Path "$stage/portable" | Out-Null
+          Compress-Archive -Path $stage -DestinationPath "dist/MeowX-Rust-$ver-windows-$env:ARCH-portable.zip" -Force
+          Get-ChildItem dist
+
+      - name: Upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: MeowX-Rust-windows-${{ env.ARCH }}
+          path: ./dist/*
+          archive: false
+          overwrite: true
+
+  # Linux：deb + AppImage，amd64 / arm64。构建机用 22.04（glibc 2.35）：装得上 Ubuntu 22.04+ / Debian 12+。
+  # 出包后在干净容器里装一遍、起一次（冒烟结果单独上传，名字不以 MeowX- 开头，不进 CDN）。
+  linux:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'linux' }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-22.04
+          - arch: arm64
+            runner: ubuntu-22.04-arm
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Install Build Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev \
+            libayatana-appindicator3-dev libkeybinder-3.0-dev libfuse2 file
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup Golang
+        uses: actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+
+      # 官方只发 x64 的 Linux SDK 压缩包：amd64 用 action（带缓存），arm64 按版本号 git 拉
+      - name: Setup Flutter (amd64)
+        if: matrix.arch == 'amd64'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+          cache-key: flutter-linux-${{ hashFiles('**/pubspec.lock') }}
+
+      - name: Setup Flutter (arm64)
+        if: matrix.arch == 'arm64'
+        run: |
+          git clone --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" --version
+
+      - name: Setup appimagetool
+        run: |
+          case "$ARCH" in amd64) a=x86_64 ;; arm64) a=aarch64 ;; esac
+          curl -fsSL --retry 3 -o appimagetool "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-$a.AppImage"
+          chmod +x appimagetool
+          sudo mv appimagetool /usr/local/bin/
+
+      # CMake（cmake/RustCore.cmake）在 flutter build 里顺带编 Rust 内核和 meowx-tun
+      - name: Build MeowX Rust (Linux)
+        run: |
+          flutter config --enable-linux-desktop
+          flutter pub get
+          flutter build linux --release --dart-define=APP_ENV=stable "--dart-define=APP_ASSET_SUFFIX=linux-${ARCH}.deb"
+
+      - name: Package (deb + AppImage)
+        run: |
+          bash linux/packaging/package_linux.sh ${ARCH}
+          ls -la dist
+
+      - name: Upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: MeowX-Rust-linux-${{ env.ARCH }}
+          path: ./dist/*
+          archive: false
+          overwrite: true
+
+      # 干净系统里只靠 deb 声明的依赖装一遍、在虚拟显示里起一次，并验深链，见 linux/packaging/smoke_linux.sh
+      - name: Smoke Test
+        run: |
+          mkdir -p smoke
+          for image in ubuntu:22.04 ubuntu:24.04; do
+            tag=$(echo "$image" | tr ':' '-')
+            docker run --rm -v "$PWD/dist:/dist:ro" -v "$PWD/smoke:/smoke" -v "$PWD/linux/packaging:/pkg:ro" \
+              "$image" bash /pkg/smoke_linux.sh "$tag"
+          done
+          ls -la smoke
+
+      - name: Upload Smoke Result
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-linux-${{ env.ARCH }}
+          path: ./smoke/*
+          if-no-files-found: ignore
