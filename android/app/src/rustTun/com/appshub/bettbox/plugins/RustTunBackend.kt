@@ -28,6 +28,11 @@ internal object RustTunBackend {
         fun reload(networkHandover: Boolean = false) {
             require(config.length() in 1L..(4L shl 20)) { "运行配置缺失或超过 4 MiB" }
             val yaml = config.readText()
+            // 换节点、改配置、供应器更新：原地换配置，已有连接不断。内核答不了（含 Tailscale、引擎已退出）才重建
+            if (!networkHandover && engine?.reload(yaml) == true) {
+                Log.i("MeowRustTun", "Rust TUN config swapped in place")
+                return
+            }
             engine?.close()
             engine = RustTunnel(service, network, tun, yaml, address, mtu, networkHandover) { exited, reason ->
                 workerExited(this, exited, reason)
