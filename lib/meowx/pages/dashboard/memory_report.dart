@@ -68,7 +68,7 @@ class _MemoryReportState extends State<MemoryReport> {
     final rows = s == null
         ? const <(String, String)>[]
         : [
-            // Rust 内核没有 Go 运行时的堆 / 协程 / GC 数（协程数为 0 即是它）：那几行不画，换成整个 App 的常驻内存与其中内核自己的堆
+            // Rust 内核没有 Go 运行时的堆 / 协程 / GC 数（协程数为 0 即是它）：那几行不画，换成整个 App 的占用与其中内核自己的堆
             if (s.goroutines > 0) ...[
               ('常驻（使用中 + 未归还）', fmtSize(s.physical)),
               ('使用中（堆 + 栈）', fmtSize(s.inUse)),
@@ -77,7 +77,9 @@ class _MemoryReportState extends State<MemoryReport> {
               ('协程', '${s.goroutines}'),
               ('上次 GC', _ago(s.lastGC)),
             ] else ...[
-              if (s.appRss > 0) ('整个 App（常驻）', fmtSize(s.appRss)),
+              // PSS：和别的进程共用的页按比例摊。以前显示常驻内存（RSS），把系统框架、启动镜像、系统字体这些
+              // 每个应用都映射的共享文件全算在自己头上，实测多出一百多 MB
+              if (s.appRss > 0) ('整个 App（PSS）', fmtSize(s.appRss)),
               ('其中内核堆', fmtSize(s.physical)),
             ],
             ('规则', '${s.rules}'),

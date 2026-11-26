@@ -270,7 +270,8 @@ abstract class CoreStatus with _$CoreStatus {
     @JsonKey(name: 'rule-providers') @Default(0) int ruleProviders,
     @JsonKey(name: 'proxy-providers') @Default(0) int proxyProviders,
     @JsonKey(name: 'geodata-use') @Default('None') String geodataUse,
-    /// 整个 App 进程的常驻内存（只有 Rust 内核报；Go 内核为 0）
+    /// 整个 App 进程的占用（只有 Rust 内核报；Go 内核为 0）。键名和字段名沿用 app-rss / appRss（改名要动生成代码），
+    /// 内核给的值是 PSS——共享页按比例摊；读不到 PSS 的平台才退回常驻内存
     @JsonKey(name: 'app-rss') @Default(0) int appRss,
   }) = _CoreStatus;
 
