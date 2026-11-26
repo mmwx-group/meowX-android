@@ -11,6 +11,10 @@ class RustBindings {
   final DynamicLibrary _library;
   late final _call = _library.lookupFunction<Pointer<Utf8> Function(Pointer<Utf8>), Pointer<Utf8> Function(Pointer<Utf8>)>('meow_action');
   late final _free = _library.lookupFunction<Void Function(Pointer<Utf8>), void Function(Pointer<Utf8>)>('meow_free');
+  late final _subscribe = _library.lookupFunction<
+      Void Function(Int64, Pointer<NativeFunction<Int8 Function(Int64, Pointer<Dart_CObject>)>>),
+      void Function(int, Pointer<NativeFunction<Int8 Function(Int64, Pointer<Dart_CObject>)>>)>('meow_subscribe');
+  ReceivePort? _events;
 
   RustBindings._() : _library = DynamicLibrary.open(
     Platform.isAndroid ? 'libmeow_rust_tunnel.so' :
@@ -37,8 +41,16 @@ class RustBindings {
     return Isolate.run(() => RustBindings.instance.call(request));
   }
 
-  void drain(void Function(String) emit) {
-    for (final event in value('events') as List) { emit(jsonEncode(event)); }
+  /// 订阅内核事件（日志、延迟结果、连接关闭等）：内核每产生一条就经原生端口直接投递过来，
+  /// 以前是每次请求之后再发一个 events 请求把攒着的整批取走。再次调用会换掉上一个订阅。
+  void subscribe(void Function(String) emit) {
+    _events?.close();
+    final port = ReceivePort();
+    port.listen((message) {
+      if (message is String) emit(message);
+    });
+    _events = port;
+    _subscribe(port.sendPort.nativePort, NativeApi.postCObject);
   }
 }
 

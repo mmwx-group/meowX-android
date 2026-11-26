@@ -197,4 +197,13 @@ void main() {
     expect(countConnectionsJson('{"connections":null}'), (total: 0, proxied: 0, direct: 0));
     expect(countConnectionsJson('{"downloadTotal":0,"uploadTotal":0}'), (total: 0, proxied: 0, direct: 0));
   });
+
+  test('核心直接数好的计数原样采用；不是计数回包（Go 内核回整份快照）时交回按快照数', () {
+    expect(parseConnCounts('{"total":6,"proxied":3,"direct":1}'), (total: 6, proxied: 3, direct: 1));
+    expect(parseConnCounts('{"connections":[]}'), isNull);
+    expect(parseConnCounts('{"total":"6","proxied":3,"direct":1}'), isNull);
+    expect(parseConnCounts('[]'), isNull);
+    // 整份快照很长，不在 UI 线程解
+    expect(parseConnCounts('{"total":1,"proxied":1,"direct":0,"pad":"${'x' * 200}"}'), isNull);
+  });
 }

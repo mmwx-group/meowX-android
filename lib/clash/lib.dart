@@ -146,12 +146,9 @@ class ClashLibHandler {
   ClashLibHandler._();
   factory ClashLibHandler() => _instance;
   RustBindings get _rust => RustBindings.instance;
-  void Function(String)? onEvent;
-  Future<String> invokeAction(String request) async {
-    final reply = await RustBindings.dispatch(request);
-    if (onEvent case final emit?) _rust.drain(emit);
-    return reply;
-  }
+  /// 内核事件交给谁。设置后由内核直接推送（见 RustBindings.subscribe），不再每次请求后去取。
+  set onEvent(void Function(String) emit) => _rust.subscribe(emit);
+  Future<String> invokeAction(String request) => RustBindings.dispatch(request);
   void updateDns(String dns) => _rust.value('updateDns', dns);
   void setState(CoreState state) => _rust.value('setState', state.toJson());
   String getCurrentProfileName() => _rust.value('getCurrentProfileName') as String;

@@ -77,7 +77,8 @@ mixin ClashInterface {
 
   Future<bool> crash();
 
-  FutureOr<String> getConnections({bool closed = false});
+  /// [counts] 为 true 时只要三个计数（`{"total":…,"proxied":…,"direct":…}`），核心不必序列化整张连接表。
+  FutureOr<String> getConnections({bool closed = false, bool counts = false});
 
   FutureOr<bool> closeConnection(String id);
 
@@ -421,8 +422,11 @@ abstract class ClashHandlerInterface with ClashInterface {
   }
 
   @override
-  FutureOr<String> getConnections({bool closed = false}) {
-    return invoke<String>(method: ActionMethod.getConnections, data: closed ? {'closed': true} : null);
+  FutureOr<String> getConnections({bool closed = false, bool counts = false}) {
+    return invoke<String>(
+      method: ActionMethod.getConnections,
+      data: closed ? {'closed': true} : counts ? {'counts': true} : null,
+    );
   }
 
   @override

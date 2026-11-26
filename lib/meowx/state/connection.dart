@@ -199,6 +199,18 @@ ConnCounts _tally(Iterable<String> firstHops) {
 /// 一份连接列表的三个计数。
 ConnCounts countConnections(List<TrackerInfo> conns) => _tally(conns.map((c) => c.chains.firstOrNull ?? ''));
 
+/// 核心直接数好的三个计数（`{"total":…,"proxied":…,"direct":…}`）。不是这个形状（Go 内核不认 counts，
+/// 仍回整份快照）返回 null，由调用方按快照去数。
+ConnCounts? parseConnCounts(String raw) {
+  // 计数回包只有几十个字节；整份快照不在这里（UI 线程）解
+  if (raw.length > 128) return null;
+  final data = json.decode(raw);
+  if (data is! Map) return null;
+  final total = data['total'], proxied = data['proxied'], direct = data['direct'];
+  if (total is! int || proxied is! int || direct is! int) return null;
+  return (total: total, proxied: proxied, direct: direct);
+}
+
 /// 直接从核心回的快照 JSON（`{"connections":[…]}`）里数，不建 TrackerInfo。
 ConnCounts countConnectionsJson(String raw) {
   final data = json.decode(raw);
@@ -236,10 +248,10 @@ class ConnSource {
   /// 只要三个计数（壳自己轮询时）：解析和计数都在后台 isolate 里做完，回到 UI 线程的只有三个整数，
   /// 不把 N 个 TrackerInfo 建出来再搬回主堆。
   Future<ConnCounts> counts() async {
-    final raw = await clashCore.clashInterface.getConnections();
+    final raw = await clashCore.clashInterface.getConnections(counts: true);
     if (raw.isEmpty) return _noConns;
     try {
-      return await _countOffMain(raw);
+      return parseConnCounts(raw) ?? await _countOffMain(raw);
     } catch (e) {
       commonPrint.log('Failed to count connections: $e');
       return _noConns;

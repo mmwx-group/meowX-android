@@ -4,12 +4,11 @@ import 'rust_bindings.dart';
 
 class ClashService extends ClashHandlerInterface {
   @override
-  Future<bool> preload() async { RustBindings.instance; return true; }
+  Future<bool> preload() async { RustBindings.instance.subscribe(handleMessage); return true; }
   @override
   Future<void> sendMessage(String request) async {
     final reply = await RustBindings.dispatch(request);
     handleMessage(reply);
-    RustBindings.instance.drain(handleMessage);
   }
   @override
   Future<void> reStart() async { await destroy(); await preload(); }
