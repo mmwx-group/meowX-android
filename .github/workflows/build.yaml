@@ -45,6 +45,14 @@ jobs:
         with:
           fetch-depth: 1
 
+      # 托管机只剩十几 GB：Rust 内核（release + LTO）加 Flutter / Gradle 会把盘写满。删掉用不到的预装（保留 Android SDK）
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /usr/local/share/powershell \
+            /usr/local/share/chromium /opt/hostedtoolcache/CodeQL /usr/local/lib/node_modules /opt/microsoft /opt/google
+          sudo docker image prune --all --force >/dev/null || true
+          df -h /
+
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -84,8 +92,12 @@ jobs:
             echo "keyPassword=$KEY_PASSWORD"
           } >> android/local.properties
 
+      # aar 出来后内核的 cargo 中间产物（几个 GB）就用不到了
       - name: Build Rust core (aar)
-        run: bash android/rust-core/build.sh
+        run: |
+          bash android/rust-core/build.sh
+          rm -rf android/rust-core/target
+          df -h /
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -192,7 +204,6 @@ jobs:
         with:
           name: MeowX-Rust-windows-${{ env.ARCH }}
           path: ./dist/*
-          archive: false
           overwrite: true
 
   # Linux：deb + AppImage，amd64 / arm64。构建机用 22.04（glibc 2.35）：装得上 Ubuntu 22.04+ / Debian 12+。
@@ -276,7 +287,6 @@ jobs:
         with:
           name: MeowX-Rust-linux-${{ env.ARCH }}
           path: ./dist/*
-          archive: false
           overwrite: true
 
       # 干净系统里只靠 deb 声明的依赖装一遍、在虚拟显示里起一次，并验深链，见 linux/packaging/smoke_linux.sh
