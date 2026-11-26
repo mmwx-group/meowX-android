@@ -30,7 +30,6 @@ import re
 import subprocess
 import sys
 import tempfile
-import urllib.request
 import zipfile
 from pathlib import Path
 
@@ -212,14 +211,14 @@ def main() -> None:
 
     print('----- 校验公网地址 -----')
     fail = False
+    # 用 curl 取：本机代理做 TLS 拦截时只有系统证书库认它的 CA，Python 自带的 ssl 会握手失败
     for e in entries:
-        with urllib.request.urlopen(e['url']) as r:
-            body = r.read()
+        body = subprocess.run(['curl', '-fsSL', e['url']], check=True, capture_output=True).stdout
         ok = len(body) == e['size'] and hashlib.sha256(body).hexdigest() == e['sha256']
         fail |= not ok
         print(f"  {'✓' if ok else '✗'} {e['url']}")
-    with urllib.request.urlopen(f'{PUBLIC_BASE}/{PREFIX}/latest.json?t={now}') as r:
-        live = json.load(r)
+    live = json.loads(subprocess.run(['curl', '-fsSL', f'{PUBLIC_BASE}/{PREFIX}/latest.json?t={now}'],
+                                     check=True, capture_output=True).stdout)
     for key in {e['platform'] for e in entries}:
         ok = live['platforms'].get(key, {}).get('version') == entries[0]['version']
         fail |= not ok
