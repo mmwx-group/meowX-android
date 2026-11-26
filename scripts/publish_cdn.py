@@ -1,0 +1,204 @@
+#!/usr/bin/env python3
+"""把 MeowX Rust 内核版的安装包推到 Cloudflare R2（dl.miaomiaowux.com/meowx/），并更新 latest.json。
+
+包来自 GitHub Actions（.github/workflows/build.yaml）一次运行的 artifacts，文件名形如
+  MeowX-Rust-0.6.2-android-arm64-v8a.apk
+  MeowX-Rust-0.6.2-windows-amd64-setup.exe / -windows-amd64-portable.zip
+  MeowX-Rust-0.6.2-linux-amd64.deb / -linux-arm64.AppImage
+
+R2 布局（公开地址同构）：meowx/<平台>/<文件名>，平台是 android-rust / windows-rust / linux-rust。
+latest.json 里同名的三个条目由本脚本写；android / windows / linux 等是 Go 内核版（meowC）和别的端的，原样保留。
+App 的应用内更新只读自己的那一项（lib/common/request.dart checkForUpdate），文档站下载页读整份清单。
+
+顺序：先传包，再改清单（清单永远不会指向还没传完的包）；最后逐个校验公网地址的大小与 SHA-256。
+rclone 不能条件写，所以写清单前重读一次、写完再读回来核对别的平台条目没被同时改动。
+
+依赖：rclone（远端与桶名见 ~/.config/meowx/publish.env 的 R2_REMOTE / R2_BUCKET）、gh。
+用法：
+  python3 scripts/publish_cdn.py --run 45876201663            # 从这次运行下载产物并发布
+  python3 scripts/publish_cdn.py --dist dist/release --dry-run  # 用本地目录里的包，只打印不上传
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import urllib.request
+from pathlib import Path
+
+PUBLIC_BASE = 'https://dl.miaomiaowux.com'
+PREFIX = 'meowx'
+REPO = 'mmwx-group/meowX-android'
+_NAME = re.compile(r'^MeowX-Rust-(?P<version>[0-9][^-]*)-(?P<platform>android|windows|linux)-(?P<rest>.+)$')
+# 下载页按这个顺序排按钮：安装版在前
+KIND_ORDER = {'apk': 0, 'setup': 1, 'portable': 2, 'deb': 3, 'appimage': 4}
+
+
+def classify(name: str) -> dict | None:
+    """从文件名认出平台键 / 版本 / kind / arch；认不出（冒烟日志等）返回 None。"""
+    m = _NAME.match(name)
+    if not m:
+        return None
+    platform, rest = m['platform'], m['rest']
+    if platform == 'android':
+        if not rest.endswith('.apk'):
+            return None
+        kind, arch = 'apk', rest[: -len('.apk')]
+    else:
+        suffixes = (('.deb', 'deb'), ('.AppImage', 'appimage')) if platform == 'linux' else (('-setup.exe', 'setup'), ('-portable.zip', 'portable'))
+        for suffix, k in suffixes:
+            if rest.endswith(suffix):
+                kind, arch = k, rest[: -len(suffix)]
+                break
+        else:
+            return None
+    return {'platform': f'{platform}-rust', 'version': m['version'], 'kind': kind, 'arch': arch}
+
+
+def version_key(v: str) -> tuple[int, ...]:
+    return tuple(int(x) for x in re.findall(r'\d+', v.split('+')[0]))
+
+
+def sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open('rb') as f:
+        for chunk in iter(lambda: f.read(1 << 20), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def env_file() -> dict:
+    out = {}
+    p = Path.home() / '.config/meowx/publish.env'
+    if p.exists():
+        for line in p.read_text().splitlines():
+            if '=' in line and not line.lstrip().startswith('#'):
+                k, v = line.split('=', 1)
+                out[k.strip()] = v.strip().strip('"')
+    return out
+
+
+def rclone(*args: str, capture: bool = False) -> str:
+    r = subprocess.run(['rclone', *args], check=True, text=True, capture_output=capture)
+    return r.stdout if capture else ''
+
+
+def build_number() -> str:
+    text = (Path(__file__).resolve().parent.parent / 'pubspec.yaml').read_text()
+    m = re.search(r'^version:\s*[^+\s]+\+(\d+)', text, re.M)
+    return m.group(1) if m else ''
+
+
+def merge(doc: dict, entries: list[dict], build: str, now: str) -> dict:
+    """把本次的平台条目并进清单；比线上旧的拒绝（避免在老提交上重发把所有人「更新」回旧版）。"""
+    platforms = doc.setdefault('platforms', {})
+    fresh: dict[str, dict] = {}
+    for e in entries:
+        p = fresh.setdefault(e['platform'], {'version': e['version'], 'releasedAt': now, 'files': []})
+        if p['version'] != e['version']:
+            sys.exit(f"{e['platform']} 的包版本不一致：{p['version']} vs {e['version']}")
+        p['files'].append({k: e[k] for k in ('kind', 'arch', 'name', 'url', 'size', 'sha256')})
+    for key, p in fresh.items():
+        prev = platforms.get(key) or {}
+        if prev.get('version') and version_key(p['version']) < version_key(prev['version']):
+            sys.exit(f"{key}：线上已是 {prev['version']}，不发更旧的 {p['version']}")
+        if build:
+            p['build'] = build
+        p['files'].sort(key=lambda f: (KIND_ORDER.get(f['kind'], 9), f['arch']))
+        platforms[key] = {k: p[k] for k in ('version', 'build', 'releasedAt', 'files') if k in p}
+    doc['updatedAt'] = now
+    return doc
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    src = ap.add_mutually_exclusive_group(required=True)
+    src.add_argument('--run', help='GitHub Actions 运行 id（build.yaml），从它下载产物')
+    src.add_argument('--dist', help='本地已有的包目录')
+    ap.add_argument('--dry-run', action='store_true')
+    args = ap.parse_args()
+
+    cfg = env_file()
+    remote = os.environ.get('R2_REMOTE') or cfg.get('R2_REMOTE') or 'r2'
+    bucket = os.environ.get('R2_BUCKET') or cfg.get('R2_BUCKET')
+    if not bucket:
+        sys.exit('缺 R2_BUCKET（写在 ~/.config/meowx/publish.env）')
+    root = f'{remote}:{bucket}/{PREFIX}'
+
+    work = Path(tempfile.mkdtemp(prefix='meowx-rust-cdn-'))
+    if args.run:
+        subprocess.run(['gh', 'run', 'download', args.run, '-R', REPO, '-p', 'MeowX-Rust-*', '-D', str(work)], check=True)
+        files = [p for p in work.rglob('*') if p.is_file()]
+    else:
+        files = [p for p in Path(args.dist).iterdir() if p.is_file()]
+
+    entries = []
+    for f in sorted(files):
+        info = classify(f.name)
+        if not info:
+            continue
+        info.update(name=f.name, path=f, size=f.stat().st_size, sha256=sha256(f),
+                    url=f"{PUBLIC_BASE}/{PREFIX}/{info['platform']}/{f.name}")
+        entries.append(info)
+    if not entries:
+        sys.exit('没有认得出的安装包')
+    versions = {e['version'] for e in entries}
+    if len(versions) != 1:
+        sys.exit(f'这批包的版本不一致：{sorted(versions)}')
+
+    now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace('+00:00', 'Z')
+    old_text = rclone('cat', f'{root}/latest.json', capture=True)
+    doc = merge(json.loads(old_text), entries, build_number(), now)
+    new_text = json.dumps(doc, ensure_ascii=False, indent=2) + '\n'
+
+    print(f'----- 将上传到 {root} -----')
+    for e in entries:
+        print(f"  {e['platform']}/{e['name']}  ({e['kind']}, {e['size'] / 1048576:.1f} MB)")
+    print('  latest.json：' + '、'.join(sorted({e['platform'] for e in entries})))
+    if args.dry_run:
+        print(new_text)
+        return
+
+    for e in entries:
+        ctype = {'apk': 'application/vnd.android.package-archive', 'setup': 'application/vnd.microsoft.portable-executable',
+                 'portable': 'application/zip', 'deb': 'application/vnd.debian.binary-package'}.get(e['kind'], 'application/octet-stream')
+        rclone('copyto', str(e['path']), f"{root}/{e['platform']}/{e['name']}", '--s3-no-check-bucket',
+               '--header-upload', f'Content-Type: {ctype}',
+               '--header-upload', 'Cache-Control: public, max-age=31536000, immutable', '--stats-one-line', '-P')
+
+    # 写清单前重读：期间别的仓库发版改过清单，就基于新的重新合并
+    latest = json.loads(rclone('cat', f'{root}/latest.json', capture=True))
+    if latest != json.loads(old_text):
+        print('清单在上传期间被改过，基于新内容重新合并')
+        new_text = json.dumps(merge(latest, entries, build_number(), now), ensure_ascii=False, indent=2) + '\n'
+    out = work / 'latest.json'
+    out.write_text(new_text)
+    rclone('copyto', str(out), f'{root}/latest.json', '--s3-no-check-bucket',
+           '--header-upload', 'Content-Type: application/json', '--header-upload', 'Cache-Control: no-cache')
+
+    print('----- 校验公网地址 -----')
+    fail = False
+    for e in entries:
+        with urllib.request.urlopen(e['url']) as r:
+            body = r.read()
+        ok = len(body) == e['size'] and hashlib.sha256(body).hexdigest() == e['sha256']
+        fail |= not ok
+        print(f"  {'✓' if ok else '✗'} {e['url']}")
+    with urllib.request.urlopen(f'{PUBLIC_BASE}/{PREFIX}/latest.json?t={now}') as r:
+        live = json.load(r)
+    for key in {e['platform'] for e in entries}:
+        ok = live['platforms'].get(key, {}).get('version') == entries[0]['version']
+        fail |= not ok
+        print(f"  {'✓' if ok else '✗'} latest.json {key} = {live['platforms'].get(key, {}).get('version')}")
+    sys.exit(1 if fail else 0)
+
+
+if __name__ == '__main__':
+    main()

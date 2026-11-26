@@ -2,9 +2,10 @@ name: build
 
 # MeowX Rust 内核版的安装包：Android（arm64）、Windows（x64 安装包 + 便携版）、Linux（deb + AppImage，amd64 / arm64）。
 # 打 tag（v*）或手动触发（workflow_dispatch 要求本文件在默认分支上）。产物只上传为 Actions artifacts，
-# 推 CDN（dl.miaomiaowux.com/meowx/rust/，latest.json 的 android-rust / windows-rust / linux-rust 条目）在本机做。
+# 推 CDN（dl.miaomiaowux.com/meowx/{android,windows,linux}-rust/，latest.json 的同名条目）在本机做：scripts/publish_cdn.py --run <运行 id>。
 #
 # 和 Go 内核版（meowC）是两个独立的应用：包名 / 安装身份不同，文件名以 MeowX-Rust- 开头。
+# lib/models/generated/meow.{freezed,g}.dart 不进仓库（见 .gitignore），每端 flutter pub get 后用 build_runner 生成。
 on:
   push:
     tags:
@@ -97,6 +98,7 @@ jobs:
       - name: Build APK
         run: |
           flutter pub get
+          dart run build_runner build -d
           flutter build apk --release --target-platform android-arm64 \
             --dart-define=APP_ENV=stable --dart-define=APP_ASSET_SUFFIX=android-arm64-v8a.apk
 
@@ -165,6 +167,7 @@ jobs:
         shell: pwsh
         run: |
           flutter pub get
+          dart run build_runner build -d
           flutter build windows --release "--dart-define=APP_ENV=stable" "--dart-define=APP_ASSET_SUFFIX=windows-$env:ARCH-setup.exe"
 
       - name: Package Installer (Inno Setup)
@@ -260,6 +263,7 @@ jobs:
         run: |
           flutter config --enable-linux-desktop
           flutter pub get
+          dart run build_runner build -d
           flutter build linux --release --dart-define=APP_ENV=stable "--dart-define=APP_ASSET_SUFFIX=linux-${ARCH}.deb"
 
       - name: Package (deb + AppImage)
