@@ -14,6 +14,8 @@ MeowX（Android / Windows / Linux 客户端）以 GNU General Public License v3.
 
 新增的第三方依赖：`cryptography`（Apache-2.0，面板加密通道）。
 
+随包的地理库（`assets/data`，首次启动拷进数据目录；也是「资源」页的缺省下载地址）取自开源的 **MetaCubeX/meta-rules-dat**（https://github.com/MetaCubeX/meta-rules-dat，GPL-3.0）：`GeoSite.dat` 即其中的 `geosite.dat`（以 v2fly/domain-list-community 为基础，MIT），`geoip.metadb` 即其中的 `geoip.metadb`，`ASN.mmdb` 即其中的 `GeoLite2-ASN.mmdb`——这份是 MaxMind 的 GeoLite2 数据，按 MaxMind GeoLite2 的许可分发：This product includes GeoLite2 data created by MaxMind, available from https://www.maxmind.com。
+
 `plugins/wifi_ssid`（读 Wi-Fi 名称，Wi-Fi 智能开关用）移植自 FlClash 的同名插件，MIT，© 2025 FlClash，许可声明见该目录的 `LICENSE`。
 
 `liquid_glass_widgets` 1.7.2（MIT，© 2024–2026 Sebastian Degenaar；手机底栏的液态玻璃），其中内含 `liquid_glass_renderer` 0.2.0-dev.4（MIT，© 2025 Tim Lehmann / whynotmake.it）与 `motor` 1.1.0（MIT）的代码，版权与许可声明随包的 LICENSE / THIRD_PARTY_NOTICES 一并分发；`cupertino_icons`（MIT，该库需要）。

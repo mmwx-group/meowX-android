@@ -164,13 +164,22 @@ class ClashCore {
     if (!await homeDir.exists()) {
       await homeDir.create(recursive: true);
     }
-    const geoFileNameList = [mmdbFileName, geoSiteFileName, asnFileName, bundleMRSFileName];
+    const geoFileNameList = [mmdbFileName, geoSiteFileName, asnFileName];
+    // 随包的地理库 2026-11 起换成 MetaCubeX/meta-rules-dat 的开源数据。以前装的版本在数据目录里留着旧来源的文件
+    // （和不再使用的 BundleMRS.7z）：没有标记文件就整套换一次，之后照旧只补缺的
+    final mark = File(join(homePath, '.geodata-metacubex'));
+    final replace = !await mark.exists();
     try {
       for (final geoFileName in geoFileNameList) {
         final geoFile = File(join(homePath, geoFileName));
-        if (await geoFile.exists()) continue;
+        if (!replace && await geoFile.exists()) continue;
         final data = await rootBundle.load('assets/data/$geoFileName');
         await geoFile.writeAsBytes(data.buffer.asUint8List(), flush: true);
+      }
+      if (replace) {
+        final legacy = File(join(homePath, 'BundleMRS.7z'));
+        if (await legacy.exists()) await legacy.delete();
+        await mark.writeAsString('');
       }
     } catch (e) {
       exit(0);

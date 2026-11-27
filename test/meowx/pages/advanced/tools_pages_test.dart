@@ -314,25 +314,24 @@ void main() {
   });
 
   group('资源', () {
-    testWidgets('本机还没有数据文件：四项都在、不溢出', (tester) async {
+    testWidgets('本机还没有数据文件：三项都在、不溢出', (tester) async {
       await _pump(tester, const ResourcesPage(), overrides: _overrides());
       await _settleIo(tester);
-      for (final label in ['GeoSite', 'MMDB', 'ASN', 'MRS']) {
+      for (final label in ['GeoSite', 'MMDB', 'ASN']) {
         expect(find.text(label), findsOneWidget);
       }
-      expect(find.text('本机还没有这个文件'), findsNWidgets(4));
+      expect(find.text('本机还没有这个文件'), findsNWidgets(3));
       expect(find.byTooltip('同步'), findsNWidgets(3));
       expect(find.byTooltip('修改下载地址'), findsNWidgets(3));
-      expect(find.text('内置'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
     testWidgets('有数据文件：显示大小与更新时间，不溢出', (tester) async {
-      for (final name in [geoSiteFileName, mmdbFileName, asnFileName, bundleMRSFileName]) {
+      for (final name in [geoSiteFileName, mmdbFileName, asnFileName]) {
         File('${home.path}/$name').writeAsBytesSync(List.filled(2048, 1));
       }
       addTearDown(() {
-        for (final name in [geoSiteFileName, mmdbFileName, asnFileName, bundleMRSFileName]) {
+        for (final name in [geoSiteFileName, mmdbFileName, asnFileName]) {
           final f = File('${home.path}/$name');
           if (f.existsSync()) f.deleteSync();
         }
@@ -340,8 +339,7 @@ void main() {
       await _pump(tester, const ResourcesPage(), overrides: _overrides());
       await _settleIo(tester);
       expect(find.text('本机还没有这个文件'), findsNothing);
-      expect(find.textContaining('内置', findRichText: true), findsWidgets);
-      expect(find.textContaining('·'), findsNWidgets(4));
+      expect(find.textContaining('·'), findsNWidgets(3));
       expect(find.text(const GeoXUrl().geosite), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

@@ -16,9 +16,8 @@ import '../../../theme/tokens.dart';
 import '../../me/me_kit.dart';
 import 'tools_kit.dart';
 
-/// 资源（原 Bettbox 的 lib/views/resources.dart 按原功能重写成 M3 页）：GeoSite / MMDB / ASN 三份数据文件的
-/// 大小与更新时间、下载地址（可改、可恢复缺省）、单个同步与全部同步，右上角重置全部地址；内置的 BundleMRS 只显示。
-/// 读写的 provider 与调用的核心 / controller 方法和原页一致，只换界面。
+/// 资源：GeoSite / MMDB / ASN 三份数据文件的大小与更新时间、下载地址（可改、可恢复缺省）、单个同步与全部同步，
+/// 右上角重置全部地址。缺省地址是 MetaCubeX/meta-rules-dat（见 [GeoXUrl]）。
 
 /// 正在同步的数据文件（[ToolsGeoItem.key]）
 final toolsGeoUpdatingKeysProvider = StateProvider.autoDispose<Set<String>>((ref) => {});
@@ -32,9 +31,6 @@ class ToolsGeoItem {
   final String fileName;
 }
 
-/// BundleMRS 是随 App 内置的规则包，只显示大小与来源，不能改地址、不能同步
-const _bundleMRSUrl = 'https://github.com/appshubcc/bett-rules/releases/download/latest/BundleMRS.7z';
-
 class ResourcesPage extends ConsumerWidget {
   const ResourcesPage({super.key});
 
@@ -42,14 +38,13 @@ class ResourcesPage extends ConsumerWidget {
     ToolsGeoItem(label: 'GeoSite', fileName: geoSiteFileName, key: 'geosite'),
     ToolsGeoItem(label: 'MMDB', fileName: mmdbFileName, key: 'mmdb'),
     ToolsGeoItem(label: 'ASN', fileName: asnFileName, key: 'asn'),
-    ToolsGeoItem(label: 'MRS', fileName: bundleMRSFileName, key: 'mrs'),
   ];
 
   Future<void> _syncAll(BuildContext context, WidgetRef ref) async {
     final notifier = ref.read(toolsGeoUpdatingKeysProvider.notifier);
     if (notifier.state.isNotEmpty) return;
 
-    final items = geoItems.where((g) => g.key != 'mrs').toList();
+    const items = geoItems;
     notifier.state = items.map((e) => e.key).toSet();
 
     final errors = <String>[];
@@ -118,7 +113,7 @@ class ResourcesPage extends ConsumerWidget {
         MeSection(
           children: [for (final g in geoItems) _GeoRow(key: ValueKey(g.key), item: g)],
         ),
-        const MeCaption('GeoSite、MMDB、ASN 是规则匹配用的数据文件，可以改下载地址；MRS 规则包随 App 内置，不在这里更新。'),
+        const MeCaption('GeoSite、MMDB、ASN 是规则匹配用的数据文件，缺省从开源的 MetaCubeX/meta-rules-dat 下载，可以改下载地址。'),
       ],
     );
   }
@@ -204,8 +199,6 @@ class _GeoRowState extends ConsumerState<_GeoRow> {
     });
     final url = ref.watch(patchClashConfigProvider.select((state) => state.geoXUrl.toJson()[item.key]));
     final syncing = ref.watch(toolsGeoUpdatingKeysProvider.select((s) => s.contains(item.key)));
-    final bundled = item.key == 'mrs';
-    final hasDetail = url != null || bundled;
 
     final title = Text(
       item.label,
@@ -214,15 +207,14 @@ class _GeoRowState extends ConsumerState<_GeoRow> {
       style: TextStyle(fontSize: MeowFont.body, fontWeight: FontWeight.w700, color: cs.onSurface),
     );
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 12, bundled ? 16 : 10, 12),
+      padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
               Expanded(child: title),
-              if (bundled) const M3Badge('内置'),
-              if (!bundled && url != null) ...[
+              if (url != null) ...[
                 M3IconButton(
                   icon: Icons.edit_outlined,
                   tooltip: '修改下载地址',
@@ -234,7 +226,7 @@ class _GeoRowState extends ConsumerState<_GeoRow> {
               ],
             ],
           ),
-          if (hasDetail) ...[
+          if (url != null) ...[
             const SizedBox(height: 4),
             FutureBuilder<FileInfo>(
               future: _info,
@@ -242,8 +234,6 @@ class _GeoRowState extends ConsumerState<_GeoRow> {
                 final info = snapshot.data;
                 final text = info == null
                     ? (snapshot.hasError ? '本机还没有这个文件' : '读取中…')
-                    : bundled
-                    ? '${TrafficValue(value: info.size).show}  ·  内置'
                     : '${TrafficValue(value: info.size).show}  ·  ${fmtRelative(info.lastModified)}';
                 return Text(
                   text,
@@ -255,7 +245,7 @@ class _GeoRowState extends ConsumerState<_GeoRow> {
             ),
             const SizedBox(height: 4),
             Text(
-              bundled ? _bundleMRSUrl : url!,
+              url,
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
               style: MeowFont.mono(size: MeowFont.caption, color: cs.outline),

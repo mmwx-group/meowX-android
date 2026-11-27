@@ -34,7 +34,6 @@ const defaultUpdateDuration = Duration(days: 1);
 const mmdbFileName = 'geoip.metadb';
 const asnFileName = 'ASN.mmdb';
 const geoSiteFileName = 'GeoSite.dat';
-const bundleMRSFileName = 'BundleMRS.7z';
 final double kHeaderHeight = system.isDesktop
     ? !system.isMacOS
           ? 40

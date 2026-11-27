@@ -492,19 +492,20 @@ abstract class Experimental with _$Experimental {
   }
 }
 
+/// 地理库下载地址：MetaCubeX/meta-rules-dat（mihomo 缺省用的开源数据，与随包的 assets/data 同源）。
 @freezed
 abstract class GeoXUrl with _$GeoXUrl {
   const factory GeoXUrl({
     @Default(
-      'https://github.com/appshubcc/bett-rules/releases/download/latest/geoip.metadb',
+      'https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb',
     )
     String mmdb,
     @Default(
-      'https://github.com/appshubcc/bett-rules/releases/download/latest/GeoLite2-ASN.mmdb',
+      'https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb',
     )
     String asn,
     @Default(
-      'https://github.com/appshubcc/bett-rules/releases/download/latest/geosite.dat',
+      'https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat',
     )
     String geosite,
   }) = _GeoXUrl;
@@ -517,12 +518,19 @@ abstract class GeoXUrl with _$GeoXUrl {
       return defaultGeoXUrl;
     }
     try {
-      return GeoXUrl.fromJson(json);
+      // 以前的缺省地址在 appshubcc/bett-rules：存着它的改回现在的缺省，自己改过的地址不动
+      final defaults = defaultGeoXUrl.toJson();
+      return GeoXUrl.fromJson({
+        for (final MapEntry(:key, :value) in json.entries)
+          key: value is String && value.startsWith(_legacyGeoXUrlPrefix) ? defaults[key] ?? value : value,
+      });
     } catch (_) {
       return defaultGeoXUrl;
     }
   }
 }
+
+const _legacyGeoXUrlPrefix = 'https://github.com/appshubcc/bett-rules/';
 
 @freezed
 abstract class ParsedRule with _$ParsedRule {
