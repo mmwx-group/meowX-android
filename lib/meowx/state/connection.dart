@@ -62,6 +62,7 @@ class PowerController extends Notifier<PowerState> {
       await globalState.appController.updateStatus(!isStart);
     } catch (e) {
       meowLog('${isStart ? '断开' : '启动'}失败：$e');
+      globalState.showNotifier('${isStart ? '断开' : '启动'}失败：${e is StateError ? e.message : e}');
     } finally {
       state = const PowerState();
     }

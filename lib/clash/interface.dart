@@ -471,7 +471,9 @@ abstract class ClashHandlerInterface with ClashInterface {
 
   @override
   Future<bool> startListener() {
-    return invoke<bool>(method: ActionMethod.startListener);
+    // 桌面端开 TUN 要等组件以管理员身份起来（内核最多等 50 秒，见 desktop.rs 的 broker）：多等一会儿拿到真实结果，
+    // 缺省的 30 秒一到会当成成功——显示已连接、设上系统代理，实际没有在监听
+    return invoke<bool>(method: ActionMethod.startListener, timeout: const Duration(seconds: 60));
   }
 
   @override

@@ -336,10 +336,16 @@ class GlobalState {
     bool includeVpnService = true,
   ]) async {
     startTime ??= DateTime.now();
-    if (system.isAndroid && isService) {
-      await clashLibHandler?.startListener();
-    } else {
-      await clashCore.startListener();
+    try {
+      if (system.isAndroid && isService) {
+        await clashLibHandler?.startListener();
+      } else {
+        await clashCore.startListener();
+      }
+    } catch (_) {
+      // 没起来（比如虚拟网卡建不起来）：不算在运行，下次点启动照常从头开始
+      startTime = null;
+      rethrow;
     }
     if (includeVpnService) {
       await service?.startVpn();
