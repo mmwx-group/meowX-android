@@ -18,7 +18,7 @@ namespace
 #define DWMWA_USE_IMMERSIVE_DARK_MODE 20
 #endif
 
-#ifdef BETTBOX_DEV
+#ifdef MEOWX_DEV
   constexpr const wchar_t kWindowClassName[] = L"MEOWX_RUST_DEV_RUNNER_WIN32_WINDOW";
 #else
   constexpr const wchar_t kWindowClassName[] = L"MEOWX_RUST_RUNNER_WIN32_WINDOW";

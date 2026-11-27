@@ -102,7 +102,7 @@ class System {
           corePath,
         ]);
         if (removeResult.exitCode == 0) {
-          commonPrint.log('Cleared quarantine attribute from BettboxCore');
+          commonPrint.log('Cleared quarantine attribute from ${AppIdentity.coreExecutableName}');
         } else {
           quarantineCleared = false;
           commonPrint.log(
@@ -121,7 +121,7 @@ class System {
       if (result.exitCode != 0) {
         if (!quarantineCleared) {
           globalState.showNotifier(
-            'Failed to authorize BettboxCore. Try: xattr -dr com.apple.quarantine /Applications/Bettbox.app',
+            'Failed to authorize ${AppIdentity.coreExecutableName}. Try: xattr -dr com.apple.quarantine "/Applications/${AppIdentity.productName}.app"',
           );
         } else {
           globalState.showNotifier(appLocalizations.tunEnableRequireAdmin);
@@ -604,7 +604,7 @@ class MacOS {
 
   Future<void> _setDns() async {
     // Restore a previous managed value first so repeated enable operations never
-    // overwrite the real system DNS backup with Bettbox's own hijack DNS.
+    // overwrite the real system DNS backup with MeowX's own hijack DNS.
     if (!await _restoreDns()) return;
 
     final serviceName = await defaultServiceName;

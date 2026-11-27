@@ -1907,14 +1907,14 @@ class AppController {
       final tempDir = Directory.systemTemp;
       final tempZipPath = join(
         tempDir.path,
-        'bettbox_backup_${DateTime.now().millisecondsSinceEpoch}.zip',
+        'meowx_backup_${DateTime.now().millisecondsSinceEpoch}.zip',
       );
       final encoder = ZipFileEncoder();
       encoder.create(tempZipPath);
 
       // Add marker file
       final markerData = json.encode({
-        'app': 'Bettbox',
+        'app': 'MeowX',
         'version': '1.0',
         'timestamp': DateTime.now().millisecondsSinceEpoch,
       });
@@ -1922,11 +1922,11 @@ class AppController {
       final tempMarkerFile = File(
         join(
           tempDir.path,
-          'bettbox_marker_${DateTime.now().millisecondsSinceEpoch}.tmp',
+          'meowx_marker_${DateTime.now().millisecondsSinceEpoch}.tmp',
         ),
       );
       await tempMarkerFile.writeAsBytes(markerBytes);
-      await encoder.addFile(tempMarkerFile, '.bettbox_marker');
+      await encoder.addFile(tempMarkerFile, _backupMarker);
       await tempMarkerFile.delete();
 
       // Add config file
@@ -1934,7 +1934,7 @@ class AppController {
       final tempConfigFile = File(
         join(
           tempDir.path,
-          'bettbox_config_${DateTime.now().millisecondsSinceEpoch}.tmp',
+          'meowx_config_${DateTime.now().millisecondsSinceEpoch}.tmp',
         ),
       );
       await tempConfigFile.writeAsString(configStr);
@@ -2082,22 +2082,21 @@ class AppController {
 
     final homeDirPath = await appPath.homeDirPath;
 
-    // Check for Bettbox marker
-    final hasBettboxMarker = archive.files.any(
-      (file) => file.name == '.bettbox_marker',
+    // 带标记文件的是本应用的备份（以前的版本写的是 .bettbox_marker，照样认）
+    final hasMarker = archive.files.any(
+      (file) => _backupMarkers.contains(file.name),
     );
 
-    if (hasBettboxMarker) {
-      // Bettbox backup
-      await _recoveryBettboxBackup(archive, recoveryOption, homeDirPath);
+    if (hasMarker) {
+      await _recoveryMarkedBackup(archive, recoveryOption, homeDirPath);
     } else {
       // Legacy backup
       await _recoveryLegacyBackup(archive, recoveryOption, homeDirPath);
     }
   }
 
-  /// Restore Bettbox
-  Future<void> _recoveryBettboxBackup(
+  /// 恢复带标记文件的备份
+  Future<void> _recoveryMarkedBackup(
     Archive archive,
     RecoveryOption recoveryOption,
     String homeDirPath,
@@ -2106,11 +2105,11 @@ class AppController {
     final configs = archive.files
         .where(
           (item) =>
-              item.name.endsWith('.json') && item.name != '.bettbox_marker',
+              item.name.endsWith('.json') && !_backupMarkers.contains(item.name),
         )
         .toList();
     final profiles = archive.files.where(
-      (item) => !item.name.endsWith('.json') && item.name != '.bettbox_marker',
+      (item) => !item.name.endsWith('.json') && !_backupMarkers.contains(item.name),
     );
 
     // Find config.json
@@ -2497,3 +2496,7 @@ class AppController {
     }
   }
 }
+
+/// 备份压缩包里的标记文件名；第二个是以前的版本写的，恢复时一样认
+const _backupMarker = '.meowx_marker';
+const _backupMarkers = {_backupMarker, '.bettbox_marker'};

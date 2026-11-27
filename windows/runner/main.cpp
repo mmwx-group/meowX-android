@@ -17,7 +17,7 @@
 
 namespace {
 
-#ifdef BETTBOX_DEV
+#ifdef MEOWX_DEV
 constexpr const wchar_t kAppUserModelId[] = L"Miaomiaowu.MeowX.Dev";
 #else
 constexpr const wchar_t kAppUserModelId[] = L"Miaomiaowu.MeowX";
@@ -117,7 +117,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   FlutterWindow window(project);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
-#ifdef BETTBOX_DEV
+#ifdef MEOWX_DEV
   const wchar_t *window_title = L"MeowX Dev";
 #else
   const wchar_t *window_title = L"MeowX";
