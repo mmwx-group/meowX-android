@@ -41,15 +41,22 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: android/rust-core
+      # 和打包（build.yaml）用同一版 NDK。不能用构建机自带的最新版：NDK 30 的头文件拒绝不带 API 级别的目标三元组，
+      # boring-sys 用 bindgen 生成绑定时按 aarch64-linux-android 解析头文件，直接报错
+      - name: Setup NDK
+        working-directory: .
+        run: |
+          yes | "${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" --install "ndk;28.2.13676358" >/dev/null
+          echo "ANDROID_NDK_PINNED=${ANDROID_SDK_ROOT}/ndk/28.2.13676358" >> "$GITHUB_ENV"
       - name: Android 目标编译检查
         run: |
-          nd=$(ls -d "$ANDROID_NDK_LATEST_HOME"/toolchains/llvm/prebuilt/* | head -1)
+          nd=$(ls -d "$ANDROID_NDK_PINNED"/toolchains/llvm/prebuilt/* | head -1)
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$nd/bin/aarch64-linux-android28-clang"
           export CC_aarch64_linux_android="$nd/bin/clang" CXX_aarch64_linux_android="$nd/bin/clang++"
           export AR_aarch64_linux_android="$nd/bin/llvm-ar"
           export CFLAGS_aarch64_linux_android="--target=aarch64-linux-android28"
           export CXXFLAGS_aarch64_linux_android="--target=aarch64-linux-android28"
-          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          export ANDROID_NDK_HOME="$ANDROID_NDK_PINNED"
           cargo check --locked --target aarch64-linux-android
 
   deny:
