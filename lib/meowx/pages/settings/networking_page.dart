@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:bett_box/l10n/l10n.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/l10n/l10n.dart';
+import 'package:meowx/state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

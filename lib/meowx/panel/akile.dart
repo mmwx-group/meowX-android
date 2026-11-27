@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:bett_box/models/meow.dart';
+import 'package:meowx/models/meow.dart';
 
 import 'node_match.dart';
 

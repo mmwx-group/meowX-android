@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:bett_box/common/common.dart';
+import 'package:meowx/common/common.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
@@ -10,7 +10,7 @@ import '../config/subscription_meta.dart';
 
 /// 各订阅档拉订阅时记下的主控应答头（订阅键 / rev / 实时通道凭证，见 [SubscriptionMeta]），按档案 id 存。
 ///
-/// 存在数据目录的 `meowx-sub-meta.json`（与订阅档同一个目录，只有 App 自己读得到），不放进 Bettbox 的偏好：
+/// 存在数据目录的 `meowx-sub-meta.json`（与订阅档同一个目录，只有 App 自己读得到），不放进应用偏好：
 /// 偏好是 freezed 生成的模型，加字段要重新生成；这些也不该跟着 WebDAV 备份走（rt 凭证换设备就作废了）。
 /// 只在界面所在的 isolate 里读写（Profile.update 与实时同步都在那边）。
 class SubscriptionMetaStore {

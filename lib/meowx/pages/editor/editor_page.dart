@@ -1,13 +1,13 @@
-// 代码编辑页（原 Bettbox 的 lib/pages/editor.dart，2026-11-17 删掉 Bettbox 界面时挪进来）：编辑器本体（code_forge）与查找面板照旧，
+// 代码编辑页（原来的 lib/pages/editor.dart，2026-11-17 删掉旧界面时挪进来）：编辑器本体（code_forge）与查找面板照旧，
 // 外壳换成标准组件——Scaffold、PopupMenuButton、PopScope、ListTile，导入链接用「高级」里同一个输入框（ccInput）。
 import 'dart:convert';
 
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/enum/enum.dart' hide Mode;
-import 'package:bett_box/models/common.dart';
-import 'package:bett_box/plugins/clipboard_ext.dart';
-import 'package:bett_box/providers/app.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/enum/enum.dart' hide Mode;
+import 'package:meowx/models/common.dart';
+import 'package:meowx/plugins/clipboard_ext.dart';
+import 'package:meowx/providers/app.dart';
+import 'package:meowx/state.dart';
 import '../../theme/common_dialog.dart';
 import '../advanced/config/config_kit.dart';
 import 'package:code_forge/code_forge.dart';

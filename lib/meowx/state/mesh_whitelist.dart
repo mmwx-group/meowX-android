@@ -1,4 +1,4 @@
-import 'package:bett_box/state.dart';
+import 'package:meowx/state.dart';
 
 import '../config/mesh_whitelist.dart';
 import 'subscription_meta_store.dart';
@@ -7,7 +7,7 @@ import 'subscription_meta_store.dart';
 bool isOwnPanelProfile(String profileId, String url, String panelBase) =>
     isOwnPanelSubscription(url, panelBase, realtimeBase: subscriptionMetaStore.metas.value[profileId]?.realtimeBase);
 
-/// 拉订阅（`Profile.update`，Bettbox 层）时的请求头：本主控的订阅加上 `X-MeowX-Mesh: on|off`（规格 B2），其余原样。
+/// 拉订阅（`Profile.update`，底层）时的请求头：本主控的订阅加上 `X-MeowX-Mesh: on|off`（规格 B2），其余原样。
 /// 在 globalState 里跑（拿不到 Riverpod），设置从 `globalState.config.meow` 取。
 Map<String, String>? meowSubscriptionRequestHeaders(String profileId, String url, Map<String, String>? headers) {
   try {

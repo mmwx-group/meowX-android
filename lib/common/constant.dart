@@ -2,10 +2,10 @@ import 'dart:math';
 import 'dart:ui';
 
 import 'package:collection/collection.dart';
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/state.dart';
 import 'package:flutter/material.dart';
 
 const appName = AppIdentity.displayName;

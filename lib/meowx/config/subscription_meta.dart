@@ -101,7 +101,7 @@ class SubscriptionMeta {
   int get hashCode => Object.hash(url, key, rev, realtimeUrl, realtime, updatedAt);
 }
 
-/// 一份订阅档（只取规划要用的几项，免得纯逻辑依赖 Bettbox 的 Profile）。
+/// 一份订阅档（只取规划要用的几项，免得纯逻辑依赖底层的 Profile）。
 class SubscriptionProfileRef {
   const SubscriptionProfileRef({required this.id, required this.url, this.meta});
 

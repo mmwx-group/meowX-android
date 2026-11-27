@@ -1,6 +1,6 @@
 import 'dart:ui';
 
-import 'package:bett_box/meowx/state/window_placement.dart';
+import 'package:meowx/meowx/state/window_placement.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// 按物理像素描述一块屏（任务栏 48 物理像素在底部），换成 screen_retriever 口径。

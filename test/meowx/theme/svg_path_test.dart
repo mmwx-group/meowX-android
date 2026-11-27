@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
 
-import 'package:bett_box/meowx/theme/svg_path.dart';
+import 'package:meowx/meowx/theme/svg_path.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// 量长度 / 取点之前先放大：引擎量曲线时按约半个单位的精度把它拆成折线，24 网格里的小圆弧原样量会糙到没法比。

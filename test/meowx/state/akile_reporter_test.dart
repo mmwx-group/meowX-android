@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:bett_box/meowx/panel/akile.dart';
-import 'package:bett_box/meowx/state/akile_reporter.dart';
-import 'package:bett_box/models/meow.dart';
+import 'package:meowx/meowx/panel/akile.dart';
+import 'package:meowx/meowx/state/akile_reporter.dart';
+import 'package:meowx/models/meow.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 

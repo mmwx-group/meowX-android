@@ -1,16 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/meowx/pages/speedtest/speed_test_history_page.dart';
-import 'package:bett_box/meowx/pages/speedtest/speed_test_page.dart';
-import 'package:bett_box/meowx/state/connection.dart';
-import 'package:bett_box/meowx/state/speed_test.dart';
-import 'package:bett_box/meowx/state/status.dart';
-import 'package:bett_box/meowx/theme/meow_theme.dart';
-import 'package:bett_box/meowx/theme/tokens.dart';
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/providers/providers.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/meowx/pages/speedtest/speed_test_history_page.dart';
+import 'package:meowx/meowx/pages/speedtest/speed_test_page.dart';
+import 'package:meowx/meowx/state/connection.dart';
+import 'package:meowx/meowx/state/speed_test.dart';
+import 'package:meowx/meowx/state/status.dart';
+import 'package:meowx/meowx/theme/meow_theme.dart';
+import 'package:meowx/meowx/theme/tokens.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/providers/providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

@@ -1,8 +1,8 @@
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/models/common.dart';
-import 'package:bett_box/providers/config.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/models/common.dart';
+import 'package:meowx/providers/config.dart';
+import 'package:meowx/state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

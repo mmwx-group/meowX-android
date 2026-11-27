@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:bett_box/meowx/theme/droplet_morph.dart';
+import 'package:meowx/meowx/theme/droplet_morph.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 

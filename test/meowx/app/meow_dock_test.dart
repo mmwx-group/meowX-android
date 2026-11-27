@@ -1,7 +1,7 @@
-import 'package:bett_box/meowx/app/meow_dock.dart';
-import 'package:bett_box/meowx/app/meow_tab.dart';
-import 'package:bett_box/meowx/glass/liquid_glass.dart';
-import 'package:bett_box/meowx/theme/meow_theme.dart';
+import 'package:meowx/meowx/app/meow_dock.dart';
+import 'package:meowx/meowx/app/meow_tab.dart';
+import 'package:meowx/meowx/glass/liquid_glass.dart';
+import 'package:meowx/meowx/theme/meow_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

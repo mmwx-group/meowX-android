@@ -1,11 +1,11 @@
 import 'dart:async';
 
-import 'package:bett_box/clash/clash.dart';
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/plugins/service.dart';
-import 'package:bett_box/providers/providers.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/clash/clash.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/plugins/service.dart';
+import 'package:meowx/providers/providers.dart';
+import 'package:meowx/state.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,7 +19,7 @@ import 'meow_settings.dart';
 /// 行为对齐 iOS / macOS 的「Wi-Fi 规则」：SSID 规则从上往下第一条命中，没命中的走「其它网络」；
 /// 只在网络变化时触发（同一网络不重复决策）；用户手动开关后到下一次换网前不再干预。
 ///
-/// 「断开」借 Bettbox 原有的智能启停（`smartStop`）：VPN 服务留着、通知栏显示已挂起，核心暂停；
+/// 「断开」借原有的智能启停（`smartStop`）：VPN 服务留着、通知栏显示已挂起，核心暂停；
 /// 「连接」= `smartResume` 恢复被规则暂停的代理。规则不会打开用户自己关掉的代理——安卓在后台起
 /// 前台服务受限，暂停 / 恢复走的是一直在前台的那个服务，稳定得多（FlClash 的 exclude SSID 也是这个思路）。
 ///
@@ -481,7 +481,7 @@ final wifiSwitchProvider = Provider<WifiSwitchController>((ref) {
       ref.read(isSmartStoppedProvider.notifier).set(v);
       return v;
     },
-    // 与 Bettbox 的智能启停（lib/manager/smart_auto_stop_manager.dart）同一套暂停 / 恢复
+    // 与原版的智能启停（lib/manager/smart_auto_stop_manager.dart）同一套暂停 / 恢复
     suspend: () async {
       await service?.setSmartStopped(true);
       await service?.smartStop();
@@ -530,7 +530,7 @@ final wifiSwitchProvider = Provider<WifiSwitchController>((ref) {
   return controller;
 });
 
-/// 总开关。打开时顺手关掉「高级」里 Bettbox 按 IP / 网关的「智能启停」：两者共用同一个暂停状态，
+/// 总开关。打开时顺手关掉「高级」里按 IP / 网关的「智能启停」：两者共用同一个暂停状态，
 /// 同时开着会互相把对方暂停的代理恢复。开关变化后的执行在 MeowRoot 里（[wifiSwitchProvider] 的 enabled / disabled）。
 void setWifiSwitchEnabled(WidgetRef ref, bool value) {
   ref.read(meowSettingProvider.notifier).updateState((s) => s.copyWith(wifiSwitchEnabled: value));

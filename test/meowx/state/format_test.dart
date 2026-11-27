@@ -1,4 +1,4 @@
-import 'package:bett_box/meowx/state/format.dart';
+import 'package:meowx/meowx/state/format.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

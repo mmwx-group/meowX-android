@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:bett_box/common/common.dart';
+import 'package:meowx/common/common.dart';
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,7 +13,7 @@ import 'models.dart';
 import 'po0.dart';
 
 /// 妙妙屋X 主控客户端：证书拉取 / 缓存 / 验签 + 加密 RPC。
-/// 自带直连 HttpClient（不走 Bettbox 全局 HttpOverrides 的本地代理，避免 Windows 系统代理模式下成环）。
+/// 自带直连 HttpClient（不走全局 HttpOverrides 的本地代理，避免 Windows 系统代理模式下成环）。
 class PanelClient {
   PanelClient(String base, {Dio? dio, CertCache? cache})
     : base = _normalize(base),

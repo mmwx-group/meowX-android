@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/meowx/config/subscription_headers.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/meowx/config/subscription_headers.dart';
+import 'package:meowx/state.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 

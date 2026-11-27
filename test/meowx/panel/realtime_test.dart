@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import 'package:bett_box/meowx/config/subscription_meta.dart';
-import 'package:bett_box/meowx/panel/realtime.dart';
+import 'package:meowx/meowx/config/subscription_meta.dart';
+import 'package:meowx/meowx/panel/realtime.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // 内核实时通道（core/meow_realtime.go 的 meowRealtime 动作）的 Dart 调用与回包解析。

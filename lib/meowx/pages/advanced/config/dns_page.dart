@@ -1,20 +1,20 @@
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/providers/providers.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/providers/providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../me/me_kit.dart';
 import 'config_kit.dart';
 
-/// 内核配置 › DNS（对应 Bettbox lib/views/config/dns.dart）。改的都是 patchClashConfig.dns，
-/// 只有「覆写 DNS」打开时才盖到配置上（由 Bettbox 底层决定，这里不管）。
+/// 内核配置 › DNS（对应原版 lib/views/config/dns.dart）。改的都是 patchClashConfig.dns，
+/// 只有「覆写 DNS」打开时才盖到配置上（由底层决定，这里不管）。
 class CoreDnsPage extends ConsumerWidget {
   const CoreDnsPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // 「直连 DNS 遵循规则」只有填了直连域名服务器才显示（同 Bettbox）；在这里决定，分组里才不会多一道空的间隔
+    // 「直连 DNS 遵循规则」只有填了直连域名服务器才显示（同原版）；在这里决定，分组里才不会多一道空的间隔
     final hasDirect = ref.watch(patchClashConfigProvider.select((s) => s.dns.directNameserver.isNotEmpty));
     return MeSubPage.list(
       title: 'DNS',

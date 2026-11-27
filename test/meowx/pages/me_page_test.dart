@@ -1,34 +1,34 @@
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/meowx/pages/me/account_card.dart';
-import 'package:bett_box/meowx/pages/me/me_kit.dart';
-import 'package:bett_box/meowx/pages/me/me_page.dart';
-import 'package:bett_box/meowx/pages/me/platform_rows.dart';
-import 'package:bett_box/meowx/pages/me/settings_rows.dart';
-import 'package:bett_box/meowx/pages/me/subscriptions_card.dart';
-import 'package:bett_box/meowx/pages/settings/akile_nodes_page.dart';
-import 'package:bett_box/meowx/pages/settings/assist_page.dart';
-import 'package:bett_box/meowx/pages/settings/overrides_pages.dart';
-import 'package:bett_box/meowx/pages/settings/ggy_tokens_page.dart';
-import 'package:bett_box/meowx/pages/settings/po0_servers_page.dart';
-import 'package:bett_box/meowx/panel/akile.dart';
-import 'package:bett_box/meowx/panel/avatar_cache.dart';
-import 'package:bett_box/meowx/panel/ggy.dart';
-import 'package:bett_box/meowx/panel/po0.dart';
-import 'package:bett_box/meowx/pages/settings/sys_proxy_bypass_page.dart';
-import 'package:bett_box/meowx/panel/account.dart';
-import 'package:bett_box/meowx/state/connection.dart';
-import 'package:bett_box/meowx/state/akile_reporter.dart';
-import 'package:bett_box/meowx/state/ggy_reporter.dart';
-import 'package:bett_box/meowx/state/po0_reporter.dart';
-import 'package:bett_box/meowx/pages/settings/whitelist_widgets.dart';
-import 'package:bett_box/meowx/state/meow_settings.dart';
-import 'package:bett_box/meowx/state/status.dart';
-import 'package:bett_box/meowx/theme/motion.dart';
-import 'package:bett_box/meowx/theme/tokens.dart';
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/providers/providers.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/meowx/pages/me/account_card.dart';
+import 'package:meowx/meowx/pages/me/me_kit.dart';
+import 'package:meowx/meowx/pages/me/me_page.dart';
+import 'package:meowx/meowx/pages/me/platform_rows.dart';
+import 'package:meowx/meowx/pages/me/settings_rows.dart';
+import 'package:meowx/meowx/pages/me/subscriptions_card.dart';
+import 'package:meowx/meowx/pages/settings/akile_nodes_page.dart';
+import 'package:meowx/meowx/pages/settings/assist_page.dart';
+import 'package:meowx/meowx/pages/settings/overrides_pages.dart';
+import 'package:meowx/meowx/pages/settings/ggy_tokens_page.dart';
+import 'package:meowx/meowx/pages/settings/po0_servers_page.dart';
+import 'package:meowx/meowx/panel/akile.dart';
+import 'package:meowx/meowx/panel/avatar_cache.dart';
+import 'package:meowx/meowx/panel/ggy.dart';
+import 'package:meowx/meowx/panel/po0.dart';
+import 'package:meowx/meowx/pages/settings/sys_proxy_bypass_page.dart';
+import 'package:meowx/meowx/panel/account.dart';
+import 'package:meowx/meowx/state/connection.dart';
+import 'package:meowx/meowx/state/akile_reporter.dart';
+import 'package:meowx/meowx/state/ggy_reporter.dart';
+import 'package:meowx/meowx/state/po0_reporter.dart';
+import 'package:meowx/meowx/pages/settings/whitelist_widgets.dart';
+import 'package:meowx/meowx/state/meow_settings.dart';
+import 'package:meowx/meowx/state/status.dart';
+import 'package:meowx/meowx/theme/motion.dart';
+import 'package:meowx/meowx/theme/tokens.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/providers/providers.dart';
+import 'package:meowx/state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -414,7 +414,7 @@ void main() {
   });
 
   testWidgets('账户卡头像：主控上传的站内路径接上主控地址再去加载', (tester) async {
-    // 先放进快取：没放的话会去碰 appPath，Linux 测试环境（CI）下 Bettbox 的 AppPath 取下载目录会抛错
+    // 先放进快取：没放的话会去碰 appPath，Linux 测试环境（CI）下底层的 AppPath 取下载目录会抛错
     AvatarCache.shared.seed('https://panel.example.com/api/user/avatar/ab?v=2', Uint8List.fromList(List.filled(8, 0)));
     await _pump(
       tester,

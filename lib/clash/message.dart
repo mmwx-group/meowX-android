@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/models/models.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/models/models.dart';
 import 'package:flutter/foundation.dart';
 
 class ClashMessage {

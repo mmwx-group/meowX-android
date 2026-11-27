@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:bett_box/common/system.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/common/system.dart';
+import 'package:meowx/state.dart';
 import 'package:flutter/services.dart';
 
 import '../clash/lib.dart';

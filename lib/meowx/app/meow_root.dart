@@ -1,11 +1,11 @@
 import 'dart:async';
 
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/common/delay_test.dart';
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/providers/providers.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/common/delay_test.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/providers/providers.dart';
+import 'package:meowx/state.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -43,7 +43,7 @@ import 'tab_stack.dart';
 import 'window_controls.dart';
 
 /// MeowX 壳：手机 = 悬浮的液态玻璃底栏 4 Tab；宽屏（Windows 窗口、平板）= 左侧栏 + 内容。
-/// Bettbox 内部的 toPage(PageLabel) 经 currentPageLabelProvider 映射到 Tab；非 Tab 页（日志 / 请求 / 资源 / 脚本）走 push。
+/// 底层内部的 toPage(PageLabel) 经 currentPageLabelProvider 映射到 Tab；非 Tab 页（日志 / 请求 / 资源 / 脚本）走 push。
 class MeowRoot extends ConsumerStatefulWidget {
   const MeowRoot({super.key});
 
@@ -173,7 +173,7 @@ class _MeowRootState extends ConsumerState<MeowRoot> {
     // 喵窝：建出控制器（登录 / 启动后问主控能不能用；配置生效后叫醒内核里的喵窝节点）
     ref.read(meshProvider);
     _profileSub = ref.listenManual(currentProfileIdProvider, (prev, next) => _syncDirectMode(next));
-    // 等 Bettbox 把偏好加载完（isInit）再补内置直连档，否则会被随后加载的配置覆盖
+    // 等底层把偏好加载完（isInit）再补内置直连档，否则会被随后加载的配置覆盖
     _initSub = ref.listenManual(initProvider, (prev, next) {
       if (next) unawaited(_ensureDirect());
     }, fireImmediately: true);
@@ -186,11 +186,11 @@ class _MeowRootState extends ConsumerState<MeowRoot> {
         }
         return;
       }
-      _pushBettboxPage(next);
+      _pushSubPage(next);
     });
   }
 
-  /// Wi-Fi 智能开关（只 Android）：等 Bettbox 初始化完（自动连接已经起完）再开始看网络；之后运行状态的变化
+  /// Wi-Fi 智能开关（只 Android）：等底层初始化完（自动连接已经起完）再开始看网络；之后运行状态的变化
   /// 不是规则自己引起的就算用户手动（电源键、磁贴、通知都算），换网前不再干预。设置变了就重新决策。
   void _listenWifiSwitch() {
     WifiSwitchController wifi() => ref.read(wifiSwitchProvider);
@@ -298,7 +298,7 @@ class _MeowRootState extends ConsumerState<MeowRoot> {
     await probeNodeDelay(node.leaf, node.testUrl);
   }
 
-  void _pushBettboxPage(PageLabel label) {
+  void _pushSubPage(PageLabel label) {
     final items = navigation.getItems(openLogs: true, hasProxies: true);
     final item = items.where((e) => e.label == label).firstOrNull;
     if (item == null || !mounted) return;
@@ -308,7 +308,7 @@ class _MeowRootState extends ConsumerState<MeowRoot> {
   void _select(MeowTab tab) {
     if (ref.read(meowTabProvider) == tab) return;
     FocusManager.instance.primaryFocus?.unfocus();
-    // 同步 Bettbox 的当前页标签：连接页轮询、代理页测速等内部逻辑据此判断可见性
+    // 同步底层的当前页标签：连接页轮询、代理页测速等内部逻辑据此判断可见性
     goTab(ref, tab);
   }
 
@@ -391,7 +391,7 @@ class _MeowRootState extends ConsumerState<MeowRoot> {
   }
 }
 
-/// Android 返回键：先弹子页 → 再回首页 → 最后交给 Bettbox 的退出 / 后台逻辑。
+/// Android 返回键：先弹子页 → 再回首页 → 最后交给底层的退出 / 后台逻辑。
 class MeowBackScope extends ConsumerWidget {
   const MeowBackScope({super.key, required this.child});
 

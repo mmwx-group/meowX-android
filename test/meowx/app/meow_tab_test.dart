@@ -1,5 +1,5 @@
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/meowx/app/meow_tab.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/meowx/app/meow_tab.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,7 +11,7 @@ void main() {
     expect([for (final t in MeowTab.values) t.label], ['首页', '节点', '动态', '我的']);
   });
 
-  test('Bettbox 页面标签映射：配置 / 工具都落到「我的」，非 Tab 页返回 null', () {
+  test('底层页面标签映射：配置 / 工具都落到「我的」，非 Tab 页返回 null', () {
     expect(MeowTab.fromPageLabel(PageLabel.dashboard), MeowTab.home);
     expect(MeowTab.fromPageLabel(PageLabel.proxies), MeowTab.proxies);
     expect(MeowTab.fromPageLabel(PageLabel.connections), MeowTab.connections);
@@ -40,7 +40,7 @@ void main() {
     expect(builds, 1);
     useReleaseProviderFrames();
     final container = ProviderScope.containerOf(tester.element(find.byType(Consumer)));
-    // 和 Bettbox 的控制器一样：每次都现 read(notifier) 再写
+    // 和原版的控制器一样：每次都现 read(notifier) 再写
     void tick(int v) => container.read(_ticks.notifier).value = v;
 
     // 在首页：照常跟
@@ -92,5 +92,5 @@ class _Ticks extends AutoDisposeNotifier<int> {
   set value(int v) => state = v;
 }
 
-/// 和 Bettbox 的状态 provider 同一种：autoDispose 的 Notifier。
+/// 和原版的状态 provider 同一种：autoDispose 的 Notifier。
 final _ticks = NotifierProvider.autoDispose<_Ticks, int>(_Ticks.new);

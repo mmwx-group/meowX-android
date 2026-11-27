@@ -1,8 +1,8 @@
-import 'package:bett_box/meowx/app/meow_tab.dart';
-import 'package:bett_box/meowx/app/tab_stack.dart';
-import 'package:bett_box/meowx/theme/motion.dart';
-import 'package:bett_box/meowx/theme/page_background.dart';
-import 'package:bett_box/meowx/theme/tokens.dart';
+import 'package:meowx/meowx/app/meow_tab.dart';
+import 'package:meowx/meowx/app/tab_stack.dart';
+import 'package:meowx/meowx/theme/motion.dart';
+import 'package:meowx/meowx/theme/page_background.dart';
+import 'package:meowx/meowx/theme/tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

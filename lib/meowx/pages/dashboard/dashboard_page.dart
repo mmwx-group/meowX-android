@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/providers/providers.dart' show themeSettingProvider;
+import 'package:meowx/common/common.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/providers/providers.dart' show themeSettingProvider;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -640,7 +640,7 @@ class _BrandBar extends StatelessWidget {
 }
 
 /// 首页左上角的 App logo：就是当前的桌面图标（「外观 › App 图标」选的那张，图里自带圆角）；
-/// 默认的猫娘按 Bettbox「深色图标」开关取深 / 浅两张，非 Android 按主题深浅取。
+/// 默认的猫娘按原有的「深色图标」开关取深 / 浅两张，非 Android 按主题深浅取。
 class _AppLogo extends ConsumerWidget {
   const _AppLogo();
 

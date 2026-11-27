@@ -1,8 +1,8 @@
 import 'dart:isolate';
 import 'dart:ui';
 
-import 'package:bett_box/clash/lib.dart';
-import 'package:bett_box/common/constant.dart';
+import 'package:meowx/clash/lib.dart';
+import 'package:meowx/common/constant.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Android 上 main() 在 runApp 之前等 ClashLib.preload()：服务引擎把端口发回来才算就绪。

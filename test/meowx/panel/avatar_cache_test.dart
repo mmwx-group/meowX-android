@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:bett_box/meowx/panel/avatar_cache.dart';
+import 'package:meowx/meowx/panel/avatar_cache.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// 头像本地缓存：下过一次就从磁盘读（换个进程 = 新的 AvatarCache 也不再请求），换地址才重新下、只留最新一张

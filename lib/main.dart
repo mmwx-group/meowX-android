@@ -3,11 +3,11 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:ui';
 
-import 'package:bett_box/plugins/app.dart';
-import 'package:bett_box/plugins/clipboard_ext.dart';
-import 'package:bett_box/plugins/tile.dart';
-import 'package:bett_box/plugins/vpn.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/plugins/app.dart';
+import 'package:meowx/plugins/clipboard_ext.dart';
+import 'package:meowx/plugins/tile.dart';
+import 'package:meowx/plugins/vpn.dart';
+import 'package:meowx/state.dart';
 import 'package:flutter/foundation.dart' show LicenseEntryWithLineBreaks, LicenseRegistry;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -106,7 +106,7 @@ Future<void> _runApp() async {
   if (system.isWindows) {
     clipboardExt.init();
   }
-  HttpOverrides.global = BettboxHttpOverrides();
+  HttpOverrides.global = MeowXHttpOverrides();
   runApp(ProviderScope(child: const Application()));
   // MeowX：code_forge 的 Rust 库只有配置查看 / 编辑页用，进编辑页的入口都会先等它（ensureEditorRuntime，只初始化一次）。
   // 以前启动 5 秒后预热一次，2026-11-17 起不预热：多数人从不打开编辑页，库与它的初始化一直占着内存。

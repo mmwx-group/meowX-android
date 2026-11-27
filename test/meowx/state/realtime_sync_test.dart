@@ -1,8 +1,8 @@
 import 'dart:io';
 
-import 'package:bett_box/meowx/config/subscription_meta.dart';
-import 'package:bett_box/meowx/state/realtime_sync.dart';
-import 'package:bett_box/meowx/state/subscription_meta_store.dart';
+import 'package:meowx/meowx/config/subscription_meta.dart';
+import 'package:meowx/meowx/state/realtime_sync.dart';
+import 'package:meowx/meowx/state/subscription_meta_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // 订阅自动更新（规格 §3.3）：内核的待更新队列 → 重拉 → ack；拉订阅时记下的应答头落盘。

@@ -1,5 +1,5 @@
-import 'package:bett_box/meowx/theme/meow_dialog.dart';
-import 'package:bett_box/meowx/theme/morph_menu.dart';
+import 'package:meowx/meowx/theme/meow_dialog.dart';
+import 'package:meowx/meowx/theme/morph_menu.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

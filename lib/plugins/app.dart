@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:bett_box/common/app_localizations.dart';
-import 'package:bett_box/common/system.dart';
-import 'package:bett_box/models/models.dart';
+import 'package:meowx/common/app_localizations.dart';
+import 'package:meowx/common/system.dart';
+import 'package:meowx/models/models.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 

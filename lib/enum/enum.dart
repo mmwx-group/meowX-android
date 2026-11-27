@@ -2,8 +2,8 @@
 
 import 'dart:io';
 
-import 'package:bett_box/common/system.dart';
-import 'package:bett_box/common/app_localizations.dart';
+import 'package:meowx/common/system.dart';
+import 'package:meowx/common/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
@@ -323,7 +323,7 @@ enum FunctionTag {
   autoScrollToEnd,
 }
 
-/// 首页组件（Bettbox 原仪表盘的格子）。2026-11-17 删掉 Bettbox 界面后不再带对应的组件，只留取值：设置里存着它们，
+/// 首页组件（原仪表盘的格子）。2026-11-17 删掉旧界面后不再带对应的组件，只留取值：设置里存着它们，
 /// 「网络检测」「流媒体解锁」在不在列表里还决定要不要在后台跑这两项检测（state.dart / app_manager）。
 enum DashboardWidget {
   networkSpeed,

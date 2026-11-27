@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:bett_box/clash/clash.dart';
-import 'package:bett_box/models/models.dart';
+import 'package:meowx/clash/clash.dart';
+import 'package:meowx/models/models.dart';
 import 'package:flutter/material.dart';
 
 import '../../state/format.dart';

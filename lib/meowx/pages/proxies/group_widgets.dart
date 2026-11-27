@@ -1,8 +1,8 @@
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/providers/providers.dart';
-import 'package:bett_box/common/delay_test.dart';
-import 'package:bett_box/meowx/theme/target_icon.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/providers/providers.dart';
+import 'package:meowx/common/delay_test.dart';
+import 'package:meowx/meowx/theme/target_icon.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';

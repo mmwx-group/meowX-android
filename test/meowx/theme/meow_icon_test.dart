@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
-import 'package:bett_box/meowx/pages/me/me_page.dart';
-import 'package:bett_box/meowx/theme/widgets.dart';
+import 'package:meowx/meowx/pages/me/me_page.dart';
+import 'package:meowx/meowx/theme/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_svg/flutter_svg.dart';

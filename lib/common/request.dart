@@ -6,15 +6,15 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 import 'package:intl/intl.dart';
-import 'package:bett_box/clash/clash.dart';
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/meowx/net/subscription_fetch.dart';
-import 'package:bett_box/meowx/update/update_http.dart';
-import 'package:bett_box/meowx/update/update_manifest.dart';
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/plugins/vpn.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/clash/clash.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/meowx/net/subscription_fetch.dart';
+import 'package:meowx/meowx/update/update_http.dart';
+import 'package:meowx/meowx/update/update_manifest.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/plugins/vpn.dart';
+import 'package:meowx/state.dart';
 import 'package:flutter/cupertino.dart';
 
 class Request {
@@ -38,7 +38,7 @@ class Request {
   // 见 lib/meowx/net/subscription_fetch.dart。超时与原来相同（连接 ≤ 15 秒改为按路分配、合计 25 秒，读取间隔 30 秒）。
   late final _subscriptionHttp = SubscriptionHttp(
     userAgent: () => globalState.ua,
-    proxyFor: BettboxHttpOverrides.handleFindProxy,
+    proxyFor: MeowXHttpOverrides.handleFindProxy,
     acceptBadCertificates: true,
     bypassDirect: _vpnBypassDirect,
   );

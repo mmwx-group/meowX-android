@@ -1,11 +1,11 @@
 import 'dart:math';
 
-import 'package:bett_box/providers/app.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/providers/app.dart';
+import 'package:meowx/state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// 通用对话框（原 Bettbox 的 lib/widgets/dialog.dart，2026-11-17 删掉 Bettbox 界面时挪进来、只留它）：
+/// 通用对话框（原来的 lib/widgets/dialog.dart，2026-11-17 删掉旧界面时挪进来、只留它）：
 /// 底层（controller / state 的提示框、Linux 管理员密码）和几处搬过来的页面还在用，接口不变。
 /// 外观交给主题里的 M3 dialogTheme；电视上返回键先收起输入框的焦点再关（同原版）。
 class CommonDialog extends ConsumerWidget {

@@ -1,5 +1,5 @@
-import 'package:bett_box/meowx/pages/settings/whitelist_widgets.dart';
-import 'package:bett_box/meowx/panel/po0.dart';
+import 'package:meowx/meowx/pages/settings/whitelist_widgets.dart';
+import 'package:meowx/meowx/panel/po0.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

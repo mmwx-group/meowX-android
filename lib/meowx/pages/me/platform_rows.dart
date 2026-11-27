@@ -1,10 +1,10 @@
 import 'dart:async';
 
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/plugins/service.dart';
-import 'package:bett_box/providers/providers.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/plugins/service.dart';
+import 'package:meowx/providers/providers.dart';
+import 'package:meowx/state.dart';
 import 'hotkey_recorder.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -17,7 +17,7 @@ import '../settings/wifi_switch_page.dart';
 import 'me_kit.dart';
 
 /// 平台专属的设置分组（设计稿里粉色标题 / 粉色图标的那几组）：
-/// Windows = 启动与窗口 / 接管方式 / 全局快捷键；Android = VPN 与系统。开关都是 Bettbox 原有的设置项，这里只是提到「我的」页。
+/// Windows = 启动与窗口 / 接管方式 / 全局快捷键；Android = VPN 与系统。开关都是原有的设置项，这里只是提到「我的」页。
 
 /// Windows · 启动与窗口：开机启动 / 静默启动 / 启动后自动连接 / 托盘显示代理组与节点。
 class StartupRows extends ConsumerWidget {
@@ -102,7 +102,7 @@ const _hotkeyLabels = {
   HotAction.tun: '虚拟网卡',
 };
 
-/// Windows · 全局快捷键：点一行进 Bettbox 的录制对话框（按下组合键 → 确定 / 移除）。
+/// Windows · 全局快捷键：点一行进原有的录制对话框（按下组合键 → 确定 / 移除）。
 class HotkeyRows extends StatelessWidget {
   const HotkeyRows({super.key});
 
@@ -167,7 +167,7 @@ class VpnSystemRows extends ConsumerWidget {
           value: speedNotice,
           onChanged: (v) async {
             ref.read(vpnSettingProvider.notifier).updateState((s) => s.copyWith(networkSpeedNotification: v));
-            // 关掉时让通知立刻恢复成普通样式（与 Bettbox 的同名开关一致）
+            // 关掉时让通知立刻恢复成普通样式（与原版的同名开关一致）
             if (!v && system.isAndroid) await service?.restoreNotification();
           },
         ),

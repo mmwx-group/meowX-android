@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:bett_box/meowx/panel/ggy.dart';
-import 'package:bett_box/meowx/state/ggy_reporter.dart';
+import 'package:meowx/meowx/panel/ggy.dart';
+import 'package:meowx/meowx/state/ggy_reporter.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 

@@ -341,7 +341,7 @@ abstract class MeowMesh with _$MeowMesh {
   factory MeowMesh.fromJson(Map<String, Object?> json) => _$MeowMeshFromJson(json);
 }
 
-/// MeowX 壳自己的设置（挂在 Config.meow 上，随 Bettbox 的偏好一起落盘）。
+/// MeowX 壳自己的设置（挂在 Config.meow 上，随应用偏好一起落盘）。
 @freezed
 abstract class MeowSettings with _$MeowSettings {
   const factory MeowSettings({

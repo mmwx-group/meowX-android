@@ -1,4 +1,4 @@
-import 'package:bett_box/common/system.dart';
+import 'package:meowx/common/system.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:wifi_ssid/wifi_ssid.dart';
 

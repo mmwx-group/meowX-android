@@ -1,11 +1,11 @@
 import 'dart:convert';
 
-import 'package:bett_box/meowx/config/mesh_config.dart';
-import 'package:bett_box/meowx/config/meow_patch.dart';
-import 'package:bett_box/meowx/panel/mesh.dart';
-import 'package:bett_box/meowx/state/mesh.dart';
-import 'package:bett_box/meowx/state/tailscale_status.dart';
-import 'package:bett_box/models/meow.dart';
+import 'package:meowx/meowx/config/mesh_config.dart';
+import 'package:meowx/meowx/config/meow_patch.dart';
+import 'package:meowx/meowx/panel/mesh.dart';
+import 'package:meowx/meowx/state/mesh.dart';
+import 'package:meowx/meowx/state/tailscale_status.dart';
+import 'package:meowx/models/meow.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// 订阅里的组网节点被各处引用的一份配置（照主控下发的写法：节点不在分组里、只被规则与 DNS 引用；外加几种边角）。

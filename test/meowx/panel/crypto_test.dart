@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:bett_box/meowx/panel/crypto.dart';
+import 'package:meowx/meowx/panel/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// 对拍向量由 CryptoKit 从规格生成（test/meowx/fixtures/vectors.json），逐字节比较。

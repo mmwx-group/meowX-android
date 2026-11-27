@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/providers/providers.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/providers/providers.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -11,7 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../config/direct_profile.dart';
 import 'connection.dart';
 
-/// 安卓桌面小组件要显示的数据（原生侧画法见 android/app/src/main/kotlin/com/appshub/bettbox/meowx/MeowXWidget.kt，
+/// 安卓桌面小组件要显示的数据（原生侧画法见 android/app/src/main/kotlin/com/miaomiaowux/app/rust/meowx/MeowXWidget.kt，
 /// 设计同 iOS 的小组件）。连没连原生自己看隧道状态，这里给的是订阅名、用量、模式、本次流量。
 @immutable
 class HomeWidgetData {

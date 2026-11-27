@@ -1,6 +1,6 @@
-import 'package:bett_box/meowx/theme/m3.dart';
-import 'package:bett_box/meowx/theme/meow_theme.dart';
-import 'package:bett_box/meowx/theme/tokens.dart';
+import 'package:meowx/meowx/theme/m3.dart';
+import 'package:meowx/meowx/theme/meow_theme.dart';
+import 'package:meowx/meowx/theme/tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

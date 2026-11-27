@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:bett_box/meowx/panel/ggy.dart';
+import 'package:meowx/meowx/panel/ggy.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // 只用假 token。

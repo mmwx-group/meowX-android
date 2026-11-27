@@ -1,4 +1,4 @@
-import 'package:bett_box/meowx/config/subscription_meta.dart';
+import 'package:meowx/meowx/config/subscription_meta.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // 主控实时通道 / 订阅自动更新的纯逻辑（规格 MeowX 仓库 Design/entry-realtime.md §2.3 / §3.2 / §3.3）。

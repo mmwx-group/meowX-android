@@ -1,16 +1,16 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/plugins/app.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/plugins/app.dart';
+import 'package:meowx/state.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../theme/m3.dart';
 import '../../theme/m3_kit.dart';
 
-/// 扫码页（M3 改版后我们自己的一份，取代 Bettbox 的 `lib/pages/scan.dart`）：扫到的原文交回调用方
+/// 扫码页（M3 改版后我们自己的一份，取代原来的 `lib/pages/scan.dart`）：扫到的原文交回调用方
 /// （登录码 `miaomiaowu://…` / 订阅链接由调用方各自解析）；相册选图同样交回。
 /// 权限与相机起停的逻辑照搬原页（含 MeowX 在原页上修过的两处：没授权过时主动申请一次；
 /// 申请授权那次启动的相机先停掉、等扫码组件挂上再正式启动，否则第一次打开对准了也识别不到）。

@@ -1,12 +1,12 @@
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/providers/providers.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/providers/providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../me/me_kit.dart';
 import 'config_kit.dart';
 
-/// 内核配置 › 域名嗅探（对应 Bettbox lib/views/config/sniffer.dart）。
+/// 内核配置 › 域名嗅探（对应原版 lib/views/config/sniffer.dart）。
 class CoreSnifferPage extends ConsumerWidget {
   const CoreSnifferPage({super.key});
 
@@ -28,7 +28,7 @@ class CoreSnifferPage extends ConsumerWidget {
       MeSection(
         title: '端口嗅探',
         children: [
-          // 端口留空时显示的是内核缺省端口；HTTP 缺省覆盖目标地址，TLS / QUIC 缺省不覆盖（同 Bettbox）
+          // 端口留空时显示的是内核缺省端口；HTTP 缺省覆盖目标地址，TLS / QUIC 缺省不覆盖（同原版）
           _SnifferPortRow(proto: 'HTTP', label: 'HTTP 端口嗅探', fallbackPorts: '80, 8080-8880', defaultOverride: true),
           _SnifferPortRow(proto: 'TLS', label: 'TLS 端口嗅探', fallbackPorts: '443, 8443', defaultOverride: false),
           _SnifferPortRow(proto: 'QUIC', label: 'QUIC 端口嗅探', fallbackPorts: '443, 8443', defaultOverride: false),

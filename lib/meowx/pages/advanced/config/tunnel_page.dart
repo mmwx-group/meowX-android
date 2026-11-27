@@ -1,6 +1,6 @@
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/providers/providers.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/providers/providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -8,7 +8,7 @@ import '../../../theme/tokens.dart';
 import '../../me/me_kit.dart';
 import 'config_kit.dart';
 
-/// 内核配置 › 流量转发隧道（对应 Bettbox lib/views/config/tunnel.dart）：每条 = 网络协议 + 监听地址 + 目标地址 + 可选代理。
+/// 内核配置 › 流量转发隧道（对应原版 lib/views/config/tunnel.dart）：每条 = 网络协议 + 监听地址 + 目标地址 + 可选代理。
 class CoreTunnelPage extends ConsumerWidget {
   const CoreTunnelPage({super.key});
 
@@ -73,7 +73,7 @@ class CoreTunnelPage extends ConsumerWidget {
       );
 }
 
-/// 添加 / 编辑一条转发。网络协议按逗号拆分；监听地址与目标地址都不能为空（同 Bettbox，只是错误提示写在输入框下）。
+/// 添加 / 编辑一条转发。网络协议按逗号拆分；监听地址与目标地址都不能为空（同原版，只是错误提示写在输入框下）。
 class _TunnelDialog extends StatefulWidget {
   const _TunnelDialog({this.tunnel, required this.onSave});
 

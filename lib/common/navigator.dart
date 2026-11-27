@@ -1,8 +1,8 @@
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/models/app.dart';
-import 'package:bett_box/state.dart';
-import 'package:bett_box/meowx/app/page_route.dart';
-import 'package:bett_box/meowx/app/window_controls.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/models/app.dart';
+import 'package:meowx/state.dart';
+import 'package:meowx/meowx/app/page_route.dart';
+import 'package:meowx/meowx/app/window_controls.dart';
 import 'package:flutter/material.dart';
 
 class BaseNavigator {

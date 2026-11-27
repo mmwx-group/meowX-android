@@ -1,16 +1,16 @@
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/meowx/pages/settings/wifi_switch_page.dart';
-import 'package:bett_box/meowx/state/meow_settings.dart';
-import 'package:bett_box/meowx/state/wifi_switch.dart';
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/providers/providers.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/meowx/pages/settings/wifi_switch_page.dart';
+import 'package:meowx/meowx/state/meow_settings.dart';
+import 'package:meowx/meowx/state/wifi_switch.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/providers/providers.dart';
+import 'package:meowx/state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-// 「我的 › Wi-Fi 智能开关」页：MeowX 设置与 Bettbox 的 VPN 设置换成不落盘的替身，网络状态直接给定。
+// 「我的 › Wi-Fi 智能开关」页：MeowX 设置与原版的 VPN 设置换成不落盘的替身，网络状态直接给定。
 // 测试跑在宿主机上（不是 Android），页面不去调原生插件，权限一行停在「读取中…」。
 
 class _Meow extends MeowSetting {

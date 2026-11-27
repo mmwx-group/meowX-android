@@ -1,4 +1,4 @@
-import 'package:bett_box/meowx/app/linux_url_scheme.dart';
+import 'package:meowx/meowx/app/linux_url_scheme.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:bett_box/common/http.dart';
-import 'package:bett_box/meowx/update/update_http.dart';
+import 'package:meowx/common/http.dart';
+import 'package:meowx/meowx/update/update_http.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -81,8 +81,8 @@ Future<int> _get(HttpClient client, Uri url) async {
 }
 
 void main() {
-  // 和 main.dart 一样装上 Bettbox 的全局覆盖：它把证书一律放行
-  setUp(() => HttpOverrides.global = BettboxHttpOverrides());
+  // 和 main.dart 一样装上全局覆盖：它把证书一律放行
+  setUp(() => HttpOverrides.global = MeowXHttpOverrides());
   tearDown(() => HttpOverrides.global = null);
 
   test('全局覆盖下普通 HttpClient 接受自签证书（对照组，证明覆盖真的生效）', () async {

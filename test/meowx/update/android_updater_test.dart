@@ -1,9 +1,9 @@
 import 'dart:io';
 import 'dart:math';
 
-import 'package:bett_box/meowx/update/android_updater.dart';
-import 'package:bett_box/meowx/update/update_manifest.dart';
-import 'package:bett_box/meowx/update/windows_updater.dart';
+import 'package:meowx/meowx/update/android_updater.dart';
+import 'package:meowx/meowx/update/update_manifest.dart';
+import 'package:meowx/meowx/update/windows_updater.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';

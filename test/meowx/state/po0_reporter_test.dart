@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:async';
 
-import 'package:bett_box/meowx/panel/po0.dart';
-import 'package:bett_box/meowx/state/po0_reporter.dart';
-import 'package:bett_box/models/meow.dart';
+import 'package:meowx/meowx/panel/po0.dart';
+import 'package:meowx/meowx/state/po0_reporter.dart';
+import 'package:meowx/models/meow.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 

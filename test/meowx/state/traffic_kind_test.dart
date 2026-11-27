@@ -1,5 +1,5 @@
-import 'package:bett_box/meowx/state/traffic_kind.dart';
-import 'package:bett_box/models/models.dart';
+import 'package:meowx/meowx/state/traffic_kind.dart';
+import 'package:meowx/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 TrackerInfo _conn(String host, List<String> chains, {String ip = '198.51.100.1', String port = '443', String network = 'tcp'}) =>

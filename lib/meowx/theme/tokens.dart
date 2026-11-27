@@ -1,7 +1,7 @@
 import 'dart:io' show Platform;
 import 'dart:math' as math;
 
-import 'package:bett_box/models/meow.dart';
+import 'package:meowx/models/meow.dart';
 import 'package:flutter/material.dart';
 
 import 'm3.dart';

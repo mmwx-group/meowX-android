@@ -1,4 +1,4 @@
-import 'package:bett_box/models/meow.dart';
+import 'package:meowx/models/meow.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

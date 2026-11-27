@@ -1,4 +1,4 @@
-import 'package:bett_box/models/models.dart';
+import 'package:meowx/models/models.dart';
 
 /// 动态页的类型筛选（对应 iOS 的 ActivityKindFilter）：全部 / 推送 / DNS / 直连 / 代理 / 已关闭，连接与日志共用一个选择。
 /// iOS 的「APNs」在安卓 / Windows 上换成「推送」：Google 推送（GMS / FCM）。

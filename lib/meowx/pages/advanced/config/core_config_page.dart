@@ -1,6 +1,6 @@
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/providers/providers.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/providers/providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -12,7 +12,7 @@ import 'network_page.dart';
 import 'sniffer_page.dart';
 import 'tunnel_page.dart';
 
-/// 内核配置：Bettbox「内核配置」页（lib/views/config/）的 M3 重写，各项读写与原版一致。
+/// 内核配置：原版「内核配置」页（lib/views/config/）的 M3 重写，各项读写与原版一致。
 /// 项多的分组（通用 / 网络 / DNS / Hosts / 嗅探 / 转发）做成入口行进子页；NTP 与实验性配置项少，直接铺在这一页。
 class CoreConfigPage extends ConsumerWidget {
   const CoreConfigPage({super.key});
@@ -88,7 +88,7 @@ class CoreConfigPage extends ConsumerWidget {
 
 PatchClashConfig _patch(WidgetRef ref) => ref.read(patchClashConfigProvider.notifier);
 
-/// Hosts：键值表。开着「商店修复」时 services.googleapis.cn、开着「网络修复」时 dns.msftncsi.com 这两条不给删（同 Bettbox）。
+/// Hosts：键值表。开着「商店修复」时 services.googleapis.cn、开着「网络修复」时 dns.msftncsi.com 这两条不给删（同原版）。
 class _HostsPage extends StatelessWidget {
   const _HostsPage();
 
@@ -110,7 +110,7 @@ class _HostsPage extends StatelessWidget {
 
 const _customNtpServer = '__CUSTOM_NTP_SERVER__';
 
-/// NTP（对应 Bettbox ntp.dart）：覆写开关 + 选项；「写入系统」安卓上不显示（没有 root）。末行重置。
+/// NTP（对应原版 ntp.dart）：覆写开关 + 选项；「写入系统」安卓上不显示（没有 root）。末行重置。
 class _NtpSection extends ConsumerWidget {
   const _NtpSection();
 
@@ -209,7 +209,7 @@ class _NtpSection extends ConsumerWidget {
   }
 }
 
-/// 实验性配置（对应 Bettbox experimental.dart）：覆写开关 + 三个开关，末行重置。
+/// 实验性配置（对应原版 experimental.dart）：覆写开关 + 三个开关，末行重置。
 class _ExperimentalSection extends ConsumerWidget {
   const _ExperimentalSection();
 

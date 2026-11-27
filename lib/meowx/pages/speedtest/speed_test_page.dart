@@ -2,9 +2,9 @@ import '../../theme/card_surface.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:bett_box/common/navigator.dart';
-import 'package:bett_box/providers/providers.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/common/navigator.dart';
+import 'package:meowx/providers/providers.dart';
+import 'package:meowx/state.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';

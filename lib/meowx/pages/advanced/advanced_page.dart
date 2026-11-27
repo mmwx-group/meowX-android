@@ -1,5 +1,5 @@
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/providers/providers.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/providers/providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -17,7 +17,7 @@ import 'tools/requests_page.dart';
 import 'tools/resources_page.dart';
 import 'tools/scripts_page.dart';
 
-/// 「我的 › 高级」（M3 改版后我们自己的一页，取代 Bettbox 的工具页 `lib/views/tools.dart`）：
+/// 「我的 › 高级」（M3 改版后我们自己的一页，取代原来的工具页 `lib/views/tools.dart`）：
 /// - 内核：内核配置、覆写脚本、资源、请求记录；
 /// - 应用：语言、备份与恢复、其它设置、应用设置、Loopback（Windows）；
 /// - 其它：开发者（打开开发者模式后才有）。

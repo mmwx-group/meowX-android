@@ -1,19 +1,19 @@
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/providers/providers.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/providers/providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../me/me_kit.dart';
 import 'config_kit.dart';
 
-/// 内核配置 › 网络（对应 Bettbox lib/views/config/network.dart）。各项的平台可见条件与原版一致：
+/// 内核配置 › 网络（对应原版 lib/views/config/network.dart）。各项的平台可见条件与原版一致：
 /// 安卓有 VPN 两组，桌面有「系统」组与 TUN 开关，macOS 多「自动设置系统 DNS」，非安卓有「严格路由」。
 class CoreNetworkPage extends ConsumerWidget {
   const CoreNetworkPage({super.key});
 
-  /// 右上角「重置」：VPN 设置恢复默认（保留访问控制、VPN 开关、系统代理），TUN 恢复默认（保留开关）。同 Bettbox config.dart。
+  /// 右上角「重置」：VPN 设置恢复默认（保留访问控制、VPN 开关、系统代理），TUN 恢复默认（保留开关）。同原版 config.dart。
   static void reset(WidgetRef ref) {
     ref
         .read(vpnSettingProvider.notifier)

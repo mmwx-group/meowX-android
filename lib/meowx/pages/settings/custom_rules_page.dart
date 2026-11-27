@@ -1,6 +1,6 @@
-import 'package:bett_box/models/meow.dart';
-import 'package:bett_box/providers/providers.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/models/meow.dart';
+import 'package:meowx/providers/providers.dart';
+import 'package:meowx/state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -14,7 +14,7 @@ import '../../theme/widgets.dart';
 import '../me/me_kit.dart';
 
 /// 当前订阅的主代理组（界面上「代理（节点选择）」用；null = 没有代理组或还不知道，只显示「代理」）。
-/// 优先用应用配置时按交给内核的那份记下的（[appliedMainProxyGroup]，Bettbox 的规则覆写、停用组都算进去了）；
+/// 优先用应用配置时按交给内核的那份记下的（[appliedMainProxyGroup]，订阅的规则覆写、停用组都算进去了）；
 /// 当前订阅还没应用过才按订阅原始配置推断。
 final mainProxyGroupProvider = Provider<String?>((ref) {
   void changed() => ref.invalidateSelf();

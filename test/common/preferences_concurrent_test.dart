@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:bett_box/common/preferences.dart';
-import 'package:bett_box/models/models.dart';
+import 'package:meowx/common/preferences.dart';
+import 'package:meowx/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';

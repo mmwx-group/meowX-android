@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:bett_box/models/meow.dart';
+import 'package:meowx/models/meow.dart';
 
 /// 「组网」三选一：喵窝与订阅里的 Tailscale 组网节点只能开一个——两边都用 100.64.0.0/10、各起一台设备，同时开会抢路由。
 enum NetworkingMode { off, mesh, tailscale }

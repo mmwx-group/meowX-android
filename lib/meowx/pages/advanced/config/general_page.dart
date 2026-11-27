@@ -1,8 +1,8 @@
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/providers/providers.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/providers/providers.dart';
+import 'package:meowx/state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,7 +12,7 @@ import '../../../theme/tokens.dart';
 import '../../me/me_kit.dart';
 import 'config_kit.dart';
 
-/// 内核配置 › 通用（对应 Bettbox lib/views/config/general.dart，各项读写一一照搬）。
+/// 内核配置 › 通用（对应原版 lib/views/config/general.dart，各项读写一一照搬）。
 class CoreGeneralPage extends StatelessWidget {
   const CoreGeneralPage({super.key});
 
@@ -60,7 +60,7 @@ class _LogLevelRow extends ConsumerWidget {
 }
 
 /// 全局 UA：默认（不写 global-ua）/ 自定义（输入框，去掉首尾空格后不能为空）。
-/// 选「自定义」时输入框预填本页上次见到的自定义值（同 Bettbox 的 `_lastCustomUa`）。
+/// 选「自定义」时输入框预填本页上次见到的自定义值（同原版的 `_lastCustomUa`）。
 class _UaRow extends ConsumerStatefulWidget {
   const _UaRow();
 
@@ -132,7 +132,7 @@ class _KeepAliveRow extends ConsumerWidget {
 
 const _customTestUrl = '__CUSTOM_TEST_URL__';
 
-/// 测试链接：预设列表 + 自定义。开着「测试链接覆盖配置」时，改了就重新应用配置（同 Bettbox）。
+/// 测试链接：预设列表 + 自定义。开着「测试链接覆盖配置」时，改了就重新应用配置（同原版）。
 class _TestUrlRow extends ConsumerWidget {
   const _TestUrlRow();
 
@@ -256,7 +256,7 @@ class _UnifiedDelayRow extends ConsumerWidget {
   }
 }
 
-/// 查找进程：开 = always、关 = off（配置里别的取值也显示成关，同 Bettbox）。
+/// 查找进程：开 = always、关 = off（配置里别的取值也显示成关，同原版）。
 class _FindProcessRow extends ConsumerWidget {
   const _FindProcessRow();
 
@@ -422,7 +422,7 @@ class _SecretDialogState extends ConsumerState<_SecretDialog> {
 }
 
 /// 端口：混合端口常显，「更多」展开 HTTP / Socks / Redir / Tproxy。每个端口 0 = 关闭，否则 1024–49151、且不能与另外四个重复；
-/// 「重置」确认后恢复 7890 / 0 / 0 / 0 / 0。与 Bettbox `_PortDialog` 同一套规则。
+/// 「重置」确认后恢复 7890 / 0 / 0 / 0 / 0。与原版 `_PortDialog` 同一套规则。
 class _PortDialog extends ConsumerStatefulWidget {
   const _PortDialog();
 

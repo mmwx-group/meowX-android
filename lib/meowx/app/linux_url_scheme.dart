@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:bett_box/common/print.dart';
+import 'package:meowx/common/print.dart';
 
 /// Linux 上交给 MeowX 的深链：网页「登录客户端」与订阅一键导入（与安卓 / Windows 同一组）。
 const linuxUrlSchemes = ['miaomiaowu', 'clash', 'clashmeta'];

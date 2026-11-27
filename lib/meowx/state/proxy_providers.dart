@@ -1,8 +1,8 @@
 import 'dart:convert';
 
-import 'package:bett_box/clash/clash.dart';
-import 'package:bett_box/providers/providers.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/clash/clash.dart';
+import 'package:meowx/providers/providers.dart';
+import 'package:meowx/state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// 订阅里远程的 proxy-provider（http 节点集）；没有就是空。节点视图菜单据此决定给不给「更新节点集」（同 iOS）。

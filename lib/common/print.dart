@@ -1,5 +1,5 @@
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/state.dart';
 import 'package:flutter/cupertino.dart';
 
 class CommonPrint {

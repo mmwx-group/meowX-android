@@ -4,20 +4,20 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:dynamic_color/dynamic_color.dart';
-import 'package:bett_box/clash/clash.dart';
-import 'package:bett_box/common/theme.dart';
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/l10n/l10n.dart';
-import 'package:bett_box/meowx/config/meow_patch.dart';
-import 'package:bett_box/meowx/panel/node_match.dart';
-import 'package:bett_box/meowx/state/custom_rules.dart';
-import 'package:bett_box/meowx/state/mesh.dart';
-import 'package:bett_box/plugins/app.dart';
-import 'package:bett_box/plugins/service.dart';
-import 'package:bett_box/providers/providers.dart';
-import 'package:bett_box/providers/state.dart' as providers_state;
+import 'package:meowx/clash/clash.dart';
+import 'package:meowx/common/theme.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/l10n/l10n.dart';
+import 'package:meowx/meowx/config/meow_patch.dart';
+import 'package:meowx/meowx/panel/node_match.dart';
+import 'package:meowx/meowx/state/custom_rules.dart';
+import 'package:meowx/meowx/state/mesh.dart';
+import 'package:meowx/plugins/app.dart';
+import 'package:meowx/plugins/service.dart';
+import 'package:meowx/providers/providers.dart';
+import 'package:meowx/providers/state.dart' as providers_state;
 
-import 'package:bett_box/meowx/theme/common_dialog.dart';
+import 'package:meowx/meowx/theme/common_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' as flutter_riverpod;
@@ -86,7 +86,7 @@ class GlobalState {
   final Lock _scriptEvaluateLock = Lock();
   bool isInit = false;
 
-  // MeowX：Bettbox 首页的「流媒体解锁」「网络检测」格子随 Bettbox 界面删掉了（2026-11-17），这两项后台检测一律不跑
+  // MeowX：原首页的「流媒体解锁」「网络检测」格子随旧界面删掉了（2026-11-17），这两项后台检测一律不跑
   // （设置里存着的旧组件列表照旧读写，只是不再据此触发）。
   bool get hasMediaUnlockWidget => false;
 
@@ -847,7 +847,7 @@ class GlobalState {
       );
     }
 
-    // MeowX：DNS 模式（跟随订阅 / Redir-Host / Fake-IP）只改 dns.enhanced-mode，在 Bettbox 的 dns 覆写之后生效；
+    // MeowX：DNS 模式（跟随订阅 / Redir-Host / Fake-IP）只改 dns.enhanced-mode，在 dns 覆写之后生效；
     // DNS 劫持写进 hosts；本地代理凭据写 authentication
     applyMeowDns(rawConfig, config.meow.dnsMode);
     // MeowX：IPv6（默认开）覆盖顶层 ipv6 与 dns.ipv6，让 v6 节点能连（见 applyMeowIpv6），在 dns 覆写之后

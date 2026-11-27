@@ -1,5 +1,5 @@
-import 'package:bett_box/plugins/app.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/plugins/app.dart';
+import 'package:meowx/state.dart';
 
 import 'system.dart';
 

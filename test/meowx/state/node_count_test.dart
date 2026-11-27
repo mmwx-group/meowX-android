@@ -1,8 +1,8 @@
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/meowx/pages/proxies/proxies_page.dart' show allLeafProxies;
-import 'package:bett_box/meowx/state/node_count.dart';
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/providers/providers.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/meowx/pages/proxies/proxies_page.dart' show allLeafProxies;
+import 'package:meowx/meowx/state/node_count.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/providers/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

@@ -2,12 +2,12 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:bett_box/meowx/pages/me/account_card.dart';
-import 'package:bett_box/meowx/panel/avatar_cache.dart';
-import 'package:bett_box/meowx/state/meow_settings.dart';
-import 'package:bett_box/meowx/theme/meow_theme.dart';
-import 'package:bett_box/meowx/theme/widgets.dart';
-import 'package:bett_box/models/models.dart';
+import 'package:meowx/meowx/pages/me/account_card.dart';
+import 'package:meowx/meowx/panel/avatar_cache.dart';
+import 'package:meowx/meowx/state/meow_settings.dart';
+import 'package:meowx/meowx/theme/meow_theme.dart';
+import 'package:meowx/meowx/theme/widgets.dart';
+import 'package:meowx/models/models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

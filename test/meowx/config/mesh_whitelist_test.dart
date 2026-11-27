@@ -1,6 +1,6 @@
-import 'package:bett_box/meowx/config/mesh_config.dart';
-import 'package:bett_box/meowx/config/mesh_whitelist.dart';
-import 'package:bett_box/models/meow.dart';
+import 'package:meowx/meowx/config/mesh_config.dart';
+import 'package:meowx/meowx/config/mesh_whitelist.dart';
+import 'package:meowx/models/meow.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// 订阅：一个普通节点、两个喵窝版白名单节点（其中一个自己写了 dialer-proxy）、几个分组与规则。

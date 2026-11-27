@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:bett_box/models/meow.dart';
+import 'package:meowx/models/meow.dart';
 import 'package:flutter/foundation.dart';
 
 /// 用户在主控里登记的 po0 服务器（独立的防火墙白名单服务）：客户端把本机出口 IP POST 到 [url] 加白。

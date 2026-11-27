@@ -1,7 +1,7 @@
-import 'package:bett_box/common/tray.dart';
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/l10n/l10n.dart';
-import 'package:bett_box/models/models.dart';
+import 'package:meowx/common/tray.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/l10n/l10n.dart';
+import 'package:meowx/models/models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';

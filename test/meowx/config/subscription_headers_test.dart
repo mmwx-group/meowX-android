@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:bett_box/meowx/config/subscription_headers.dart';
+import 'package:meowx/meowx/config/subscription_headers.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

@@ -5,10 +5,10 @@ import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:bett_box/common/helper_auth.dart';
-import 'package:bett_box/common/identity.dart';
-import 'package:bett_box/common/print.dart';
-import 'package:bett_box/common/win32_kernel.dart';
+import 'package:meowx/common/helper_auth.dart';
+import 'package:meowx/common/identity.dart';
+import 'package:meowx/common/print.dart';
+import 'package:meowx/common/win32_kernel.dart';
 import 'package:ffi/ffi.dart';
 
 const helperProtocolVersion = 1;

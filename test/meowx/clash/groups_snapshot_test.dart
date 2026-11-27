@@ -2,10 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
 
-import 'package:bett_box/clash/core.dart';
-import 'package:bett_box/clash/interface.dart';
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/models/models.dart';
+import 'package:meowx/clash/core.dart';
+import 'package:meowx/clash/interface.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // 代理组刷新的两段：核心回包原样（不在 UI isolate 解码）交到调用方；worker 里解包、建组、算内容摘要。

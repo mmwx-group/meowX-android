@@ -64,7 +64,7 @@ class MeowPageRoute<T> extends PageRoute<T> with DeferredPushRouteMixin<T> {
   }
 }
 
-/// 主题里的转场（MaterialPageRoute 等走主题的路由用，Bettbox 原页面也是这些）：同一套共享轴横向转场。
+/// 主题里的转场（MaterialPageRoute 等走主题的路由用，原有页面也是这些）：同一套共享轴横向转场。
 class MeowPageTransitionsBuilder extends PageTransitionsBuilder {
   const MeowPageTransitionsBuilder();
 

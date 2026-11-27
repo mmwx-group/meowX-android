@@ -1,12 +1,12 @@
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/l10n/l10n.dart';
-import 'package:bett_box/providers/config.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/l10n/l10n.dart';
+import 'package:meowx/providers/config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../me/me_kit.dart';
 
-/// 语言（原 Bettbox「工具」页的 `_LocaleItem`）：选项顺序与名字照原样，写 [appSettingProvider] 的 `locale`。
+/// 语言（原来「工具」页的 `_LocaleItem`）：选项顺序与名字照原样，写 [appSettingProvider] 的 `locale`。
 /// 没设过时显示系统语言。
 class LanguageRow extends ConsumerWidget {
   const LanguageRow({super.key});

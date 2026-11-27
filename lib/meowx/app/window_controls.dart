@@ -1,6 +1,6 @@
 import 'dart:io' show Platform;
 
-import 'package:bett_box/common/common.dart';
+import 'package:meowx/common/common.dart';
 import 'package:flutter/material.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -10,7 +10,7 @@ import '../theme/tokens.dart';
 /// Windows / Linux：窗口按钮（钉住 / 最小化 / 最大化 / 关闭）并进页面标题那一行（参考 Clash Party），不再单占顶上一条 40 高的标题栏。
 /// 两端都是无边框窗口（`TitleBarStyle.hidden`），按钮由 App 自己画。
 ///
-/// - 按钮仍由 Bettbox 的 `WindowHeader` 画（`WindowHeaderContainer(merged: true)`），固定在窗口右上角，
+/// - 按钮仍由原有的 `WindowHeader` 画（`WindowHeaderContainer(merged: true)`），固定在窗口右上角，
 ///   竖直方向与页面标题行（[PageTitle] 的第一行：上边距 6 + 行高 44）居中对齐；
 /// - 主页四个 Tab 的标题行右侧让出按钮的位置（[windowControlsReserve]），标题行本身可以拖动窗口（[WindowDragArea]）；
 /// - 从主页推出去的二级页（测速、设置子页、高级设置…）顶上照旧有一条可拖动的窗口栏（[WindowPageFrame]，

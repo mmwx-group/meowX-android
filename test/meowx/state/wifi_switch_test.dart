@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:bett_box/meowx/state/wifi_switch.dart';
-import 'package:bett_box/models/meow.dart';
+import 'package:meowx/meowx/state/wifi_switch.dart';
+import 'package:meowx/models/meow.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wifi_ssid/wifi_ssid.dart';

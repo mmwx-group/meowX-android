@@ -1,8 +1,8 @@
 import 'dart:convert';
 
-import 'package:bett_box/meowx/panel/po0.dart';
-import 'package:bett_box/meowx/panel/whitelist_common.dart';
-import 'package:bett_box/models/meow.dart';
+import 'package:meowx/meowx/panel/po0.dart';
+import 'package:meowx/meowx/panel/whitelist_common.dart';
+import 'package:meowx/models/meow.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // po0 加白结果的解析 / 判定 / 同段 / 脱敏（规格：MeowX 仓库 Design/po0-ggy-results.md §1、§5）。只用假 token。

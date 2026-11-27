@@ -4,12 +4,12 @@ import 'dart:io';
 
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:ffi/ffi.dart';
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/common/helper_auth.dart';
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/helper/helper.dart';
-import 'package:bett_box/plugins/app.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/common/helper_auth.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/helper/helper.dart';
+import 'package:meowx/plugins/app.dart';
+import 'package:meowx/state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart';
@@ -688,7 +688,7 @@ class MacOS {
 
 final macOS = system.isMacOS ? MacOS() : null;
 
-/// Linux 上给内核提权时问管理员密码（原 Bettbox 的 InputDialog，2026-11-17 删掉 Bettbox 界面时换成这个最简的密码框）。
+/// Linux 上给内核提权时问管理员密码（原来的 InputDialog，2026-11-17 删掉旧界面时换成这个最简的密码框）。
 class _PasswordDialog extends StatefulWidget {
   const _PasswordDialog({required this.title});
 

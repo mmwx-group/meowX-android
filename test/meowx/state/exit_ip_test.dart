@@ -1,4 +1,4 @@
-import 'package:bett_box/meowx/state/exit_ip.dart';
+import 'package:meowx/meowx/state/exit_ip.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

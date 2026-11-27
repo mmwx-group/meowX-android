@@ -1,10 +1,10 @@
 import 'dart:async';
 
-import 'package:bett_box/clash/core.dart';
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/plugins/app.dart';
-import 'package:bett_box/providers/providers.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/clash/core.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/plugins/app.dart';
+import 'package:meowx/providers/providers.dart';
+import 'package:meowx/state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -47,7 +47,7 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
         }
       });
     });
-    // MeowX：Bettbox 首页的「网络检测」「流媒体解锁」格子（2026-11-17 随 Bettbox 界面删掉）没有了，不再在启动 / 回前台 /
+    // MeowX：原首页的「网络检测」「流媒体解锁」格子（2026-11-17 随旧界面删掉）没有了，不再在启动 / 回前台 /
     // 换节点时在后台查出口 IP 与解锁（首页的出口 IP 是 MeowX 自己的 exitIpProvider）。
     ref.listenManual(configStateProvider, (prev, next) {
       if (prev != next) {

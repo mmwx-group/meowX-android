@@ -1,14 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:bett_box/clash/clash.dart';
+import 'package:meowx/clash/clash.dart';
 import 'package:collection/collection.dart';
 
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/meowx/pages/editor/editor_page.dart';
-import 'package:bett_box/providers/providers.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/meowx/pages/editor/editor_page.dart';
+import 'package:meowx/providers/providers.dart';
+import 'package:meowx/state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -61,9 +61,9 @@ class _SubscriptionsCardState extends ConsumerState<SubscriptionsCard> {
     if (url == null || !mounted) return;
     setState(() => _importing = true);
     try {
-      // 失败由 Bettbox 自己弹框提示；它还会把导航栈弹回首层，所以表单要先关掉再调
+      // 失败由底层自己弹框提示；它还会把导航栈弹回首层，所以表单要先关掉再调
       await globalState.appController.addProfileFormURL(url);
-      // 与 iOS 一致：手动导入的订阅直接成为当前档（Bettbox 只在没有当前档时才切）
+      // 与 iOS 一致：手动导入的订阅直接成为当前档（原来只在没有当前档时才切）
       final added = ref.read(profilesProvider).where((p) => p.url == url).firstOrNull;
       if (added != null && ref.read(currentProfileIdProvider) != added.id) {
         ref.read(currentProfileIdProvider.notifier).value = added.id;
@@ -339,7 +339,7 @@ class _CurrentTile extends StatelessWidget {
     final total = info?.total ?? 0;
     final frac = total > 0 ? (used / total).clamp(0.0, 1.0) : 0.0;
     final expire = info?.expire ?? 0;
-    // subscription-userinfo 缺失时 Bettbox 也会给一个全 0 的 SubscriptionInfo，按「无用量信息」处理
+    // subscription-userinfo 缺失时底层也会给一个全 0 的 SubscriptionInfo，按「无用量信息」处理
     final hasUsage = info != null && (total > 0 || used > 0 || expire > 0);
     final direct = isDirectProfile(profile.id);
     final primaryMeta = [

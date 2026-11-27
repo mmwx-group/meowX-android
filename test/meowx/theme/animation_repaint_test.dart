@@ -1,6 +1,6 @@
-import 'package:bett_box/meowx/pages/proxies/group_reveal.dart';
-import 'package:bett_box/meowx/theme/morph_menu.dart';
-import 'package:bett_box/meowx/theme/motion.dart';
+import 'package:meowx/meowx/pages/proxies/group_reveal.dart';
+import 'package:meowx/meowx/theme/morph_menu.dart';
+import 'package:meowx/meowx/theme/motion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';

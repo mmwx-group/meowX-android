@@ -2,11 +2,11 @@ import '../../theme/card_surface.dart';
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/plugins/app.dart';
-import 'package:bett_box/providers/providers.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/plugins/app.dart';
+import 'package:meowx/providers/providers.dart';
+import 'package:meowx/state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -17,7 +17,7 @@ import '../../theme/widgets.dart';
 import '../me/me_kit.dart';
 
 /// 代理应用（Android 分应用代理）：支持仅代理勾选应用的白名单，以及勾选应用直连的黑名单。
-/// 两份名单沿用 Bettbox 的 `VpnProps.accessControl`，切换模式或开关时保留各自的选择。
+/// 两份名单沿用原有的 `VpnProps.accessControl`，切换模式或开关时保留各自的选择。
 /// 运行中修改名单由 VpnManager 合并后交给 Android 重新建立 VPN。
 class ProxyAppsPage extends ConsumerStatefulWidget {
   const ProxyAppsPage({super.key});

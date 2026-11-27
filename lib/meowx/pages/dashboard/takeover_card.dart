@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:bett_box/providers/providers.dart';
+import 'package:meowx/providers/providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

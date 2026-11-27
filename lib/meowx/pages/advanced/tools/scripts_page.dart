@@ -1,12 +1,12 @@
 import 'dart:convert';
 
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/meowx/pages/editor/editor_page.dart';
-import 'package:bett_box/providers/providers.dart';
-import 'package:bett_box/state.dart';
-import 'package:bett_box/meowx/theme/target_icon.dart' show CommonTargetIcon;
+import 'package:meowx/common/common.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/meowx/pages/editor/editor_page.dart';
+import 'package:meowx/providers/providers.dart';
+import 'package:meowx/state.dart';
+import 'package:meowx/meowx/theme/target_icon.dart' show CommonTargetIcon;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -18,7 +18,7 @@ import '../../../theme/tokens.dart';
 import '../../me/me_kit.dart';
 import 'tools_kit.dart';
 
-/// 覆写脚本（原 Bettbox 的 lib/views/profiles/scripts.dart 按原功能重写成 M3 页）：
+/// 覆写脚本（原来的 lib/views/profiles/scripts.dart 按原功能重写成 M3 页）：
 /// 脚本列表（同一时间只启用一个）、导入（代码 / URL / 文件）、编辑、自定义选项、同步、导出、删除，
 /// 右上角设置进「各配置文件是否使用全局脚本覆写」。读写的 provider 与调用的 controller 方法和原页一致，只换界面。
 
@@ -168,7 +168,7 @@ class _ScriptsPageState extends ConsumerState<ScriptsPage> {
 
   List<MeowMenuEntry<_ScriptAction>> _menuItems(Script script) => [
     const MeowMenuItem(_ScriptAction.edit, '编辑'),
-    if (script.isCompatibleWithBettbox) const MeowMenuItem(_ScriptAction.custom, '自定义选项'),
+    if (script.hasCustomOptions) const MeowMenuItem(_ScriptAction.custom, '自定义选项'),
     if (script.url != null && script.url!.isNotEmpty) const MeowMenuItem(_ScriptAction.sync, '同步'),
     const MeowMenuItem(_ScriptAction.export, '导出文件'),
     MeowMenuItem(_ScriptAction.delete, '删除', color: context.cs.error),
@@ -343,7 +343,7 @@ class _ScriptRow extends StatelessWidget {
     final source = url != null && url.isNotEmpty ? (Uri.tryParse(url)?.host ?? url) : '本地脚本';
     return M3ListRow(
       title: script.label,
-      subtitle: script.isCompatibleWithBettbox ? '$source · 可自定义' : source,
+      subtitle: script.hasCustomOptions ? '$source · 可自定义' : source,
       subtitleMaxLines: 1,
       selected: selected,
       padding: const EdgeInsets.fromLTRB(14, 10, 4, 10),

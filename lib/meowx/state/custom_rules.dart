@@ -3,7 +3,7 @@
 
 import 'dart:io';
 
-import 'package:bett_box/models/meow.dart';
+import 'package:meowx/models/meow.dart';
 import 'package:flutter/foundation.dart';
 
 import 'overrides.dart';
@@ -98,10 +98,10 @@ String? resolveMainProxyGroup(Object? proxyGroups, Object? rules) {
 }
 
 /// 实际交给内核的那份配置算出的主代理组（订阅 id, 组名），界面上「代理（组名）」优先用它。
-/// 在 Bettbox 的 `patchRawConfig` 里经 [captureMainProxyGroup] 更新（同 `captureNodeKeys`）。
+/// 在 `patchRawConfig` 里经 [captureMainProxyGroup] 更新（同 `captureNodeKeys`）。
 final appliedMainProxyGroup = ValueNotifier<(String, String?)?>(null);
 
-/// 记下当前订阅交给内核的主代理组：[proxyGroups] / [rules] 是 Bettbox 规则覆写、停用组处理之后的那份。
+/// 记下当前订阅交给内核的主代理组：[proxyGroups] / [rules] 是 订阅的规则覆写、停用组处理之后的那份。
 void captureMainProxyGroup(String profileId, Object? proxyGroups, Object? rules) =>
     appliedMainProxyGroup.value = (profileId, resolveMainProxyGroup(proxyGroups, rules));
 

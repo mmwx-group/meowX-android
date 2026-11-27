@@ -1,10 +1,10 @@
 import 'dart:async';
 
-import 'package:bett_box/state.dart';
+import 'package:meowx/state.dart';
 
 /// 内核 error 级日志 → 给用户看的提示。
 ///
-/// 内核日志从 0.5.5 起一直订阅着（见 log_source.dart），而 Bettbox 的做法是每条 error 日志都原样弹一条提示：
+/// 内核日志从 0.5.5 起一直订阅着（见 log_source.dart），而原来的做法是每条 error 日志都原样弹一条提示：
 /// 订阅里有几个节点集的地址没填（还是模板里的「订阅链接1」），每次打开 App 就连弹几条
 /// `initial proxy provider Airport_01 error: Get "%E8%AE%A2…": unsupported protocol scheme ""`（2026-11-20 用户实报）。
 ///

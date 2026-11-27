@@ -1,7 +1,7 @@
-import 'package:bett_box/meowx/state/mesh.dart';
-import 'package:bett_box/meowx/state/meow_settings.dart';
-import 'package:bett_box/meowx/state/status.dart';
-import 'package:bett_box/models/meow.dart';
+import 'package:meowx/meowx/state/mesh.dart';
+import 'package:meowx/meowx/state/meow_settings.dart';
+import 'package:meowx/meowx/state/status.dart';
+import 'package:meowx/models/meow.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

@@ -1,12 +1,12 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:bett_box/clash/clash.dart';
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/plugins/app.dart';
-import 'package:bett_box/providers/providers.dart';
+import 'package:meowx/clash/clash.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/plugins/app.dart';
+import 'package:meowx/providers/providers.dart';
 import 'ip_detail_dialog.dart' show showIpDetailDialog;
 import '../../../theme/scroll_to_end.dart' show ScrollToEndBox;
 import 'package:collection/collection.dart';
@@ -20,7 +20,7 @@ import '../../../theme/tokens.dart';
 import '../../me/me_kit.dart';
 import 'tools_kit.dart';
 
-/// 请求记录（原 Bettbox 的 lib/views/connection/requests.dart + item.dart 按原功能重写成 M3 页）：
+/// 请求记录（原来的 lib/views/connection/requests.dart + item.dart 按原功能重写成 M3 页）：
 /// 内核报来的每条请求一行（分段清单、懒加载，新的在上），搜索、点代理链 / 进程图标加筛选关键词、自动滚到最新、清空，
 /// 点一行看详情。读写的 provider 与原页一致（requestsProvider / requestsSearchProvider / requestsKeywordsProvider /
 /// filteredRequestsProvider），打开时同样 watchRequests、关掉时 unwatchRequests。

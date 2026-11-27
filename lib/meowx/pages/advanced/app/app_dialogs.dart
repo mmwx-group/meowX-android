@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 /// 高级 › 应用这几页共用的两个对话框：带校验 / 恢复默认的单行输入、二次确认。
 
-/// 输入对话框：确定 = 返回输入框里的文字（可以是空串，与 Bettbox 的输入框一致）；
+/// 输入对话框：确定 = 返回输入框里的文字（可以是空串，与原版的输入框一致）；
 /// [resetValue] 不为 null 时多一个「恢复默认」，点了直接返回它；取消返回 null。
 Future<String?> advPrompt(
   BuildContext context, {

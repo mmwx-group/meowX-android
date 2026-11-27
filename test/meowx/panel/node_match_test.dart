@@ -1,5 +1,5 @@
-import 'package:bett_box/meowx/panel/models.dart';
-import 'package:bett_box/meowx/panel/node_match.dart';
+import 'package:meowx/meowx/panel/models.dart';
+import 'package:meowx/meowx/panel/node_match.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// 奖牌 / 解锁认节点：先按名字，名字对不上（主控的套餐订阅会改名）再按 type / server / port。

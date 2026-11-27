@@ -1,8 +1,8 @@
 import 'dart:convert';
 
-import 'package:bett_box/meowx/config/meow_patch.dart';
-import 'package:bett_box/meowx/state/overrides.dart';
-import 'package:bett_box/models/meow.dart';
+import 'package:meowx/meowx/config/meow_patch.dart';
+import 'package:meowx/meowx/state/overrides.dart';
+import 'package:meowx/models/meow.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

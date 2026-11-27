@@ -1,4 +1,4 @@
-import 'package:bett_box/models/clash_config.dart';
+import 'package:meowx/models/clash_config.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

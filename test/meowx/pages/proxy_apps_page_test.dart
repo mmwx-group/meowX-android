@@ -1,12 +1,12 @@
 import 'dart:async';
 
-import 'package:bett_box/controller.dart';
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/meowx/pages/settings/proxy_apps_page.dart';
-import 'package:bett_box/meowx/theme/widgets.dart';
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/providers/providers.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/controller.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/meowx/pages/settings/proxy_apps_page.dart';
+import 'package:meowx/meowx/theme/widgets.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/providers/providers.dart';
+import 'package:meowx/state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

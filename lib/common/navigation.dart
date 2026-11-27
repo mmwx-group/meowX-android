@@ -1,13 +1,13 @@
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/meowx/pages/advanced/advanced_page.dart';
-import 'package:bett_box/meowx/pages/advanced/tools/requests_page.dart';
-import 'package:bett_box/meowx/pages/advanced/tools/resources_page.dart';
-import 'package:bett_box/meowx/pages/advanced/tools/scripts_page.dart';
-import 'package:bett_box/models/models.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/meowx/pages/advanced/advanced_page.dart';
+import 'package:meowx/meowx/pages/advanced/tools/requests_page.dart';
+import 'package:meowx/meowx/pages/advanced/tools/resources_page.dart';
+import 'package:meowx/meowx/pages/advanced/tools/scripts_page.dart';
+import 'package:meowx/models/models.dart';
 import 'package:flutter/material.dart';
 
-/// Bettbox 内部 toPage(PageLabel) 能去的「非 Tab 页」（2026-11-17 删掉 Bettbox 界面后只剩 MeowX 自己的页面）：
-/// 首页 / 节点 / 动态 / 我的是壳的四个 Tab（[MeowTab.fromPageLabel]），这里只列要 push 的几页，见 meow_root 的 _pushBettboxPage。
+/// 底层内部 toPage(PageLabel) 能去的「非 Tab 页」（2026-11-17 删掉旧界面后只剩 MeowX 自己的页面）：
+/// 首页 / 节点 / 动态 / 我的是壳的四个 Tab（[MeowTab.fromPageLabel]），这里只列要 push 的几页，见 meow_root 的 _pushSubPage。
 /// 日志在「动态」页里，不单独成页。
 class Navigation {
   static Navigation? _instance;

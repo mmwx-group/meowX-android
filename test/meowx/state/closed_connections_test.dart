@@ -1,5 +1,5 @@
-import 'package:bett_box/meowx/state/closed_connections.dart';
-import 'package:bett_box/models/models.dart';
+import 'package:meowx/meowx/state/closed_connections.dart';
+import 'package:meowx/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 final _t0 = DateTime(2026, 11, 3, 14, 0, 0);

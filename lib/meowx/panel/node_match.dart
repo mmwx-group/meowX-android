@@ -45,7 +45,7 @@ class NodeMatchKey {
 /// 当前订阅里各节点的键（节点名 → 键，认不出键的节点值为 null）。应用配置时由 [captureNodeKeys] 更新。
 final localNodeKeys = ValueNotifier<Map<String, NodeMatchKey?>>(const {});
 
-/// 从要交给内核的那份配置里记下各节点的键。在 Bettbox 的 `patchRawConfig` 里调（那里手上正好是解析好的整份配置）。
+/// 从要交给内核的那份配置里记下各节点的键。在 `patchRawConfig` 里调（那里手上正好是解析好的整份配置）。
 /// 节点没变就不通知——这个函数每次应用配置都会跑。
 void captureNodeKeys(Map<String, dynamic> rawConfig) {
   final proxies = rawConfig['proxies'];

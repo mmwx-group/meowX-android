@@ -1,23 +1,23 @@
-// globalState.corePalette 是 Bettbox 的 CorePalette（dynamic_color 给的类型），测试照它的类型构造
+// globalState.corePalette 是底层的 CorePalette（dynamic_color 给的类型），测试照它的类型构造
 // ignore_for_file: deprecated_member_use
-import 'package:bett_box/meowx/app/glass_host.dart';
-import 'package:bett_box/meowx/glass/liquid_glass.dart';
-import 'package:bett_box/meowx/pages/me/appearance_parts.dart';
-import 'package:bett_box/meowx/pages/me/me_kit.dart';
-import 'package:bett_box/meowx/pages/me/me_sheet.dart';
-import 'package:bett_box/meowx/pages/me/settings_rows.dart';
-import 'package:bett_box/meowx/state/app_icon.dart';
-import 'package:bett_box/meowx/state/meow_settings.dart';
-import 'package:bett_box/meowx/state/status.dart';
-import 'package:bett_box/meowx/theme/glass.dart';
-import 'package:bett_box/meowx/theme/m3.dart';
-import 'package:bett_box/meowx/theme/meow_theme.dart';
-import 'package:bett_box/meowx/theme/tokens.dart';
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/meowx/app/glass_host.dart';
+import 'package:meowx/meowx/glass/liquid_glass.dart';
+import 'package:meowx/meowx/pages/me/appearance_parts.dart';
+import 'package:meowx/meowx/pages/me/me_kit.dart';
+import 'package:meowx/meowx/pages/me/me_sheet.dart';
+import 'package:meowx/meowx/pages/me/settings_rows.dart';
+import 'package:meowx/meowx/state/app_icon.dart';
+import 'package:meowx/meowx/state/meow_settings.dart';
+import 'package:meowx/meowx/state/status.dart';
+import 'package:meowx/meowx/theme/glass.dart';
+import 'package:meowx/meowx/theme/m3.dart';
+import 'package:meowx/meowx/theme/meow_theme.dart';
+import 'package:meowx/meowx/theme/tokens.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/state.dart';
 import 'package:material_color_utilities/material_color_utilities.dart';
-import 'package:bett_box/providers/providers.dart';
+import 'package:meowx/providers/providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -244,7 +244,7 @@ void main() {
       expect(choice('默认', selected: true), findsOneWidget);
     });
 
-    testWidgets('Bettbox 的「深色图标」开着：猫娘算「默认」，切回默认时开深色那个', (tester) async {
+    testWidgets('原有的「深色图标」开着：猫娘算「默认」，切回默认时开深色那个', (tester) async {
       final bridge = await pumpIcons(tester, native: 'dark', legacyDark: true);
       expect(choice('默认', selected: true), findsOneWidget);
       await tester.tap(choice('M · 深色'));

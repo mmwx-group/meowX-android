@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'package:bett_box/clash/clash.dart';
+import 'package:meowx/clash/clash.dart';
 import 'package:flutter/material.dart';
 import '../../../state/format.dart';
 

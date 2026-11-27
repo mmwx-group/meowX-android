@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/providers/providers.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/providers/providers.dart';
+import 'package:meowx/state.dart';
 import 'package:collection/collection.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:device_info_plus/device_info_plus.dart';
@@ -161,7 +161,7 @@ final subscriptionTailscaleNodesProvider = Provider<List<String>>((ref) {
 /// 本机当前的 IPv4（判断站点网段重叠用，MeshController 在网络变化时更新）。
 final meshLocalIPv4sProvider = StateProvider<List<String>>((ref) => const []);
 
-/// 喵窝开着时要进 TUN 的网段（设备地址段 + 这次接入的站点网段）：Bettbox 的 updateParams 据此调整 TUN 路由
+/// 喵窝开着时要进 TUN 的网段（设备地址段 + 这次接入的站点网段）：底层的 updateParams 据此调整 TUN 路由
 /// （安卓「绕过私有网络」时补进路由、桌面从排除的私网段里挖掉），站点网段才进得了隧道。
 final meshTunRoutesProvider = Provider<List<String>>(
   (ref) {
@@ -172,7 +172,7 @@ final meshTunRoutesProvider = Provider<List<String>>(
   },
 );
 
-/// 按喵窝网段调整 TUN 路由（Bettbox 的 updateParams 用；生成运行配置时 applyMeowNetworking 对 tun 段做同样的事）。
+/// 按喵窝网段调整 TUN 路由（底层的 updateParams 用；生成运行配置时 applyMeowNetworking 对 tun 段做同样的事）。
 Tun meshAdjustTun(Tun tun, List<String> meshRoutes) {
   if (meshRoutes.isEmpty) return tun;
   final r = meshAdjustRoutes(tun.routeAddress, tun.routeExcludeAddress, meshRoutes);
@@ -948,7 +948,7 @@ class MeshController extends Notifier<MeshState> {
     }
   }
 
-  /// 重新应用配置。代理没在跑时也要应用：Bettbox 点连接时只在订阅档改过时才重新生成配置，
+  /// 重新应用配置。代理没在跑时也要应用：原来点连接时只在订阅档改过时才重新生成配置，
   /// 不应用的话下次连接用的还是打开喵窝之前的那份（没有喵窝节点）
   Future<void> _apply() async {
     try {

@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:bett_box/common/common.dart';
+import 'package:meowx/common/common.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' show dirname, join;
 
@@ -10,10 +10,10 @@ import '../../me/me_kit.dart';
 /// 程序目录里的 WindowsLoopbackManager.exe（MeowX 不随包分发这个来源不明的第三方工具；用户自己放进去才有）。
 String get _loopbackManagerPath => join(dirname(Platform.resolvedExecutable), 'WindowsLoopbackManager.exe');
 
-/// 回环解锁工具在不在：只在 Windows 且这个文件存在时才放 [LoopbackRow]（同原 Bettbox「工具」页的条件）。
+/// 回环解锁工具在不在：只在 Windows 且这个文件存在时才放 [LoopbackRow]（同原来「工具」页的条件）。
 bool get loopbackManagerExists => File(_loopbackManagerPath).existsSync();
 
-/// 回环解锁工具（只 Windows，原 Bettbox「工具」页的 `_LoopbackItem`）：点了以管理员身份运行 WindowsLoopbackManager.exe。
+/// 回环解锁工具（只 Windows，原来「工具」页的 `_LoopbackItem`）：点了以管理员身份运行 WindowsLoopbackManager.exe。
 /// 放不放由调用方按 `system.isWindows && loopbackManagerExists` 决定。
 class LoopbackRow extends StatelessWidget {
   const LoopbackRow({super.key});

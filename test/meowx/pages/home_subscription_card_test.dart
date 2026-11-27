@@ -1,13 +1,13 @@
 import 'dart:async';
 
-import 'package:bett_box/meowx/app/meow_tab.dart';
-import 'package:bett_box/meowx/config/direct_profile.dart';
-import 'package:bett_box/meowx/pages/dashboard/info_cards.dart';
-import 'package:bett_box/meowx/panel/account.dart';
-import 'package:bett_box/meowx/theme/m3_kit.dart';
-import 'package:bett_box/meowx/state/meow_settings.dart';
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/providers/providers.dart';
+import 'package:meowx/meowx/app/meow_tab.dart';
+import 'package:meowx/meowx/config/direct_profile.dart';
+import 'package:meowx/meowx/pages/dashboard/info_cards.dart';
+import 'package:meowx/meowx/panel/account.dart';
+import 'package:meowx/meowx/theme/m3_kit.dart';
+import 'package:meowx/meowx/state/meow_settings.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/providers/providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

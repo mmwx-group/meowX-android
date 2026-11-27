@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:app_links/app_links.dart';
-import 'package:bett_box/meowx/app/linux_url_scheme.dart';
+import 'package:meowx/meowx/app/linux_url_scheme.dart';
 
 import 'print.dart';
 import 'system.dart';

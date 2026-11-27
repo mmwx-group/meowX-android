@@ -1,4 +1,4 @@
-import 'package:bett_box/meowx/state/speed_history.dart';
+import 'package:meowx/meowx/state/speed_history.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// 每秒推送都是新对象：用一个盒子模拟（速率相同也是不同对象）。
@@ -19,7 +19,7 @@ void main() {
     expect(b.state.up, [0, 1, 2, 3, 4]);
     expect(b.ingest(list, up, down), isFalse); // 没有新点
 
-    // Bettbox 的定长列表（30）滚动：丢掉最旧的、追加三个新的
+    // 底层的定长列表（30）滚动：丢掉最旧的、追加三个新的
     final next = [...list.sublist(3), _T(5), _T(6), _T(7)];
     expect(b.ingest(next, up, down), isTrue);
     expect(b.state.sequence, 8);

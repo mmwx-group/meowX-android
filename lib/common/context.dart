@@ -1,4 +1,4 @@
-import 'package:bett_box/manager/message_manager.dart';
+import 'package:meowx/manager/message_manager.dart';
 import 'package:flutter/material.dart';
 
 extension BuildContextExtension on BuildContext {

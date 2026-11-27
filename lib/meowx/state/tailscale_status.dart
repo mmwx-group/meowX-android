@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import 'package:bett_box/clash/clash.dart';
-import 'package:bett_box/enum/enum.dart';
+import 'package:meowx/clash/clash.dart';
+import 'package:meowx/enum/enum.dart';
 import 'package:flutter/foundation.dart';
 
 /// 内核里 tailscale 出站（喵窝 / 订阅里的组网节点）的状态（核心 meowTailscaleStatus，见 core/meow_tailscale.go

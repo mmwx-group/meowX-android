@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:bett_box/clash/interface.dart';
-import 'package:bett_box/clash/message.dart';
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/enum/enum.dart';
+import 'package:meowx/clash/interface.dart';
+import 'package:meowx/clash/message.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/enum/enum.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// 不连核心的通道：发出去的请求记下来，回包由测试自己喂给 handleMessage（两端的监听都走它）。

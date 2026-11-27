@@ -1,4 +1,4 @@
-import 'package:bett_box/meowx/theme/balanced_columns.dart';
+import 'package:meowx/meowx/theme/balanced_columns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

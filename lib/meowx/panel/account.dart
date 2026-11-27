@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/providers/providers.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/providers/providers.dart';
+import 'package:meowx/state.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -282,7 +282,7 @@ class AccountActions {
     }
   }
 
-  /// 切换当前档案：改 currentProfileId 即可，Bettbox 的 ClashManager 监听 needSetup 后自动重载
+  /// 切换当前档案：改 currentProfileId 即可，底层的 ClashManager 监听 needSetup 后自动重载
   void _switchTo(String id) {
     if (ref.read(currentProfileIdProvider) != id) {
       ref.read(currentProfileIdProvider.notifier).value = id;

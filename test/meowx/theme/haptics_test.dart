@@ -1,5 +1,5 @@
-import 'package:bett_box/meowx/theme/haptics.dart';
-import 'package:bett_box/meowx/theme/widgets.dart';
+import 'package:meowx/meowx/theme/haptics.dart';
+import 'package:meowx/meowx/theme/widgets.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';

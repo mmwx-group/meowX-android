@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/common/delay_test.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/common/delay_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

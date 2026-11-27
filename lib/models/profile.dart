@@ -4,14 +4,14 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
-import 'package:bett_box/clash/core.dart';
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/meowx/config/subscription_headers.dart';
-import 'package:bett_box/meowx/config/subscription_meta.dart';
-import 'package:bett_box/meowx/state/mesh_whitelist.dart';
-import 'package:bett_box/meowx/state/selection_sync.dart';
-import 'package:bett_box/meowx/state/subscription_meta_store.dart';
-import 'package:bett_box/enum/enum.dart';
+import 'package:meowx/clash/core.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/meowx/config/subscription_headers.dart';
+import 'package:meowx/meowx/config/subscription_meta.dart';
+import 'package:meowx/meowx/state/mesh_whitelist.dart';
+import 'package:meowx/meowx/state/selection_sync.dart';
+import 'package:meowx/meowx/state/subscription_meta_store.dart';
+import 'package:meowx/enum/enum.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import 'clash_config.dart';

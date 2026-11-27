@@ -2,8 +2,8 @@
 
 import 'dart:math';
 
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/enum/enum.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/enum/enum.dart';
 import 'package:flutter/material.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
@@ -868,7 +868,8 @@ abstract class Script with _$Script {
 }
 
 extension ScriptExt on Script {
-  bool get isCompatibleWithBettbox {
+  /// 脚本开头写了 `Compatible_With_Bettbox` 才有「自定义选项」：这是现成覆写脚本里通用的标记，照原样认
+  bool get hasCustomOptions {
     final head = content.length > 2000 ? content.substring(0, 2000) : content;
     return head.contains('Compatible_With_Bettbox');
   }

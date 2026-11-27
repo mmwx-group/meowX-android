@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/providers/providers.dart';
-import 'package:bett_box/state.dart';
-import 'package:bett_box/common/delay_test.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/providers/providers.dart';
+import 'package:meowx/state.dart';
+import 'package:meowx/common/delay_test.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -79,7 +79,7 @@ String watchFixedMember(WidgetRef ref, Group group) {
 }
 
 /// 点选节点。
-/// - select 组：本地高亮即时生效，核心切换沿用 Bettbox 的 600 ms 防抖（合并连点）。
+/// - select 组：本地高亮即时生效，核心切换沿用原有的 600 ms 防抖（合并连点）。
 /// - url-test / fallback 组（2026-11-17 起没有「自动选择」开关，同 MeowX iOS / Mac）：点组内第一个成员 = 回到自动选择（ForceSet("")），
 ///   点其它成员 = 固定在它上面（SelectAble.Set），再点已固定的不变。高亮只认核心回报的 now，
 ///   所以不走防抖、先乐观高亮；另外 mihomo 的 Fallback.Set 遇到失效节点会持核心全局锁同步测速最多 5 秒，

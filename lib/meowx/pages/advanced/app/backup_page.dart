@@ -1,11 +1,11 @@
 import 'dart:typed_data';
 
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/common/dav_client.dart';
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/providers/config.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/common/dav_client.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/providers/config.dart';
+import 'package:meowx/state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,7 +13,7 @@ import '../../../theme/tokens.dart';
 import '../../me/me_kit.dart';
 import 'app_dialogs.dart';
 
-/// 备份与恢复（原 Bettbox「工具 › 备份与恢复」）：WebDAV 远程备份 / 恢复、本地文件导出 / 导入、恢复策略。
+/// 备份与恢复（原来「工具 › 备份与恢复」）：WebDAV 远程备份 / 恢复、本地文件导出 / 导入、恢复策略。
 /// 读写与原页面相同：WebDAV 账号在 [appDAVSettingProvider]，恢复策略在 [appSettingProvider]，
 /// 备份 / 恢复本身走 `globalState.appController` 的同一组方法。
 class BackupPage extends ConsumerStatefulWidget {

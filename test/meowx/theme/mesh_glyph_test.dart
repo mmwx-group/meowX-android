@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:bett_box/meowx/theme/mesh_glyph.dart';
+import 'package:meowx/meowx/theme/mesh_glyph.dart';
 
 void main() {
   testWidgets('喵窝图标按给定尺寸画、颜色传给画笔', (tester) async {

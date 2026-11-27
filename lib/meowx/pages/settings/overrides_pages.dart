@@ -1,4 +1,4 @@
-import 'package:bett_box/state.dart';
+import 'package:meowx/state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

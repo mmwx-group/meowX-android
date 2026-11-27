@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:bett_box/clash/clash.dart';
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/clash/clash.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/state.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 

@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/models/models.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/models/models.dart';
 
 /// 内置「直连（不走代理）」档：固定 id、恒在末尾、不可删；让没有订阅时也能启动隧道。
 /// 切到它时同步 mode=direct，切回时恢复 rule（见 MeowRoot）。

@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/models/models.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Config load(Map<String, Object?> json) => Config.compatibleFromJson(json);

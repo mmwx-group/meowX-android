@@ -1,4 +1,4 @@
-import 'package:bett_box/meowx/update/update_manifest.dart';
+import 'package:meowx/meowx/update/update_manifest.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _files = [

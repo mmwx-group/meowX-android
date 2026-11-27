@@ -1,4 +1,4 @@
-import 'package:bett_box/models/meow.dart';
+import 'package:meowx/models/meow.dart';
 
 import '../panel/po0.dart';
 import '../state/custom_rules.dart';
@@ -42,7 +42,7 @@ String effectiveDnsMode(MeowDnsMode mode, String? declared) => switch (mode) {
 
 /// MeowX 的 DNS 模式：只动 dns 段——强制 enable，写 enhanced-mode；fake-ip 时缺 range / filter 才补默认。
 /// follow 不改任何东西（订阅怎么写就怎么用，包括未声明时由 mihomo 取默认）。
-/// 在 Bettbox patchRawConfig 的 dns 覆写之后调用，就地修改 rawConfig。
+/// 在 patchRawConfig 的 dns 覆写之后调用，就地修改 rawConfig。
 void applyMeowDns(Map<String, dynamic> rawConfig, MeowDnsMode mode) {
   if (mode == MeowDnsMode.follow) return;
   final dns = switch (rawConfig['dns']) {
@@ -62,7 +62,7 @@ void applyMeowDns(Map<String, dynamic> rawConfig, MeowDnsMode mode) {
 
 /// MeowX IPv6：覆盖顶层 `ipv6` 与 `dns.ipv6`（默认开）。mihomo 的 `ipv6:false` 会禁掉拨 v6 节点服务器、不解析 AAAA，
 /// 导致 v6 节点连不上（iOS / Mac 的自研引擎没这限制、v6 节点一直能拨）。这是我们这层的权威值，盖过「高级 · 内核配置」里那两个开关。
-/// 在 Bettbox 写回 `rawConfig['ipv6']` 与 `rawConfig['dns']` 之后调用。
+/// 在底层写回 `rawConfig['ipv6']` 与 `rawConfig['dns']` 之后调用。
 void applyMeowIpv6(Map<String, dynamic> rawConfig, bool ipv6) {
   rawConfig['ipv6'] = ipv6;
   if (rawConfig['dns'] is Map) {
@@ -71,7 +71,7 @@ void applyMeowIpv6(Map<String, dynamic> rawConfig, bool ipv6) {
 }
 
 /// MeowX 用户覆写：DNS 劫持 → hosts；绕过 / 推送直连 → 规则最前；本地代理凭据 → authentication。
-/// 在 Bettbox 拼好 hosts 之后调用（hosts 部分），规则部分在 rules 写回 rawConfig 前调用。
+/// 在底层拼好 hosts 之后调用（hosts 部分），规则部分在 rules 写回 rawConfig 前调用。
 void applyMeowHosts(Map<String, dynamic> rawConfig, MeowSettings meow) {
   if (meow.dnsHijack.isEmpty) return;
   final hosts = switch (rawConfig['hosts']) {
@@ -104,11 +104,11 @@ List<String> meowPrependRules(
   if (meow.customRules.isNotEmpty) ...customRuleLines(meow.customRules, resolveMainProxyGroup(proxyGroups, rules)),
 ];
 
-/// 写回 `rawConfig['rules']` 的整张规则表：阻止 QUIC → MeowX 前置规则（[meowPrependRules]）→ 订阅规则（Bettbox 处理过的）。
+/// 写回 `rawConfig['rules']` 的整张规则表：阻止 QUIC → MeowX 前置规则（[meowPrependRules]）→ 订阅规则（底层处理过的）。
 /// 喵窝的规则不在这张表里：它们在内核的 priority-rules，先于出站模式与这整张表（见 mesh_config.dart）。
 /// 阻止 QUIC 排在其余 MeowX 前置规则之前，自定义规则命中的域名也照样丢 UDP 443（同 iOS：QUIC 在收包处就丢、先于一切规则）；
 /// 副作用是绕过代理 / 推送直连 / po0 直连的 UDP 443 也被丢（po0 的上报走 TCP，不受影响）。
-/// [rules] 也用来推断自定义规则「代理」的主代理组（不含阻止 QUIC 的规则）。在 Bettbox 的 `patchRawConfig` 末尾调用。
+/// [rules] 也用来推断自定义规则「代理」的主代理组（不含阻止 QUIC 的规则）。在 `patchRawConfig` 末尾调用。
 List<dynamic> meowRuleTable(
   MeowSettings meow, {
   List<String> quicRules = const [],

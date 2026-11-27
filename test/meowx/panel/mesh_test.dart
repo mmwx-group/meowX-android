@@ -1,6 +1,6 @@
-import 'package:bett_box/meowx/panel/client.dart';
-import 'package:bett_box/meowx/panel/mesh.dart';
-import 'package:bett_box/meowx/state/mesh.dart';
+import 'package:meowx/meowx/panel/client.dart';
+import 'package:meowx/meowx/panel/mesh.dart';
+import 'package:meowx/meowx/state/mesh.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

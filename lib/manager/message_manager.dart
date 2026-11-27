@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/models/models.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/models/models.dart';
 import 'package:flutter/material.dart';
 
 class MessageManager extends StatefulWidget {
@@ -81,7 +81,7 @@ class MessageManagerState extends State<MessageManager> {
         ValueListenableBuilder(
           valueListenable: _messagesNotifier,
           builder: (_, messages, _) {
-            // 提示条的进出：淡入淡出 + 轻微缩放（原 Bettbox 的 FadeThroughBox，2026-11-17 删掉 Bettbox 界面时换成 AnimatedSwitcher）
+            // 提示条的进出：淡入淡出 + 轻微缩放（原来的 FadeThroughBox，2026-11-17 删掉旧界面时换成 AnimatedSwitcher）
             return Container(
               margin: EdgeInsets.only(
                 top: kToolbarHeight + 8,

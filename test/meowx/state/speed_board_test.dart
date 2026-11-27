@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/meowx/state/speed_board.dart';
-import 'package:bett_box/meowx/state/speed_test.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/meowx/state/speed_board.dart';
+import 'package:meowx/meowx/state/speed_test.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';

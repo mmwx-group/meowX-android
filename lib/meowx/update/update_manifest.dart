@@ -1,4 +1,4 @@
-import 'package:bett_box/common/constant.dart' show updateManifestUrl;
+import 'package:meowx/common/constant.dart' show updateManifestUrl;
 
 import '../state/format.dart';
 

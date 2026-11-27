@@ -1,9 +1,9 @@
 import 'dart:io';
 
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/meowx/app/linux_url_scheme.dart';
-import 'package:bett_box/meowx/state/window_placement.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/meowx/app/linux_url_scheme.dart';
+import 'package:meowx/meowx/state/window_placement.dart';
+import 'package:meowx/state.dart';
 import 'package:flutter/material.dart';
 import 'package:screen_retriever/screen_retriever.dart';
 import 'package:tray_manager/tray_manager.dart';

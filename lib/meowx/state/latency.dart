@@ -1,9 +1,9 @@
-import 'package:bett_box/models/meow.dart';
+import 'package:meowx/models/meow.dart';
 import 'package:flutter/material.dart';
 
 import '../theme/tokens.dart';
 
-export 'package:bett_box/models/meow.dart' show LatencyMode;
+export 'package:meowx/models/meow.dart' show LatencyMode;
 
 /// 延迟三档颜色：≤良好 绿、≤一般 橙、否则红。
 Color latencyColor(int ms, LatencyMode mode, MeowTokens mm) {
@@ -13,7 +13,7 @@ Color latencyColor(int ms, LatencyMode mode, MeowTokens mm) {
   return mm.slow;
 }
 
-/// 延迟值语义（沿用 Bettbox 的 delayMap）：null = 未测，0 = 测试中，<0 = 超时，>0 = 毫秒。
+/// 延迟值语义（沿用原有的 delayMap）：null = 未测，0 = 测试中，<0 = 超时，>0 = 毫秒。
 enum LatencyState { untested, testing, timeout, value }
 
 LatencyState latencyStateOf(int? v) {
@@ -23,7 +23,7 @@ LatencyState latencyStateOf(int? v) {
   return LatencyState.value;
 }
 
-/// 延迟文案 + 颜色。沿用 Bettbox 的 delayMap 语义：null = 没测过，0 = 测试中，<0（或 ≥100000）= 超时；
+/// 延迟文案 + 颜色。沿用原有的 delayMap 语义：null = 没测过，0 = 测试中，<0（或 ≥100000）= 超时；
 /// 有值时按测速方式的三档上色（HTTPS 延迟 / 真连接 / TCPing 的阈值不同）。节点格、组摘要、首页当前节点共用。
 /// [unit] = 带「ms」：首页当前出口那种单独一行的读数带（同 iOS 首页）；节点格、组测速钮只写数字（同 iOS 的延迟胶囊）。
 (String, Color) msStyle(MeowTokens mm, int? ms, LatencyMode mode, {bool unit = true}) {

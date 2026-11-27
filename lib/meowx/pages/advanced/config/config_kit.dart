@@ -1,6 +1,6 @@
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/providers/providers.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/providers/providers.dart';
+import 'package:meowx/state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,10 +11,10 @@ import '../../../theme/tokens.dart';
 import '../../me/me_kit.dart';
 
 /// 「内核配置」各页共用的小件：确认框、带校验的输入框、带显示值的选项行、字符串列表 / 键值表编辑页、
-/// 网络设置改动后的重载。读写逻辑照搬 Bettbox 的 lib/views/config/，只换成 M3 的样子。
+/// 网络设置改动后的重载。读写逻辑照搬原版的 lib/views/config/，只换成 M3 的样子。
 
 /// 改了网络（TUN / VPN）相关设置后：安卓上 VPN 开着、内核在跑时提示重启 VPN 才生效（带「重启」按钮），
-/// 其它情况直接把新配置推给内核。与 Bettbox network.dart 的 `_handleNetworkConfigChange` 一致。
+/// 其它情况直接把新配置推给内核。与原版 network.dart 的 `_handleNetworkConfigChange` 一致。
 Future<void> handleNetworkConfigChange(WidgetRef ref) async {
   if (system.isAndroid) {
     final isVpnEnabled = ref.read(vpnSettingProvider).enable;
@@ -88,7 +88,7 @@ class CcAddButton extends StatelessWidget {
       RoundGlassButton(icon: Icons.add_rounded, filled: true, tooltip: '添加', onTap: onTap);
 }
 
-/// 「不能为空」「必须为数字」这类校验文案（与 Bettbox 的中文翻译同词）。
+/// 「不能为空」「必须为数字」这类校验文案（与原版的中文翻译同词）。
 String ccEmptyTip(String label) => '$label不能为空';
 String ccNumberTip(String label) => '$label必须为数字';
 
@@ -103,8 +103,8 @@ FormFieldValidator<String> ccInt(String label) => (v) {
   return null;
 };
 
-/// 带校验的单行输入框（对应 Bettbox 的 InputDialog）：校验不过不让确定；
-/// [resetValue] 不为 null 且与初值不同时多一个「重置」，点了直接返回 [resetValue]（同 Bettbox）。取消返回 null。
+/// 带校验的单行输入框（对应原版的 InputDialog）：校验不过不让确定；
+/// [resetValue] 不为 null 且与初值不同时多一个「重置」，点了直接返回 [resetValue]（同原版）。取消返回 null。
 Future<String?> ccInput(
   BuildContext context, {
   required String title,
@@ -342,7 +342,7 @@ class _EditableItemsCard extends StatelessWidget {
         physics: const NeverScrollableScrollPhysics(),
         buildDefaultDragHandles: false,
         itemCount: count,
-        // onReorderItem 给的 newIndex 已按「先移走再插入」调整过（Bettbox 用旧的 onReorder 自己减一，结果相同）
+        // onReorderItem 给的 newIndex 已按「先移走再插入」调整过（原版用旧的 onReorder 自己减一，结果相同）
         onReorderItem: onReorder,
         itemBuilder: (context, i) {
           final deletable = canDelete?.call(i) ?? true;
@@ -410,7 +410,7 @@ class _EditableItemsCard extends StatelessWidget {
   }
 }
 
-/// 字符串列表编辑页（对应 Bettbox 的 ListInputPage）：添加 / 点按编辑 / 删除 / 拖动排序，值不能为空、不能重复。
+/// 字符串列表编辑页（对应原版的 ListInputPage）：添加 / 点按编辑 / 删除 / 拖动排序，值不能为空、不能重复。
 /// [watch] 读当前列表（在 build 里调，跟着 provider 刷新），[onChange] 收到整份新列表。
 class CcListPage extends ConsumerWidget {
   const CcListPage({
@@ -441,7 +441,7 @@ class CcListPage extends ConsumerWidget {
       label: '值',
       hint: hint,
       validator: (v) {
-        // 与 Bettbox 一致：先查重（编辑时与自己相同不算），再查空
+        // 与原版一致：先查重（编辑时与自己相同不算），再查空
         if (items.contains(v) && v != current) return '值当前已存在';
         if (v == null || v.isEmpty) return ccEmptyTip('值');
         return null;
@@ -485,7 +485,7 @@ class CcListPage extends ConsumerWidget {
   }
 }
 
-/// 键值表编辑页（对应 Bettbox 的 MapInputPage）：键不能为空、不能重复，值不能为空；[canDelete] 返回 false 的条目不给删。
+/// 键值表编辑页（对应原版的 MapInputPage）：键不能为空、不能重复，值不能为空；[canDelete] 返回 false 的条目不给删。
 class CcMapPage extends ConsumerWidget {
   const CcMapPage({
     super.key,

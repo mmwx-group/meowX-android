@@ -1,8 +1,8 @@
-// IP 详情对话框（原 Bettbox 的 lib/widgets/ip_detail_dialog.dart，2026-11-17 删掉 Bettbox 界面时挪进来）。
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/state.dart';
+// IP 详情对话框（原来的 lib/widgets/ip_detail_dialog.dart，2026-11-17 删掉旧界面时挪进来）。
+import 'package:meowx/common/common.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/state.dart';
 import '../../../theme/common_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';

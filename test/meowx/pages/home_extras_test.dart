@@ -1,6 +1,6 @@
-import 'package:bett_box/meowx/pages/dashboard/memory_report.dart';
-import 'package:bett_box/meowx/pages/dashboard/speed_test_card.dart';
-import 'package:bett_box/models/models.dart';
+import 'package:meowx/meowx/pages/dashboard/memory_report.dart';
+import 'package:meowx/meowx/pages/dashboard/speed_test_card.dart';
+import 'package:meowx/models/models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';

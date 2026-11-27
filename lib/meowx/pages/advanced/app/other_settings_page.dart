@@ -1,11 +1,11 @@
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/common/network_matcher.dart';
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/plugins/app.dart';
-import 'package:bett_box/plugins/service.dart';
-import 'package:bett_box/providers/config.dart';
-import 'package:bett_box/providers/providers.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/common/network_matcher.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/plugins/app.dart';
+import 'package:meowx/plugins/service.dart';
+import 'package:meowx/providers/config.dart';
+import 'package:meowx/providers/providers.dart';
+import 'package:meowx/state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -14,7 +14,7 @@ import '../../../theme/m3_kit.dart';
 import '../../me/me_kit.dart';
 import 'app_dialogs.dart';
 
-/// 其它设置（原 Bettbox「工具 › 增强工具」，`OtherSettingView`）：各项的读写、副作用与平台条件照原样。
+/// 其它设置（原来「工具 › 增强工具」，`OtherSettingView`）：各项的读写、副作用与平台条件照原样。
 /// 和「我的」页重复的不再放：禁用 QUIC（= 流量控制「阻止 QUIC」）、网速通知（= Android「VPN 与系统」）、
 /// 托盘增强（Windows / Linux 上 = 「启动与窗口」里的「托盘显示代理组与节点」）。
 class OtherSettingsPage extends ConsumerWidget {
@@ -345,7 +345,7 @@ class _HighPriorityRow extends ConsumerWidget {
 }
 
 /// 网络修复（只 Windows）：以管理员身份改写 NLA 的网络探测注册表项，修系统托盘的「地球」图标；关掉时写回系统缺省值。
-/// 注册表值照原 Bettbox 实现。
+/// 注册表值照原来的实现。
 class _NetworkFixRow extends ConsumerWidget {
   const _NetworkFixRow();
 

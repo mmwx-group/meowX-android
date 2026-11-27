@@ -1,4 +1,4 @@
-import 'package:bett_box/common/common.dart';
+import 'package:meowx/common/common.dart';
 import 'interface.dart';
 import 'rust_bindings.dart';
 

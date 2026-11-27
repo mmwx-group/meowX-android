@@ -1,5 +1,5 @@
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/providers/config.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/providers/config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,7 +7,7 @@ import '../../../state/connection.dart';
 import '../../me/me_kit.dart';
 import 'traffic_history.dart';
 
-/// 应用设置（原 Bettbox「工具 › 应用程序」，`ApplicationSettingView`）：各开关读写原样（[appSettingProvider]，
+/// 应用设置（原来「工具 › 应用程序」，`ApplicationSettingView`）：各开关读写原样（[appSettingProvider]，
 /// 标题按钮在 [vpnSettingProvider]）。和「我的」页重复的不再放：
 /// 开机启动 / 静默启动 / 自动连接在 Windows / Linux 上 =「启动与窗口」，自动连接在 Android 上 =「VPN 与系统」。
 class AppSettingsPage extends ConsumerWidget {

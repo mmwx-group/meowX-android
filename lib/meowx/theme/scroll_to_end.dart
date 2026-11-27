@@ -1,4 +1,4 @@
-// 列表停在底部时新内容到了自动跟到底（原 Bettbox 的 lib/widgets/scroll.dart 里的 ScrollToEndBox，2026-11-17 删掉 Bettbox 界面时挪进来）。
+// 列表停在底部时新内容到了自动跟到底（原来的 lib/widgets/scroll.dart 里的 ScrollToEndBox，2026-11-17 删掉旧界面时挪进来）。
 import 'dart:async';
 
 import 'package:collection/collection.dart';

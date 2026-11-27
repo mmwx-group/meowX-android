@@ -1,12 +1,12 @@
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../theme/tokens.dart';
 
-/// MeowX 设置的 Notifier：与 Bettbox 的 AppSetting 同款双写（state ↔ globalState.config），
+/// MeowX 设置的 Notifier：与原版的 AppSetting 同款双写（state ↔ globalState.config），
 /// 变更经 configState → savePreferencesDebounce 落盘。
 class MeowSetting extends AutoDisposeNotifier<MeowSettings> with AutoDisposeNotifierMixin<MeowSettings> {
   @override

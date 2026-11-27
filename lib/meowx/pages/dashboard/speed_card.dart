@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:bett_box/common/navigator.dart';
-import 'package:bett_box/providers/providers.dart';
+import 'package:meowx/common/navigator.dart';
+import 'package:meowx/providers/providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -38,7 +38,7 @@ class HomeSpeedCard extends ConsumerWidget {
     final cs = context.cs;
     final running = ref.watch(isRunningProvider);
     // 两份数据每秒各变一次：不在首页时不跟（数据照常在 provider 里攒着，切回来那一帧折线直接画到最新）
-    // 折线用自己攒的 60 秒（Bettbox 只留 30 个点，见 speed_history.dart）：每次推送都喂进缓冲。
+    // 折线用自己攒的 60 秒（底层只留 30 个点，见 speed_history.dart）：每次推送都喂进缓冲。
     // 不在首页时只有这个监听回调在跑（不重建、不要帧）；在首页时每秒重建，下面再补喂一次。
     final buffer = ref.read(speedHistoryBufferProvider);
     ref.listen(trafficsProvider, (_, next) => buffer.feed(next.list));

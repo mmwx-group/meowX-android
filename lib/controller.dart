@@ -4,15 +4,15 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:archive/archive_io.dart';
-import 'package:bett_box/clash/clash.dart';
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/helper/helper.dart';
+import 'package:meowx/clash/clash.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/helper/helper.dart';
 
-import 'package:bett_box/plugins/app.dart';
-import 'package:bett_box/plugins/service.dart' as vpn_service;
-import 'package:bett_box/providers/providers.dart';
-import 'package:bett_box/state.dart';
-import 'package:bett_box/meowx/theme/common_dialog.dart';
+import 'package:meowx/plugins/app.dart';
+import 'package:meowx/plugins/service.dart' as vpn_service;
+import 'package:meowx/providers/providers.dart';
+import 'package:meowx/state.dart';
+import 'package:meowx/meowx/theme/common_dialog.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -1154,7 +1154,7 @@ class AppController {
     await prefs?.setInt('last_check_update_time', now);
   }
 
-  /// MeowX：手动检查更新（「我的 → 关于」与 Bettbox 关于页共用）。
+  /// MeowX：手动检查更新（「我的 → 关于」与原来的关于页共用）。
   /// 检查失败单独报「检查更新失败」——以前失败也走到「当前应用已经是最新版了」，网络不通时是句假话。
   Future<void> manualCheckUpdate() async {
     Map<String, dynamic>? data;

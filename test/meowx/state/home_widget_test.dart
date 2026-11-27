@@ -1,5 +1,5 @@
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/meowx/state/home_widget.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/meowx/state/home_widget.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 HomeWidgetData data({bool connected = true, String? sub = '妙妙屋X', Mode mode = Mode.rule, int up = 0, int down = 0}) =>

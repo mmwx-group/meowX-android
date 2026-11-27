@@ -1,7 +1,7 @@
-// 网络图标（代理组 / 脚本的 icon 字段：SVG、位图、本地缓存），原 Bettbox 的 lib/widgets/icon.dart，2026-11-17 删掉 Bettbox 界面时原样挪进来。
+// 网络图标（代理组 / 脚本的 icon 字段：SVG、位图、本地缓存），原来的 lib/widgets/icon.dart，2026-11-17 删掉旧界面时原样挪进来。
 import 'dart:io';
 import 'dart:ui' as ui;
-import 'package:bett_box/common/common.dart';
+import 'package:meowx/common/common.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';

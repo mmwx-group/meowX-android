@@ -1,6 +1,6 @@
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/meowx/state/selection_sync.dart';
-import 'package:bett_box/models/models.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/meowx/state/selection_sync.dart';
+import 'package:meowx/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Group _group(String name, String now, List<String> members, {GroupType type = GroupType.Selector}) => Group(

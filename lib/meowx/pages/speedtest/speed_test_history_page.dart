@@ -1,7 +1,7 @@
-import 'package:bett_box/common/navigator.dart';
-import 'package:bett_box/common/picker.dart';
-import 'package:bett_box/common/system.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/common/navigator.dart';
+import 'package:meowx/common/picker.dart';
+import 'package:meowx/common/system.dart';
+import 'package:meowx/state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

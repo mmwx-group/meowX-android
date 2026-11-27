@@ -2,7 +2,7 @@
 // 主控给喵窝名单里的账号下发「喵窝版」白名单节点（私有字段 `_mmwx-mesh: true`，server 是 100.64.x.y），
 // 客户端在喵窝开着时让它们经「喵窝」出站拨号（`dialer-proxy: 喵窝`），不占服务器的 IP 白名单名额。
 // 全是纯函数，可单测；状态与 I/O 在 lib/meowx/state/mesh_whitelist.dart。
-import 'package:bett_box/models/meow.dart';
+import 'package:meowx/models/meow.dart';
 
 import 'mesh_config.dart';
 import 'subscription_meta.dart';

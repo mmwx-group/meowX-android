@@ -1,10 +1,10 @@
-import 'package:bett_box/models/models.dart';
+import 'package:meowx/models/models.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// 首页网速折线的数据：最近 [SpeedHistoryBuffer.capacity] 秒的上下行速率 + 只增不减的样本序号。
 ///
-/// 为什么不直接用 Bettbox 的 `trafficsProvider`：它只留 30 个点（`FixedList(30)`），而折线按 60 秒一屏画（与 iOS 一致），
+/// 为什么不直接用底层的 `trafficsProvider`：它只留 30 个点（`FixedList(30)`），而折线按 60 秒一屏画（与 iOS 一致），
 /// 30 个点只够画到中间；满了之后长度也不再变，折线认不出「刚来了一个新点」。这里跟着它每秒的推送自己攒 60 个点
 /// （网速卡在 widget 层监听后喂进来，见 [speedHistoryBufferProvider]），序号让折线知道新点什么时候到、该从哪里开始画
 /// （见 `speed_card.dart` 的 `_SpeedChart`）。
@@ -20,7 +20,7 @@ class SpeedHistoryState {
   final int sequence;
 }
 
-/// 纯逻辑：从 Bettbox 的 30 点定长列表里认出新样本、攒成 60 点（单测直接测它）。
+/// 纯逻辑：从底层的 30 点定长列表里认出新样本、攒成 60 点（单测直接测它）。
 class SpeedHistoryBuffer {
   static const capacity = 60;
 
@@ -31,7 +31,7 @@ class SpeedHistoryBuffer {
 
   SpeedHistoryState get state => SpeedHistoryState(List.unmodifiable(_up), List.unmodifiable(_down), _sequence);
 
-  /// 喂一次 Bettbox 的当前列表。新样本 = 上次见过的最后一个对象之后的那些（按对象身份认：每秒推送都是新对象，
+  /// 喂一次底层的当前列表。新样本 = 上次见过的最后一个对象之后的那些（按对象身份认：每秒推送都是新对象，
   /// 速率相同也分得清）；找不到它（列表被清空过、或离开太久整份都换了）就整份当新的。列表空了 = 断开，清零。
   /// 返回是否有变化。
   bool ingest<T>(List<T> list, double Function(T) up, double Function(T) down) {
@@ -74,6 +74,6 @@ class SpeedHistoryBuffer {
 final speedHistoryBufferProvider = Provider<SpeedHistoryBuffer>((ref) => SpeedHistoryBuffer());
 
 extension SpeedHistoryFeed on SpeedHistoryBuffer {
-  /// 喂一次 Bettbox 的 traffics 列表。
+  /// 喂一次底层的 traffics 列表。
   bool feed(List<Traffic> list) => ingest(list, (t) => t.up.value.toDouble(), (t) => t.down.value.toDouble());
 }

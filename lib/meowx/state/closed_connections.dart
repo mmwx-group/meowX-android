@@ -1,4 +1,4 @@
-import 'package:bett_box/models/models.dart';
+import 'package:meowx/models/models.dart';
 
 /// 一条已关闭的连接：关闭前最后一次看到的那份快照 + 关闭时刻。
 class ClosedConnection {

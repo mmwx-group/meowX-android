@@ -1,5 +1,5 @@
-import 'package:bett_box/meowx/state/latency.dart';
-import 'package:bett_box/meowx/theme/tokens.dart';
+import 'package:meowx/meowx/state/latency.dart';
+import 'package:meowx/meowx/theme/tokens.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

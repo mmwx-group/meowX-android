@@ -1,15 +1,15 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/meowx/pages/advanced/tools/requests_page.dart';
-import 'package:bett_box/meowx/pages/advanced/tools/resources_page.dart';
-import 'package:bett_box/meowx/pages/advanced/tools/scripts_page.dart';
-import 'package:bett_box/meowx/pages/me/me_kit.dart';
-import 'package:bett_box/meowx/theme/m3_kit.dart';
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/providers/providers.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/meowx/pages/advanced/tools/requests_page.dart';
+import 'package:meowx/meowx/pages/advanced/tools/resources_page.dart';
+import 'package:meowx/meowx/pages/advanced/tools/scripts_page.dart';
+import 'package:meowx/meowx/pages/me/me_kit.dart';
+import 'package:meowx/meowx/theme/m3_kit.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/providers/providers.dart';
+import 'package:meowx/state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

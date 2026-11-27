@@ -1,13 +1,13 @@
 import 'dart:convert';
 
-import 'package:bett_box/meowx/config/meow_patch.dart';
-import 'package:bett_box/meowx/pages/settings/custom_rules_page.dart';
-import 'package:bett_box/meowx/state/custom_rules.dart';
-import 'package:bett_box/meowx/state/overrides.dart';
-import 'package:bett_box/meowx/state/status.dart';
-import 'package:bett_box/models/common.dart';
-import 'package:bett_box/models/meow.dart';
-import 'package:bett_box/providers/providers.dart';
+import 'package:meowx/meowx/config/meow_patch.dart';
+import 'package:meowx/meowx/pages/settings/custom_rules_page.dart';
+import 'package:meowx/meowx/state/custom_rules.dart';
+import 'package:meowx/meowx/state/overrides.dart';
+import 'package:meowx/meowx/state/status.dart';
+import 'package:meowx/models/common.dart';
+import 'package:meowx/models/meow.dart';
+import 'package:meowx/providers/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yaml/yaml.dart';
@@ -354,7 +354,7 @@ rules:
     });
 
     test('应用配置时按交给内核的那份记下（停用组把 MATCH 改成 PASS 等）：当前订阅的优先，别的订阅的不算', () {
-      // Bettbox 停用了「兜底」组：MATCH 改成 PASS、组被删掉，内核实际走第一个 select 组
+      // 订阅停用了「兜底」组：MATCH 改成 PASS、组被删掉，内核实际走第一个 select 组
       captureMainProxyGroup('p1', [{'name': '节点选择', 'type': 'select'}], ['MATCH,PASS']);
       expect(container.read(mainProxyGroupProvider), '节点选择');
       captureMainProxyGroup('p1', const [], const ['MATCH,DIRECT']);

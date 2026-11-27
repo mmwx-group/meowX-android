@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:bett_box/meowx/app/meow_tab.dart';
-import 'package:bett_box/meowx/state/connection.dart';
-import 'package:bett_box/meowx/state/status.dart';
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/meowx/app/meow_tab.dart';
+import 'package:meowx/meowx/state/connection.dart';
+import 'package:meowx/meowx/state/status.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

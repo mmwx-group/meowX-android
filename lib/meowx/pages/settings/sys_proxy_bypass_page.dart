@@ -1,12 +1,12 @@
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/providers/providers.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/providers/providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../theme/page_title.dart';
 import '../me/me_kit.dart';
 
-/// 系统代理排除域名（Windows）：这些域名 / 地址不经系统代理。存在 Bettbox 的 `NetworkProps.bypassDomain`，
+/// 系统代理排除域名（Windows）：这些域名 / 地址不经系统代理。存在 `NetworkProps.bypassDomain`，
 /// 与「高级 → 网络」里的同名项是同一份。
 class SysProxyBypassPage extends ConsumerWidget {
   const SysProxyBypassPage({super.key});

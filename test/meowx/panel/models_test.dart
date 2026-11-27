@@ -1,5 +1,5 @@
-import 'package:bett_box/meowx/panel/models.dart';
-import 'package:bett_box/meowx/panel/unlock_catalog.dart';
+import 'package:meowx/meowx/panel/models.dart';
+import 'package:meowx/meowx/panel/unlock_catalog.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

@@ -1,8 +1,8 @@
 import '../theme/card_surface.dart';
 import 'dart:async';
 
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/providers/providers.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/providers/providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

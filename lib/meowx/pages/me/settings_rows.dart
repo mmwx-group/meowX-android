@@ -1,9 +1,9 @@
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/clash/rust_bindings.dart';
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/providers/providers.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/clash/rust_bindings.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/providers/providers.dart';
+import 'package:meowx/state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -33,7 +33,7 @@ const _testUrlPresets = {
 
 const _customTestUrl = '__custom__';
 
-/// 「跟随订阅」（同 iOS #1437）：测某个组用这个组写的 url，没写的用内置默认——即 Bettbox 的「测试链接覆盖配置」关着。
+/// 「跟随订阅」（同 iOS #1437）：测某个组用这个组写的 url，没写的用内置默认——即「测试链接覆盖配置」关着。
 /// 选了预设 / 自定义地址 = 打开覆盖、一律用它。
 const _followTestUrl = '__follow__';
 
@@ -367,7 +367,7 @@ class AppearanceRows extends ConsumerWidget {
         if (meowSystemColorAvailable) const FollowSystemColorRow(),
         const ThemeColorRow(),
         if (ref.watch(appIconSupportedProvider)) const AppIconRow(),
-        // 以下几项原在 Bettbox 的「主题」页（M3 改版后并到这里；纯黑模式不要了，M3 的深色色板本身就是近黑）
+        // 以下几项原在「主题」页（M3 改版后并到这里；纯黑模式不要了，M3 的深色色板本身就是近黑）
         MeSwitchRow(
           label: 'HarmonyOS Sans 字体',
           subtitle: '界面文字改用随包的 HarmonyOS Sans',
@@ -419,7 +419,7 @@ class AboutRows extends ConsumerWidget {
           subtitle: system.isWindows || system.isAndroid ? '有新版本时可在 App 内直接更新' : null,
           value: available == null ? null : S.newVersionAvailable(available),
           chevron: true,
-          // 与 Bettbox 关于页同一条链路：有新版弹下载 / 更新，已是最新和检查失败分别提示
+          // 与原来的关于页同一条链路：有新版弹下载 / 更新，已是最新和检查失败分别提示
           onTap: () => globalState.appController.manualCheckUpdate(),
         ),
         MeRow(

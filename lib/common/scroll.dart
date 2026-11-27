@@ -1,7 +1,7 @@
 import 'dart:math';
 import 'dart:ui';
 
-import 'package:bett_box/common/common.dart';
+import 'package:meowx/common/common.dart';
 import 'package:flutter/material.dart';
 
 class BaseScrollBehavior extends MaterialScrollBehavior {
@@ -34,7 +34,7 @@ class ShowBarScrollBehavior extends BaseScrollBehavior {
     Widget child,
     ScrollableDetails details,
   ) {
-    // 桌面滚动条（原 Bettbox 的 CommonScrollBar，2026-11-17 删掉 Bettbox 界面时直接写在这里）
+    // 桌面滚动条（原来的 CommonScrollBar，2026-11-17 删掉旧界面时直接写在这里）
     final controller = details.controller;
     return Scrollbar(
       controller: controller,

@@ -1,7 +1,7 @@
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/models/common.dart';
-import 'package:bett_box/providers/config.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/models/common.dart';
+import 'package:meowx/providers/config.dart';
+import 'package:meowx/state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,7 +9,7 @@ import '../../../theme/m3.dart';
 import '../../me/me_kit.dart';
 import 'app_dialogs.dart';
 
-/// 开发者（原 Bettbox「工具 › 开发者模式」，`DeveloperView`）：开发者模式开关 + 三个调试操作。
+/// 开发者（原来「工具 › 开发者模式」，`DeveloperView`）：开发者模式开关 + 三个调试操作。
 class DeveloperPage extends ConsumerWidget {
   const DeveloperPage({super.key});
 

@@ -1,10 +1,10 @@
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/meowx/app/meow_sidebar.dart';
-import 'package:bett_box/meowx/app/meow_tab.dart';
-import 'package:bett_box/meowx/state/connection.dart';
-import 'package:bett_box/meowx/state/node_count.dart';
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/providers/providers.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/meowx/app/meow_sidebar.dart';
+import 'package:meowx/meowx/app/meow_tab.dart';
+import 'package:meowx/meowx/state/connection.dart';
+import 'package:meowx/meowx/state/node_count.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/providers/providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

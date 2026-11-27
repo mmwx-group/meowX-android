@@ -2,12 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
 
-import 'package:bett_box/clash/clash.dart';
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/providers/providers.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/clash/clash.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/providers/providers.dart';
+import 'package:meowx/state.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -43,7 +43,7 @@ class PowerController extends Notifier<PowerState> {
   Future<void> toggle() async {
     if (state.busy) return;
     // 被 Wi-Fi 规则暂停着：点电源键 = 恢复（记为手动，换网前不再自动断开）。暂停状态下直接走启动流程会撞上
-    // Bettbox 的挂起态（它自己的启动键这时是禁用的）
+    // 底层的挂起态（它自己的启动键这时是禁用的）
     if (ref.read(wifiPausedProvider)) {
       state = const PowerState(busy: true, optimistic: true);
       try {

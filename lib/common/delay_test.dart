@@ -1,9 +1,9 @@
-// 代理延迟测试的调度（原 Bettbox 的 lib/views/proxies/common.dart，2026-11-17 删掉 Bettbox 界面时挪到这里）：
+// 代理延迟测试的调度（原来的 lib/views/proxies/common.dart，2026-11-17 删掉旧界面时挪到这里）：
 // 节点页、代理组测速钮、托盘菜单与 ClashManager 都用它；原文件里只给旧代理页排版用的几个函数没有搬过来。
-import 'package:bett_box/clash/clash.dart';
-import 'package:bett_box/common/common.dart';
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/clash/clash.dart';
+import 'package:meowx/common/common.dart';
+import 'package:meowx/models/models.dart';
+import 'package:meowx/state.dart';
 
 import 'package:flutter/foundation.dart';
 

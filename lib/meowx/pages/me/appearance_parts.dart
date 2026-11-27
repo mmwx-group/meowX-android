@@ -1,9 +1,9 @@
 import 'dart:io';
 
-import 'package:bett_box/common/constant.dart' show minTextScale, maxTextScale;
-import 'package:bett_box/models/models.dart';
-import 'package:bett_box/providers/providers.dart' show themeSettingProvider;
-import 'package:bett_box/state.dart';
+import 'package:meowx/common/constant.dart' show minTextScale, maxTextScale;
+import 'package:meowx/models/models.dart';
+import 'package:meowx/providers/providers.dart' show themeSettingProvider;
+import 'package:meowx/state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -19,7 +19,7 @@ import '../../theme/tokens.dart';
 import 'me_kit.dart';
 
 /// 「我的 › 外观」里主题色 / 跟随系统取色 / App 图标几行（[AppearanceRows] 用）。M3 改版（2026-11）后外观只剩这几项：
-/// 整套配色由一个种子色生成（[MeowColors.scheme]），深浅色沿用 Bettbox 的 themeMode。
+/// 整套配色由一个种子色生成（[MeowColors.scheme]），深浅色沿用原有的 themeMode。
 
 void _update(WidgetRef ref, MeowSettings Function(MeowSettings s) f) =>
     ref.read(meowSettingProvider.notifier).updateState(f);
@@ -537,7 +537,7 @@ class SchemePreview extends StatelessWidget {
   }
 }
 
-/// 文字缩放（原 Bettbox「主题」页）：开关 + 打开后下面一条滑杆（80%–140%）。
+/// 文字缩放（原来「主题」页）：开关 + 打开后下面一条滑杆（80%–140%）。
 class TextScaleRow extends ConsumerWidget {
   const TextScaleRow({super.key});
 

@@ -3,9 +3,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
-import 'package:bett_box/clash/clash.dart';
-import 'package:bett_box/enum/enum.dart';
-import 'package:bett_box/state.dart';
+import 'package:meowx/clash/clash.dart';
+import 'package:meowx/enum/enum.dart';
+import 'package:meowx/state.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -252,7 +252,7 @@ class SpeedTestController extends ChangeNotifier {
 
   static const multiConnections = 8;
 
-  /// 「在浏览器打开网页测速」（与 Bettbox 同一个地址）
+  /// 「在浏览器打开网页测速」（与原版同一个地址）
   static const webUrl = 'https://ptclspeed.speedtestcustom.com';
 
   static const _kSource = 'meowx.speedTest.source';
