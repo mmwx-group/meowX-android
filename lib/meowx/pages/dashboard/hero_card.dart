@@ -114,6 +114,7 @@ class HomeHeroCard extends ConsumerWidget {
                 on: on,
                 busy: phase == ConnPhase.connecting,
                 enabled: ref.watch(powerEnabledProvider),
+                dimmed: !ref.watch(hasProfileProvider),
                 onTap: () => unawaited(ref.read(powerProvider.notifier).toggle()),
               ),
             ],
