@@ -267,8 +267,9 @@ extension ProfileExtension on Profile {
       try {
         final previous = await file.readAsString();
         final updated = content;
+        final only = selectedMap.values.toSet();
         if (previous != updated) {
-          remapped = remapSelections(selectedMap, await Isolate.run(() => renamedNodes(previous, updated)));
+          remapped = remapSelections(selectedMap, await Isolate.run(() => renamedNodes(previous, updated, only: only)));
         }
       } catch (e) {
         commonPrint.log('remap selections after profile update failed: $e');
