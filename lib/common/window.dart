@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:meowx/common/common.dart';
 import 'package:meowx/meowx/app/linux_url_scheme.dart';
@@ -20,18 +21,22 @@ class Window {
     // MeowX：AppImage 版启动时把自己登记成深链处理程序（deb 由包里的桌面入口登记）
     if (system.isLinux) registerAppImageUrlSchemes();
     await windowManager.ensureInitialized();
+    final left = props.left;
+    final top = props.top;
+    final firstRun = left == null || top == null || (left == 0 && top == 0);
+    var size = Size(props.width, props.height);
+    // MeowX：第一次打开（还没记过位置）时，默认高度比屏幕工作区高（1366×768 之类的笔记本）就缩到工作区
+    if (firstRun && !system.isMacOS) size = await _fitPrimaryWorkArea(size);
     WindowOptions windowOptions = WindowOptions(
-      size: Size(props.width, props.height),
+      size: size,
       minimumSize: const Size(900, 600),   // MeowX：图标栏 84 + 左栏 360 + 详情需要的最小宽度（≥ 1000 才是完整侧栏）
     );
     await windowManager.setTitleBarStyle(TitleBarStyle.hidden);
     await windowManager.setAlwaysOnTop(props.isPinned);
     if (!system.isMacOS) {
       // MeowX：先定尺寸，否则下面居中按的是 runner 建窗时的默认 1280×720，窗口会偏右下
-      await windowManager.setSize(Size(props.width, props.height));
-      final left = props.left;
-      final top = props.top;
-      if (left == null || top == null || (left == 0 && top == 0)) {
+      await windowManager.setSize(size);
+      if (firstRun) {
         await windowManager.setAlignment(Alignment.center);
       } else {
         // MeowX：多屏且缩放不一致时，存盘坐标 / 屏幕工作区 / setPosition 三者口径不同，按屏换算后再判断
@@ -57,6 +62,20 @@ class Window {
   }
 
   void updateMacOSBrightness(Brightness brightness) {
+  }
+
+  /// 主屏工作区放不下 [size] 时按工作区收窄 / 压矮（不小于最小尺寸 900×600）；取不到屏幕信息就原样。
+  Future<Size> _fitPrimaryWorkArea(Size size) async {
+    try {
+      final d = await screenRetriever.getPrimaryDisplay();
+      final area = d.visibleSize ?? d.size;
+      return Size(
+        size.width.clamp(900, math.max(900, area.width)).toDouble(),
+        size.height.clamp(600, math.max(600, area.height)).toDouble(),
+      );
+    } catch (_) {
+      return size;
+    }
   }
 
   /// screen_retriever 的工作区（逻辑像素，按各屏自己的缩放）+ 缩放。

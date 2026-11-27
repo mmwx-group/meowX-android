@@ -239,7 +239,8 @@ extension AccessControlExt on AccessControl {
 abstract class WindowProps with _$WindowProps {
   const factory WindowProps({
     @Default(1100) double width,
-    @Default(720) double height,
+    // 1100 宽下首页两列（含 Windows 的接管方式卡）一屏放得下、不出滚动条的高度；屏幕不够高时首次启动缩到工作区
+    @Default(860) double height,
     double? top,
     double? left,
     @Default(false) bool isPinned,

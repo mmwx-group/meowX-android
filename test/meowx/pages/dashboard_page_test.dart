@@ -18,6 +18,7 @@ import 'package:meowx/meowx/theme/meow_theme.dart';
 import 'package:meowx/models/models.dart';
 import 'package:meowx/providers/providers.dart';
 import 'package:meowx/state.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -601,6 +602,43 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text('0 KB/s'), findsWidgets);
+  });
+
+  testWidgets('默认窗口尺寸（Windows）：首页两列连同接管方式卡一屏放得下，不出滚动条', (tester) async {
+    // 默认窗口去掉标题栏（40）与完整侧栏（232）后的内容区；按 Windows 的界面密度、应用自己的主题
+    const window = Size(1100, 860);
+    expect(Size(defaultWindowProps.width, defaultWindowProps.height), window);
+    final content = Size(window.width - 232, window.height - 40);
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      for (final running in [false, true]) {
+        // 矮视口：按内容高度排、整页滚动，内容总高 = 视口 + 可滚距离
+        await _pump(
+          tester,
+          _page(),
+          size: Size(content.width, 300),
+          overrides: _overrides(running: running, wide: true, twoPane: true, profile: _profile),
+          textScale: 1,
+          theme: meowThemeData(brightness: Brightness.light),
+        );
+        final scroll = tester.state<ScrollableState>(find.byType(Scrollable).first);
+        final page = 300 + scroll.position.maxScrollExtent;
+        final leftWidth = tester.getSize(find.byType(HomeHeroCard)).width;
+        // 接管方式卡只在 Windows / Linux 上进左列（这里的平台判断是测试机的），按左列宽度单独量
+        await _pump(
+          tester,
+          Align(alignment: Alignment.topLeft, child: SizedBox(width: leftWidth, child: const HomeTakeoverCard())),
+          size: content,
+          overrides: _overrides(running: running),
+          textScale: 1,
+          theme: meowThemeData(brightness: Brightness.light),
+        );
+        final takeover = tester.getSize(find.byType(HomeTakeoverCard)).height;
+        expect(page + takeover + 12, lessThanOrEqualTo(content.height), reason: 'running=$running');
+      }
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 
   testWidgets('两列：「活跃连接」默认经壳取数，同一份快照顺手更新连接计数，壳这一拍不再另拉', (tester) async {
