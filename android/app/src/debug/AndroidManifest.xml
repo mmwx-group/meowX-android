@@ -9,7 +9,7 @@
         android:label="MeowX Debug"
         tools:replace="android:label,android:icon">
         <service
-            android:name=".services.BettboxTileService"
+            android:name=".services.MeowXTileService"
             android:label="MeowX Debug"
             tools:replace="android:label"
             tools:targetApi="24" />

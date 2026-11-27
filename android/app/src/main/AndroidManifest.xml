@@ -26,7 +26,7 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
-        android:name=".BettboxApplication"
+        android:name=".MeowXApplication"
         android:hardwareAccelerated="true"
         android:icon="@mipmap/ic_launcher_light"
         android:roundIcon="@mipmap/ic_launcher_round_light"
@@ -35,7 +35,7 @@
         android:networkSecurityConfig="@xml/network_security_config"
         android:enableOnBackInvokedCallback="false">
         <activity
-            android:name="com.appshub.bettbox.MainActivity"
+            android:name="com.miaomiaowux.app.rust.MainActivity"
             android:icon="@mipmap/ic_launcher_light"
             android:roundIcon="@mipmap/ic_launcher_round_light"
             android:alwaysRetainTaskState="true"
@@ -75,12 +75,12 @@
 
         <!-- Light icon alias (kept for legacy user compatibility) -->
         <activity-alias
-            android:name="com.appshub.bettbox.MainActivityLight"
+            android:name="com.miaomiaowux.app.rust.MainActivityLight"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_light"
             android:roundIcon="@mipmap/ic_launcher_round_light"
-            android:targetActivity="com.appshub.bettbox.MainActivity">
+            android:targetActivity="com.miaomiaowux.app.rust.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -103,12 +103,12 @@
 
         <!-- Dark icon alias — disabled by default -->
         <activity-alias
-            android:name="com.appshub.bettbox.MainActivityDark"
+            android:name="com.miaomiaowux.app.rust.MainActivityDark"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
             android:roundIcon="@mipmap/ic_launcher_round"
-            android:targetActivity="com.appshub.bettbox.MainActivity">
+            android:targetActivity="com.miaomiaowux.app.rust.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -134,12 +134,12 @@
         <!-- MeowX：可选 App 图标（我的 › 外观 › App 图标），默认关。默认图标仍由上面 MainActivity 自己的 LAUNCHER 提供，
              升级时启动入口不换组件；切到这两个时 MainActivity 被停用，intent-filter 照抄一份让深链 / 磁贴长按照常可用 -->
         <activity-alias
-            android:name="com.appshub.bettbox.MainActivityMDark"
+            android:name="com.miaomiaowux.app.rust.MainActivityMDark"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_m_dark"
             android:roundIcon="@mipmap/ic_launcher_m_dark"
-            android:targetActivity="com.appshub.bettbox.MainActivity">
+            android:targetActivity="com.miaomiaowux.app.rust.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -161,12 +161,12 @@
         </activity-alias>
 
         <activity-alias
-            android:name="com.appshub.bettbox.MainActivityMLight"
+            android:name="com.miaomiaowux.app.rust.MainActivityMLight"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_m_light"
             android:roundIcon="@mipmap/ic_launcher_m_light"
-            android:targetActivity="com.appshub.bettbox.MainActivity">
+            android:targetActivity="com.miaomiaowux.app.rust.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -190,12 +190,12 @@
         <!-- MeowX：可选 App 图标「X」三款（双色 / 墨底 / 渐变，2026-11-17），同上面两个 M 图标：默认关 -->
 
         <activity-alias
-            android:name="com.appshub.bettbox.MainActivityXDuo"
+            android:name="com.miaomiaowux.app.rust.MainActivityXDuo"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_x_duo"
             android:roundIcon="@mipmap/ic_launcher_x_duo"
-            android:targetActivity="com.appshub.bettbox.MainActivity">
+            android:targetActivity="com.miaomiaowux.app.rust.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -217,12 +217,12 @@
         </activity-alias>
 
         <activity-alias
-            android:name="com.appshub.bettbox.MainActivityXInk"
+            android:name="com.miaomiaowux.app.rust.MainActivityXInk"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_x_ink"
             android:roundIcon="@mipmap/ic_launcher_x_ink"
-            android:targetActivity="com.appshub.bettbox.MainActivity">
+            android:targetActivity="com.miaomiaowux.app.rust.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -244,12 +244,12 @@
         </activity-alias>
 
         <activity-alias
-            android:name="com.appshub.bettbox.MainActivityXGradient"
+            android:name="com.miaomiaowux.app.rust.MainActivityXGradient"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_x_gradient"
             android:roundIcon="@mipmap/ic_launcher_x_gradient"
-            android:targetActivity="com.appshub.bettbox.MainActivity">
+            android:targetActivity="com.miaomiaowux.app.rust.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -283,7 +283,7 @@
         </activity>
 
         <service
-            android:name=".services.BettboxTileService"
+            android:name=".services.MeowXTileService"
             android:exported="true"
             android:icon="@drawable/ic_tile"
             android:label="MeowX"
@@ -321,7 +321,7 @@
         </provider>
 
         <service
-            android:name=".services.BettboxVpnService"
+            android:name=".services.MeowXVpnService"
             android:exported="false"
             android:foregroundServiceType="specialUse"
             android:permission="android.permission.BIND_VPN_SERVICE">
@@ -333,7 +333,7 @@
         </service>
 
         <service
-            android:name=".services.BettboxService"
+            android:name=".services.MeowXService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Proxy" />

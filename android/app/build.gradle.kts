@@ -17,7 +17,7 @@ val mKeyPassword: String? = localProperties.getProperty("keyPassword")
 val isRelease = mStoreFile.exists() && mStorePassword != null && mKeyAlias != null && mKeyPassword != null
 
 android {
-    namespace = "com.appshub.bettbox"
+    namespace = "com.miaomiaowux.app.rust"
     compileSdk = 36
     ndkVersion = "28.2.13676358"
 
