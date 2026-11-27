@@ -1,5 +1,13 @@
 find_program(MEOW_CARGO cargo REQUIRED)
-set(MEOW_RUST_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../android/rust-core")
+# 内核在单独的仓库 mmwx-group/meowX-core-rs，以子模块放在 core/
+set(MEOW_RUST_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../core")
+if(NOT EXISTS "${MEOW_RUST_DIR}/Cargo.toml")
+  message(FATAL_ERROR "找不到 Rust 内核（core/ 是子模块）：先执行 git submodule update --init")
+endif()
+# 订阅等请求的 User-Agent 里带应用版本：取 pubspec.yaml 的 version，编译内核时经环境变量传入
+set(MEOW_PUBSPEC "${CMAKE_CURRENT_SOURCE_DIR}/../pubspec.yaml")
+file(STRINGS "${MEOW_PUBSPEC}" MEOW_PUBSPEC_VERSION REGEX "^version:")
+string(REGEX REPLACE "^version:[ \t]*" "" MEOW_APP_VERSION "${MEOW_PUBSPEC_VERSION}")
 set(MEOW_CARGO_OUT "${CMAKE_BINARY_DIR}/meow-rust")
 if(WIN32)
   set(MEOW_NATIVE "meow_rust_tunnel.dll")
@@ -22,9 +30,10 @@ if(WIN32)
   set(MEOW_HELPER_BIN --bin meowx-helper)
 endif()
 add_custom_command(OUTPUT "${MEOW_NATIVE_PATH}" "${MEOW_BROKER_PATH}" ${MEOW_HELPER_PATH}
-  COMMAND "${MEOW_CARGO}" build --locked --release --lib --bin meowx-tun ${MEOW_HELPER_BIN} ${MEOW_TARGET_ARGS} --target-dir "${MEOW_CARGO_OUT}"
+  COMMAND "${CMAKE_COMMAND}" -E env "MEOWX_APP_VERSION=${MEOW_APP_VERSION}"
+          "${MEOW_CARGO}" build --locked --release --lib --bin meowx-tun ${MEOW_HELPER_BIN} ${MEOW_TARGET_ARGS} --target-dir "${MEOW_CARGO_OUT}"
   WORKING_DIRECTORY "${MEOW_RUST_DIR}"
-  DEPENDS ${MEOW_RUST_SOURCES} "${MEOW_RUST_DIR}/Cargo.toml" "${MEOW_RUST_DIR}/Cargo.lock" "${MEOW_RUST_DIR}/tailscale-control/Cargo.toml"
+  DEPENDS ${MEOW_RUST_SOURCES} "${MEOW_RUST_DIR}/Cargo.toml" "${MEOW_RUST_DIR}/Cargo.lock" "${MEOW_RUST_DIR}/tailscale-control/Cargo.toml" "${MEOW_PUBSPEC}"
   VERBATIM)
 add_custom_target(meow_rust_core ALL DEPENDS "${MEOW_NATIVE_PATH}" "${MEOW_BROKER_PATH}" ${MEOW_HELPER_PATH})
 add_dependencies(${BINARY_NAME} meow_rust_core)

@@ -8,7 +8,7 @@ MeowX（Android / Windows / Linux 客户端）以 GNU General Public License v3.
   原客户端从 Bettbox 快照开始开发，早期修改记录见 `CHANGES-FROM-BETTBOX.md`。
 - **FlClash** — https://github.com/chen08209/FlClash（Bettbox 的上游）
 
-原客户端曾使用 **mihomo**（https://github.com/MetaCubeX/mihomo，GPL-3.0）。本版本使用 Rust 的 meowx-core。
+原客户端曾使用 **mihomo**（https://github.com/MetaCubeX/mihomo，GPL-3.0）。本版本使用 Rust 的 meowx-core，源码在单独的仓库 mmwx-group/meowX-core-rs（子模块 `core/`）；安装包里带着内核的二进制，所以下面内核用到的第三方库声明在这里也一并保留。
 
 原作者的版权声明与文件头一律保留。
 

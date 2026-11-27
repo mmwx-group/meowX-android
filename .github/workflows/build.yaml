@@ -45,6 +45,20 @@ jobs:
         with:
           fetch-depth: 1
 
+      # 内核在私有仓库 mmwx-group/meowX-core-rs（子模块 core/）：按子模块记下的提交，用只读部署密钥（secret CORE_DEPLOY_KEY）取
+      - name: Resolve core commit
+        id: core
+        shell: bash
+        run: echo "sha=$(git rev-parse HEAD:core)" >> "$GITHUB_OUTPUT"
+      - name: Checkout core
+        uses: actions/checkout@v6
+        with:
+          repository: mmwx-group/meowX-core-rs
+          ref: ${{ steps.core.outputs.sha }}
+          path: core
+          ssh-key: ${{ secrets.CORE_DEPLOY_KEY }}
+          fetch-depth: 1
+
       # 托管机只剩十几 GB：Rust 内核（release + LTO）加 Flutter / Gradle 会把盘写满。删掉用不到的预装（保留 Android SDK）
       - name: Free disk space
         run: |
@@ -95,8 +109,10 @@ jobs:
       # aar 出来后内核的 cargo 中间产物（几个 GB）就用不到了
       - name: Build Rust core (aar)
         run: |
-          bash android/rust-core/build.sh
-          rm -rf android/rust-core/target
+          MEOWX_APP_VERSION=$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml)
+          export MEOWX_APP_VERSION
+          bash core/build.sh
+          rm -rf core/target
           df -h /
 
       - name: Setup Flutter
@@ -146,6 +162,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
         with:
+          fetch-depth: 1
+
+      # 内核在私有仓库 mmwx-group/meowX-core-rs（子模块 core/）：按子模块记下的提交，用只读部署密钥（secret CORE_DEPLOY_KEY）取
+      - name: Resolve core commit
+        id: core
+        shell: bash
+        run: echo "sha=$(git rev-parse HEAD:core)" >> "$GITHUB_OUTPUT"
+      - name: Checkout core
+        uses: actions/checkout@v6
+        with:
+          repository: mmwx-group/meowX-core-rs
+          ref: ${{ steps.core.outputs.sha }}
+          path: core
+          ssh-key: ${{ secrets.CORE_DEPLOY_KEY }}
           fetch-depth: 1
 
       - name: Enable Git long paths
@@ -228,6 +258,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
         with:
+          fetch-depth: 1
+
+      # 内核在私有仓库 mmwx-group/meowX-core-rs（子模块 core/）：按子模块记下的提交，用只读部署密钥（secret CORE_DEPLOY_KEY）取
+      - name: Resolve core commit
+        id: core
+        shell: bash
+        run: echo "sha=$(git rev-parse HEAD:core)" >> "$GITHUB_OUTPUT"
+      - name: Checkout core
+        uses: actions/checkout@v6
+        with:
+          repository: mmwx-group/meowX-core-rs
+          ref: ${{ steps.core.outputs.sha }}
+          path: core
+          ssh-key: ${{ secrets.CORE_DEPLOY_KEY }}
           fetch-depth: 1
 
       - name: Install Build Dependencies

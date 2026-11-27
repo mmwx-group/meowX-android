@@ -92,8 +92,9 @@ flutter {
 }
 
 dependencies {
-    val rustCore = rootProject.file("rust-core/build/MeowRustTunnel-arm64.aar")
-    require(rustCore.isFile) { "请先执行 android/rust-core/build.sh 构建 Rust 内核" }
+    // 内核在子模块 core/（mmwx-group/meowX-core-rs），scripts/build-android.sh 先跑它的 build.sh 出 aar
+    val rustCore = rootProject.file("../core/build/MeowRustTunnel-arm64.aar")
+    require(rustCore.isFile) { "请先执行 git submodule update --init 与 bash core/build.sh 构建 Rust 内核" }
     implementation(files(rustCore))
     implementation("com.google.code.gson:gson:2.10.1")
     implementation("com.android.tools.smali:smali-dexlib2:3.0.9") {

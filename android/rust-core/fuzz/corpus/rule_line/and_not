@@ -1,1 +1,0 @@
-AND,((DOMAIN-SUFFIX,example.com),(NOT,((DST-PORT,443)))),DIRECT
