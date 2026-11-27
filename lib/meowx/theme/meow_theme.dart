@@ -19,14 +19,18 @@ ThemeData meowThemeData({
   final x = MeowM3.from(cs);
   const stadium = StadiumBorder();
   RoundedRectangleBorder rounded(double r) => RoundedRectangleBorder(borderRadius: BorderRadius.circular(r));
+  // Windows 自带字体没有国旗 emoji（显示成 CN / US 字母），回落到随包的 Twemoji；Linux 另加中文回落（[linuxTextFallback]）
+  final fallback = Platform.isWindows ? const ['Twemoji'] : linuxTextFallback;
+  // 下面各组件主题里的文字样式会整份替换掉主题文字（对话框、按钮、FAB、提示不和 textTheme 合并），
+  // 不带上字体与回落的话「鸿蒙字体」对它们不生效，linux-arm64 上中文还会是方框（那里的 Flutter 不自己回落到系统字体）
+  TextStyle font(TextStyle s) => s.copyWith(fontFamily: fontFamily, fontFamilyFallback: fallback);
 
   final base = ThemeData(
     useMaterial3: true,
     brightness: brightness,
     colorScheme: cs,
     fontFamily: fontFamily,
-    // Windows 自带字体没有国旗 emoji（显示成 CN / US 字母），回落到随包的 Twemoji；Linux 另加中文回落（[linuxTextFallback]）
-    fontFamilyFallback: Platform.isWindows ? const ['Twemoji'] : linuxTextFallback,
+    fontFamilyFallback: fallback,
     pageTransitionsTheme: pageTransitionsTheme,
     // Android 上 M3 默认的点按水波是 InkSparkle：点一下要在整块可点区域里逐像素跑约 0.6 秒的噪声着色器，
     // Android 8–9（Skia）首次点按还要现场编译它。换成普通的圆形水波（其它平台本来就是它）。
@@ -45,8 +49,8 @@ ThemeData meowThemeData({
       surfaceTintColor: Colors.transparent,
       shape: rounded(MeowShape.xl),
       // M3 对话框标题 = headline small；Expressive 用粗字重
-      titleTextStyle: TextStyle(fontSize: 24, height: 32 / 24, fontWeight: FontWeight.w800, color: cs.onSurface),
-      contentTextStyle: TextStyle(fontSize: 14, height: 20 / 14, color: cs.onSurfaceVariant),
+      titleTextStyle: font(TextStyle(fontSize: 24, height: 32 / 24, fontWeight: FontWeight.w800, color: cs.onSurface)),
+      contentTextStyle: font(TextStyle(fontSize: 14, height: 20 / 14, color: cs.onSurfaceVariant)),
     ),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: cs.surfaceContainerLow,
@@ -60,7 +64,7 @@ ThemeData meowThemeData({
         shape: stadium,
         minimumSize: const Size(48, 48),
         padding: const EdgeInsets.symmetric(horizontal: 24),
-        textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+        textStyle: font(const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -69,11 +73,11 @@ ThemeData meowThemeData({
         minimumSize: const Size(48, 48),
         padding: const EdgeInsets.symmetric(horizontal: 24),
         side: BorderSide(color: cs.outlineVariant),
-        textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+        textStyle: font(const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(shape: stadium, textStyle: const TextStyle(fontWeight: FontWeight.w700)),
+      style: TextButton.styleFrom(shape: stadium, textStyle: font(const TextStyle(fontWeight: FontWeight.w700))),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(shape: stadium, minimumSize: const Size(48, 48)),
@@ -84,7 +88,7 @@ ThemeData meowThemeData({
       foregroundColor: cs.onPrimaryContainer,
       elevation: 2,
       shape: rounded(MeowShape.l),
-      extendedTextStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+      extendedTextStyle: font(const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
     ),
     chipTheme: ChipThemeData(
       shape: rounded(MeowShape.s),
@@ -133,7 +137,7 @@ ThemeData meowThemeData({
     ),
     tooltipTheme: TooltipThemeData(
       decoration: BoxDecoration(color: cs.inverseSurface, borderRadius: BorderRadius.circular(MeowShape.xs)),
-      textStyle: TextStyle(color: cs.onInverseSurface, fontSize: MeowFont.caption),
+      textStyle: font(TextStyle(color: cs.onInverseSurface, fontSize: MeowFont.caption)),
     ),
     extensions: [MeowTokens.fromScheme(cs), x],
   );
