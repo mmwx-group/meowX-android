@@ -542,12 +542,14 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
             powerManager?.isIgnoringBatteryOptimizations(MeowXApplication.getAppContext().packageName) ?: false
         } else true
 
-    // MeowX：App 内更新——把 Dart 侧下载、校验过的 APK 交给系统安装器。返回 ok / permission / error：
-    // Android 8+ 要先允许本 App「安装未知应用」，没允许时打开对应设置页、返回 permission，用户开完开关回来再调一次
+    // MeowX：App 内更新——把 Dart 侧下载、校验过的 APK 交给系统安装器。返回 ok / permission / signature / error：
+    // Android 8+ 要先允许本 App「安装未知应用」，没允许时打开对应设置页、返回 permission，用户开完开关回来再调一次。
+    // 新包和已装的签名不同（装的是调试包等）时系统安装器只报「未安装应用」，这里先比对，返回 signature 让 Dart 侧说清楚
     private fun installApk(path: String): String {
         val context = MeowXApplication.getAppContext()
         val file = java.io.File(path)
         if (!file.isFile) return "error"
+        if (!sameSigner(context, file)) return "signature"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
             val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -558,11 +560,24 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.update", file)
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(uri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                // CLEAR_TASK：安装器上一次的任务（停在「已安装」或「未安装」页）还在时，只带 NEW_TASK 会把那个旧任务拉到前台，新的安装不开始
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             }
             context.startActivity(intent)
             "ok"
         }.getOrElse { "error" }
+    }
+
+    // 安装包的签名证书和已装的本 App 一致才能覆盖安装；读不出安装包的签名时放行，交给系统安装器报错
+    private fun sameSigner(context: Context, apk: java.io.File): Boolean {
+        val pm = context.packageManager
+        val flags = PackageManager.GET_SIGNING_CERTIFICATES
+        val archive = runCatching { pm.getPackageArchiveInfo(apk.path, flags)?.signingInfo }.getOrNull() ?: return true
+        val installed = runCatching { pm.getPackageInfo(context.packageName, flags).signingInfo }.getOrNull() ?: return true
+        val newSigners = archive.apkContentsSigners.map { it.toCharsString() }.toSet()
+        val oldSigners = (if (installed.hasMultipleSigners()) installed.apkContentsSigners else installed.signingCertificateHistory)
+            .map { it.toCharsString() }.toSet()
+        return newSigners.isEmpty() || newSigners.any { it in oldSigners }
     }
 
     private fun requestIgnoreBatteryOptimizations() {
