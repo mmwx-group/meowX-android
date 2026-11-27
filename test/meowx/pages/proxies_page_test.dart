@@ -17,6 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/haptics.dart';
 
@@ -521,6 +522,37 @@ void main() {
       expect(find.byType(Switch), findsNothing);   // 没有「自动选择」开关了
       expect(_gridColumns(tester), size.width > 1000 ? 4 : 2);
     }
+  });
+
+  testWidgets('宽屏两栏：拖两栏之间的手柄调代理组栏宽，最多到一半，松手记下，双击恢复', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await _pump(
+      tester,
+      size: const Size(1100, 720),
+      overrides: _overrides(profile: _profile(), wide: true, twoPane: true),
+    );
+    final handle = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_PaneResizeHandle');
+    expect(handle, findsOneWidget);
+    double paneWidth() => tester.getSize(find.byType(GroupCard).first).width;
+    final before = paneWidth();
+
+    await tester.drag(handle, const Offset(100, 0));
+    await tester.pump();
+    expect(paneWidth(), moreOrLessEquals(before + 100, epsilon: 1));
+    expect((await SharedPreferences.getInstance()).getDouble('meowx.proxies.groupPaneWidth'), GroupPaneWidth.fallback + 100);
+
+    // 拖过头：左栏停在内容区一半，右边的节点列表照样摆得下
+    await tester.drag(handle, const Offset(2000, 0));
+    await tester.pump();
+    final limit = tester.getSize(find.byType(GroupCard).first).width;
+    expect(limit, lessThan(1100 / 2));
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(handle);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(handle);
+    await tester.pumpAndSettle();
+    expect(paneWidth(), moreOrLessEquals(before, epsilon: 1));
   });
 
   testWidgets('有侧栏但不够两栏（平板竖屏）：用单列形态，留白走壳的约定', (tester) async {

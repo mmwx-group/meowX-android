@@ -3,8 +3,10 @@ import 'package:meowx/models/models.dart';
 import 'package:meowx/providers/providers.dart';
 import 'package:meowx/state.dart';
 import 'package:collection/collection.dart';
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../app/meow_tab.dart';
 import '../../app/strings.dart';
@@ -37,6 +39,42 @@ final expandedGroupsProvider = StateProvider<Set<String>>((ref) => {});
 
 /// 宽屏左栏选中的组（没选过 = 第一个组）。
 final selectedGroupProvider = StateProvider<String?>((ref) => null);
+
+/// 宽屏左栏（代理组列表）的宽度：拖两栏之间的手柄调整，松手时记下（只存在这台设备上），双击手柄恢复默认。
+class GroupPaneWidth extends Notifier<double> {
+  static const fallback = 280.0;
+  static const min = 220.0;
+  static const max = 480.0;
+  static const _key = 'meowx.proxies.groupPaneWidth';
+
+  @override
+  double build() {
+    _restore();
+    return fallback;
+  }
+
+  Future<void> _restore() async {
+    try {
+      final saved = (await SharedPreferences.getInstance()).getDouble(_key);
+      if (saved != null) state = saved.clamp(min, max);
+    } catch (_) {}
+  }
+
+  void drag(double dx, double limit) => state = (state + dx).clamp(min, limit < min ? min : limit);
+
+  Future<void> save() async {
+    try {
+      await (await SharedPreferences.getInstance()).setDouble(_key, state);
+    } catch (_) {}
+  }
+
+  Future<void> reset() async {
+    state = fallback;
+    await save();
+  }
+}
+
+final groupPaneWidthProvider = NotifierProvider<GroupPaneWidth, double>(GroupPaneWidth.new);
 
 /// 全部叶子节点（去重）。侧栏「节点」角标也用它，和本页标题的节点数同一口径。
 List<Proxy> allLeafProxies(List<Group> groups) {
@@ -313,38 +351,45 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> with TickerProviderSt
             title,
             const SizedBox(height: 12),
             Expanded(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(
-                    width: 250,
-                    child: ListView.separated(
-                      padding: EdgeInsets.only(bottom: pad.bottom),
-                      itemCount: groups.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 3),
-                      itemBuilder: (_, i) => M3SegmentSlot(
-                        index: i,
-                        count: groups.length,
-                        child: GroupCard(
-                          group: groups[i],
-                          selected: groups[i].name == selected.name,
-                          onTap: () {
-                            if (groups[i].name != selected.name) MeowHaptics.select();
-                            ref.read(selectedGroupProvider.notifier).state = groups[i].name;
-                          },
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  // 左栏最多占一半，右边的节点列表总留得下
+                  final limit = (box.maxWidth / 2).clamp(GroupPaneWidth.min, GroupPaneWidth.max);
+                  final paneWidth = ref.watch(groupPaneWidthProvider).clamp(GroupPaneWidth.min, limit);
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(
+                        width: paneWidth,
+                        child: ListView.separated(
+                          padding: EdgeInsets.only(bottom: pad.bottom),
+                          itemCount: groups.length,
+                          separatorBuilder: (_, _) => const SizedBox(height: 3),
+                          itemBuilder: (_, i) => M3SegmentSlot(
+                            index: i,
+                            count: groups.length,
+                            child: GroupCard(
+                              group: groups[i],
+                              selected: groups[i].name == selected.name,
+                              onTap: () {
+                                if (groups[i].name != selected.name) MeowHaptics.select();
+                                ref.read(selectedGroupProvider.notifier).state = groups[i].name;
+                              },
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: _GroupPage(
-                      group: selected,
-                      size: size,
-                      bottom: listPad.bottom,
-                    ),
-                  ),
-                ],
+                      _PaneResizeHandle(limit: limit),
+                      Expanded(
+                        child: _GroupPage(
+                          group: selected,
+                          size: size,
+                          bottom: listPad.bottom,
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
           ],
@@ -703,6 +748,57 @@ class _EmptyState extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 两栏之间的拖动手柄（14 宽，即原来两栏之间的空隙）：悬停 / 拖动时显出一条竖线，鼠标变成左右调整。
+class _PaneResizeHandle extends ConsumerStatefulWidget {
+  const _PaneResizeHandle({required this.limit});
+  final double limit;
+
+  @override
+  ConsumerState<_PaneResizeHandle> createState() => _PaneResizeHandleState();
+}
+
+class _PaneResizeHandleState extends ConsumerState<_PaneResizeHandle> {
+  bool _hover = false;
+  bool _dragging = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final notifier = ref.read(groupPaneWidthProvider.notifier);
+    final active = _hover || _dragging;
+    return MouseRegion(
+      cursor: SystemMouseCursors.resizeColumn,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        // 从按下的位置起算：手柄跟着指针走，不丢起拖阈值内的那一段
+        dragStartBehavior: DragStartBehavior.down,
+        onHorizontalDragStart: (_) => setState(() => _dragging = true),
+        onHorizontalDragUpdate: (d) => notifier.drag(d.delta.dx, widget.limit),
+        onHorizontalDragEnd: (_) {
+          setState(() => _dragging = false);
+          notifier.save();
+        },
+        onDoubleTap: notifier.reset,
+        child: SizedBox(
+          width: 14,
+          child: Center(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 120),
+              width: active ? 3 : 0,
+              margin: const EdgeInsets.symmetric(vertical: 24),
+              decoration: BoxDecoration(
+                color: context.cs.outlineVariant,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
           ),
         ),
       ),
