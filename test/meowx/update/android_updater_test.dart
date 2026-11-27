@@ -109,6 +109,17 @@ void main() {
     await expectLater(updater(installed, result: ApkInstallResult.failed).launch(File(installed.last)), throwsA(isA<UpdateError>()));
   });
 
+  test('签名和已装的不同 → UpdateError 说明要卸载重装', () async {
+    final (server, _) = await _serve(bytes);
+    addTearDown(server.close);
+    final installed = <String>[];
+    await expectLater(
+      updater(installed, result: ApkInstallResult.signatureMismatch).run(_apk(bytes, server), progress: ValueNotifier(UpdateProgress.zero)),
+      throwsA(isA<UpdateError>().having((e) => e.message, 'message', updateSignatureMismatchMessage)),
+    );
+    expect(ApkInstallResult.parse('signature'), ApkInstallResult.signatureMismatch);
+  });
+
   test('只认 apk、只认受信任的地址', () async {
     final apk = UpdateFile(kind: 'apk', name: 'a.apk', url: 'https://evil.example.com/a.apk', size: 1, sha256: 'ab' * 32);
     final real = AndroidUpdater(workRoot: tmp.path, install: (_) async => ApkInstallResult.launched);

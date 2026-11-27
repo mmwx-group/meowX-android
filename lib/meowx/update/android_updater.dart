@@ -15,15 +15,22 @@ enum ApkInstallResult {
   /// 还没允许「安装未知应用」：已打开设置页，用户打开开关后再调一次
   needsPermission,
 
+  /// 安装包的签名和已装的不同（装的是调试包等），系统不让覆盖安装
+  signatureMismatch,
+
   /// 调不起安装器
   failed;
 
   static ApkInstallResult parse(String? raw) => switch (raw) {
     'ok' => launched,
     'permission' => needsPermission,
+    'signature' => signatureMismatch,
     _ => failed,
   };
 }
+
+const updateSignatureMismatchMessage =
+    '新版本的签名和手机上装的 MeowX 不一致（装的可能是测试包），系统不允许直接覆盖安装。请先卸载当前的 MeowX，再从下载页安装新版（卸载会清掉 App 里的订阅和设置）。';
 
 /// 还没允许「安装未知应用」：包已经下好、校验过，[apk] 留着给用户开完开关后直接装。
 class ApkInstallPermissionNeeded implements Exception {
@@ -88,6 +95,8 @@ class AndroidUpdater {
         return;
       case ApkInstallResult.needsPermission:
         throw ApkInstallPermissionNeeded(apk);
+      case ApkInstallResult.signatureMismatch:
+        throw UpdateError(updateSignatureMismatchMessage);
       case ApkInstallResult.failed:
         throw UpdateError('无法打开系统安装器');
     }
