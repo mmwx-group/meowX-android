@@ -91,8 +91,15 @@ proxy-groups:
 rules: [MATCH,代理]
 ''';
 
-    test('同一（类型, 服务器, 端口）只是名字变了：旧名对到新名；分不清的、没变的、下线的不动', () {
-      expect(renamedNodes(before, after), {'香港 398.22GB📊 26Days⏳': '香港 397.10GB📊 25Days⏳'});
+    test('只是名字变了：旧名对到新名；同一（类型, 服务器, 端口）的几个按内容分得清；没变的、下线的不动', () {
+      expect(renamedNodes(before, after), {
+        '香港 398.22GB📊 26Days⏳': '香港 397.10GB📊 25Days⏳',
+        '同机房 A': '同机房 甲',
+        '同机房 B': '同机房 乙',
+      });
+      // only：只要保存的选择用到的那几个
+      expect(renamedNodes(before, after, only: {'同机房 A', '东京', ''}), {'同机房 A': '同机房 甲'});
+      expect(renamedNodes(before, after, only: {'东京'}), isEmpty);
     });
 
     test('保存的选择跟着换名；没有改名时返回 null', () {
@@ -114,6 +121,152 @@ proxies:
       expect(renamedNodes(before, swapped), isEmpty);
       expect(renamedNodes(before, 'not: [yaml'), isEmpty);
       expect(renamedNodes('rules: []', after), isEmpty);
+    });
+
+    test('去掉主控追加的流量 / 有效期尾缀，重名的 (n) 留着', () {
+      expect(baseNodeName('香港 01 75.9GB📊 12天⏳'), '香港 01');
+      expect(baseNodeName('香港 01 72.5%📊 20261028⏳'), '香港 01');
+      expect(baseNodeName('美国 398.22GB📊 26Days⏳'), '美国');
+      expect(baseNodeName('香港 01 75.9GB📊 12天⏳ (2)'), '香港 01 (2)');
+      expect(baseNodeName('香港 01 512.0MB📊'), '香港 01');
+      expect(baseNodeName('香港 01 1.2TB📊'), '香港 01');
+      expect(baseNodeName('香港 01 12天⏳'), '香港 01');
+      expect(baseNodeName('香港 01'), '香港 01');
+      // 不是主控的写法（没有 📊）不动
+      expect(baseNodeName('香港 01 75.9GB'), '香港 01 75.9GB');
+    });
+
+    test('主控真实格式：同一个 443 按 SNI 分流、订阅多了节点，按内容认回每一个', () {
+      const old = '''
+proxies:
+  - {name: "香港 01 75.9GB📊 12天⏳", type: vless, server: hk.example.com, port: 443, uuid: u, servername: a.example.com}
+  - {name: "香港 02 75.9GB📊 12天⏳", type: vless, server: hk.example.com, port: 443, uuid: u, servername: b.example.com}
+  - {name: "日本 72.5%📊 20261028⏳", type: trojan, server: jp.example.com, port: 443, password: p}
+  - {name: "美国 398.22GB📊 26Days⏳", type: ss, server: us.example.com, port: 8388, cipher: aes-128-gcm, password: p}
+  - {name: "香港 01 75.9GB📊 12天⏳ (2)", type: vless, server: hk2.example.com, port: 443, uuid: v}
+''';
+      const updated = '''
+proxies:
+  - {name: 新节点, type: ss, server: new.example.com, port: 1, cipher: aes-128-gcm, password: p}
+  - {name: "香港 01 75.8GB📊 11天⏳", type: vless, server: hk.example.com, port: 443, uuid: u, servername: a.example.com}
+  - {name: "香港 02 75.8GB📊 11天⏳", type: vless, server: hk.example.com, port: 443, uuid: u, servername: b.example.com}
+  - {name: "日本 71.0%📊 20261028⏳", type: trojan, server: jp.example.com, port: 443, password: p}
+  - {name: "美国 397.10GB📊 25Days⏳", type: ss, server: us.example.com, port: 8388, cipher: aes-128-gcm, password: p}
+  - {name: "香港 01 75.8GB📊 11天⏳ (2)", type: vless, server: hk2.example.com, port: 443, uuid: v}
+''';
+      expect(renamedNodes(old, updated), {
+        '香港 01 75.9GB📊 12天⏳': '香港 01 75.8GB📊 11天⏳',
+        '香港 02 75.9GB📊 12天⏳': '香港 02 75.8GB📊 11天⏳',
+        '日本 72.5%📊 20261028⏳': '日本 71.0%📊 20261028⏳',
+        '美国 398.22GB📊 26Days⏳': '美国 397.10GB📊 25Days⏳',
+        '香港 01 75.9GB📊 12天⏳ (2)': '香港 01 75.8GB📊 11天⏳ (2)',
+      });
+    });
+
+    test('同一个 443 的节点内容也变了（主控给全部节点加了字段）：按去掉尾缀的名字认', () {
+      const old = '''
+proxies:
+  - {name: "香港 01 75.9GB📊 12天⏳", type: vless, server: hk.example.com, port: 443, uuid: u, servername: a.example.com}
+  - {name: "香港 02 75.9GB📊 12天⏳", type: vless, server: hk.example.com, port: 443, uuid: u, servername: b.example.com}
+''';
+      const updated = '''
+proxies:
+  - {name: "香港 01 75.8GB📊 11天⏳", type: vless, server: hk.example.com, port: 443, uuid: u, servername: a.example.com, udp: true}
+  - {name: "香港 02 75.8GB📊 11天⏳", type: vless, server: hk.example.com, port: 443, uuid: u, servername: b.example.com, udp: true}
+''';
+      expect(renamedNodes(old, updated), {
+        '香港 01 75.9GB📊 12天⏳': '香港 01 75.8GB📊 11天⏳',
+        '香港 02 75.9GB📊 12天⏳': '香港 02 75.8GB📊 11天⏳',
+      });
+    });
+
+    test('同一个 443、内容完全一样的几个：整份只差名字时按位置认，名单一变就不认', () {
+      const old = '''
+proxies:
+  - {name: "香港 75.9GB📊", type: vless, server: hk.example.com, port: 443, uuid: u}
+  - {name: "香港 12.0GB📊", type: vless, server: hk.example.com, port: 443, uuid: u}
+''';
+      const renamedOnly = '''
+proxies:
+  - {name: "香港 75.8GB📊", type: vless, server: hk.example.com, port: 443, uuid: u}
+  - {name: "香港 11.9GB📊", type: vless, server: hk.example.com, port: 443, uuid: u}
+''';
+      expect(renamedNodes(old, renamedOnly), {'香港 75.9GB📊': '香港 75.8GB📊', '香港 12.0GB📊': '香港 11.9GB📊'});
+      const grown = '''
+proxies:
+  - {name: 新节点, type: ss, server: new.example.com, port: 1, cipher: aes-128-gcm, password: p}
+  - {name: "香港 75.8GB📊", type: vless, server: hk.example.com, port: 443, uuid: u}
+  - {name: "香港 11.9GB📊", type: vless, server: hk.example.com, port: 443, uuid: u}
+''';
+      expect(renamedNodes(old, grown), isEmpty);
+      // 去掉尾缀后的名字分得清（重名的 (n) 留着）时照样认得出
+      const numbered = '''
+proxies:
+  - {name: "香港 75.9GB📊", type: vless, server: hk.example.com, port: 443, uuid: u}
+  - {name: "香港 75.9GB📊 (2)", type: vless, server: hk.example.com, port: 443, uuid: u}
+''';
+      const numberedGrown = '''
+proxies:
+  - {name: 新节点, type: ss, server: new.example.com, port: 1, cipher: aes-128-gcm, password: p}
+  - {name: "香港 75.8GB📊", type: vless, server: hk.example.com, port: 443, uuid: u}
+  - {name: "香港 75.8GB📊 (2)", type: vless, server: hk.example.com, port: 443, uuid: u}
+''';
+      expect(renamedNodes(numbered, numberedGrown), {
+        '香港 75.9GB📊': '香港 75.8GB📊',
+        '香港 75.9GB📊 (2)': '香港 75.8GB📊 (2)',
+      });
+    });
+
+    test('增删节点错位：不按位置误迁', () {
+      const old = '''
+proxies:
+  - {name: "香港 01 75.9GB📊", type: vless, server: hk.example.com, port: 443, uuid: u, servername: a.example.com}
+  - {name: "香港 02 75.9GB📊", type: vless, server: hk.example.com, port: 443, uuid: u, servername: b.example.com}
+''';
+      // 去掉了 01、末尾加了 03：节点数没变，按位置对应的话 01 会被迁到 02 上
+      const shifted = '''
+proxies:
+  - {name: "香港 02 75.8GB📊", type: vless, server: hk.example.com, port: 443, uuid: u, servername: b.example.com}
+  - {name: "香港 03 75.8GB📊", type: vless, server: hk.example.com, port: 443, uuid: u, servername: c.example.com}
+''';
+      expect(renamedNodes(old, shifted), {'香港 02 75.9GB📊': '香港 02 75.8GB📊'});
+    });
+
+    test('dialer-proxy 指向改了名的节点：按位置比，不受被指向节点改名影响', () {
+      const old = '''
+proxies:
+  - {name: "入口 75.9GB📊", type: ss, server: entry.example.com, port: 1, cipher: aes-128-gcm, password: p}
+  - {name: "落地 75.9GB📊 12天⏳", type: trojan, server: land.example.com, port: 443, password: p, dialer-proxy: "入口 75.9GB📊"}
+  - {name: "落地 12.0GB📊 3天⏳", type: trojan, server: land.example.com, port: 443, password: p, dialer-proxy: 中转}
+''';
+      const updated = '''
+proxies:
+  - {name: "入口 75.8GB📊", type: ss, server: entry.example.com, port: 1, cipher: aes-128-gcm, password: p}
+  - {name: "落地 75.8GB📊 11天⏳", type: trojan, server: land.example.com, port: 443, password: p, dialer-proxy: "入口 75.8GB📊"}
+  - {name: "落地 11.9GB📊 2天⏳", type: trojan, server: land.example.com, port: 443, password: p, dialer-proxy: 中转}
+  - {name: 新节点, type: ss, server: new.example.com, port: 1, cipher: aes-128-gcm, password: p}
+''';
+      expect(renamedNodes(old, updated), {
+        '入口 75.9GB📊': '入口 75.8GB📊',
+        '落地 75.9GB📊 12天⏳': '落地 75.8GB📊 11天⏳',
+        '落地 12.0GB📊 3天⏳': '落地 11.9GB📊 2天⏳',
+      });
+    });
+
+    test('单射：两个旧名对到同一个新名时都不认（only 只筛结果，不放过冲突）', () {
+      // 「日本」按内容像「香港 75.8」，「香港 75.9」按名字像它：分不清，宁可都不迁
+      const old = '''
+proxies:
+  - {name: "日本 75.9GB📊", type: ss, server: jp.example.com, port: 1, cipher: aes-128-gcm, password: a}
+  - {name: "香港 75.9GB📊", type: ss, server: jp.example.com, port: 1, cipher: aes-128-gcm, password: b}
+''';
+      const updated = '''
+proxies:
+  - {name: "香港 75.8GB📊", type: ss, server: jp.example.com, port: 1, cipher: aes-128-gcm, password: a}
+  - {name: 其它, type: ss, server: jp.example.com, port: 1, cipher: aes-128-gcm, password: c}
+''';
+      expect(renamedNodes(old, updated), isEmpty);
+      expect(renamedNodes(old, updated, only: {'香港 75.9GB📊'}), isEmpty);
     });
   });
 
