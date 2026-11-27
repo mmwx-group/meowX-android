@@ -231,6 +231,8 @@ Future<void> _service(List<String> flags) async {
         debugPrint(res);
         if (res.isNotEmpty) {
           commonPrint.log('QuickStart failed with error: $res');
+          // 失败要告诉用户：以前只剩开头那条「正在启动」的提示，看上去像一直在启动
+          app.tip('启动失败：$res');
           await vpn?.stop();
           return;
         }
@@ -256,8 +258,9 @@ Future<void> _service(List<String> flags) async {
         }
 
         clashLibHandler.startListener();
-      } catch (e) {
-        commonPrint.log('Fatal error during service background start: $e');
+      } catch (e, stack) {
+        commonPrint.log('Fatal error during service background start: $e\n$stack');
+        app.tip('启动失败：$e');
         await vpn?.stop();
       }
     });
