@@ -1,15 +1,18 @@
+import 'dart:math' as math;
+
 import 'package:meowx/common/common.dart';
 import 'package:meowx/controller.dart';
 import 'package:meowx/enum/enum.dart';
 import 'package:meowx/meowx/app/meow_tab.dart';
-import 'package:meowx/meowx/pages/dashboard/active_connections_card.dart';
 import 'package:meowx/meowx/pages/dashboard/dashboard_page.dart';
 import 'package:meowx/meowx/pages/dashboard/hero_card.dart';
 import 'package:meowx/meowx/pages/dashboard/info_cards.dart';
 import 'package:meowx/meowx/pages/dashboard/speed_card.dart';
+import 'package:meowx/meowx/pages/dashboard/speed_test_card.dart';
 import 'package:meowx/meowx/pages/dashboard/takeover_card.dart';
 import 'package:meowx/meowx/state/connection.dart';
 import 'package:meowx/meowx/state/exit_ip.dart';
+import 'package:meowx/meowx/state/mesh.dart';
 import 'package:meowx/meowx/state/meow_settings.dart';
 import 'package:meowx/meowx/state/status.dart';
 import 'package:meowx/meowx/theme/m3.dart';
@@ -18,6 +21,7 @@ import 'package:meowx/meowx/theme/meow_theme.dart';
 import 'package:meowx/models/models.dart';
 import 'package:meowx/providers/providers.dart';
 import 'package:meowx/state.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -160,45 +164,6 @@ final _profile = Profile(
   subscriptionInfo: const SubscriptionInfo(upload: 1073741824 * 8, download: 129278519706, total: 1073741824 * 500, expire: 1798718400),
 );
 
-TrackerInfo _conn(int i, String host, String via, {String type = 'Tun'}) => TrackerInfo(
-  id: '$i',
-  download: 1024 * 1024 * i,
-  start: DateTime(2026, 10, 7, 14, 0, i),
-  metadata: Metadata(network: 'tcp', host: host, destinationPort: '443', type: type),
-  chains: [via],
-  rule: 'MATCH',
-  rulePayload: '',
-);
-
-final _conns = [
-  _conn(1, 'www.youtube.com', '🇭🇰 香港 01 · IEPL'),
-  _conn(2, 'api.telegram.org', '新加坡 01'),
-  _conn(3, 'chatgpt.com', '洛杉矶 01 · 9929', type: 'HTTP'),
-  _conn(4, 'a-very-long-subdomain.of.some.really-long-host-name.api.bilibili.com', 'DIRECT'),
-  _conn(5, 'github.com', '香港 01 · IEPL', type: 'Socks5'),
-  _conn(6, 'steamcdn-a.akamaihd.net', 'DIRECT'),
-  _conn(7, 'weixin.qq.com', 'DIRECT'),
-  _conn(8, 'registry.npmjs.org', '东京 01 · IIJ', type: 'HTTP'),
-  _conn(9, 'discord.com', '东京 01 · IIJ'),
-];
-
-/// 假的核心（不注入 fetchConnections、让卡片走默认取数时用）：记两种取法各被问了几次。
-class _Source extends ConnSource {
-  int lists = 0, countCalls = 0;
-
-  @override
-  Future<List<TrackerInfo>> list() async {
-    lists++;
-    return _conns;
-  }
-
-  @override
-  Future<ConnCounts> counts() async {
-    countCalls++;
-    return countConnections(_conns);
-  }
-}
-
 const _node = CurrentNode(group: '节点选择', path: ['节点选择', '自动选择'], leaf: '🇭🇰 香港 01 · IEPL 专线（名字很长很长很长的节点）');
 
 List<Override> _overrides({
@@ -212,7 +177,6 @@ List<Override> _overrides({
   AccessControl access = const AccessControl(),
   _ExitIp? exitIp,
   bool inited = true,
-  bool realStats = false,
 }) => [
   initProvider.overrideWith(() => _Init(inited)),
   isRunningProvider.overrideWithValue(running),
@@ -237,8 +201,7 @@ List<Override> _overrides({
   profilesProvider.overrideWith(() => _Profiles([?profile])),
   currentProfileIdProvider.overrideWith(() => _ProfileId(profile?.id)),
   checkIpNumProvider.overrideWith(_CheckIpNum.new),
-  // realStats：用真的连接计数控制器（取数走 connSourceProvider），验壳与卡片共用一份快照
-  if (!realStats) connStatsProvider.overrideWith(_Stats.new),
+  connStatsProvider.overrideWith(_Stats.new),
   exitIpProvider.overrideWith(
     () =>
         exitIp ??
@@ -294,7 +257,7 @@ Future<void> _pump(
   await tester.pump();
 }
 
-DashboardPage _page() => DashboardPage(fetchConnections: () async => _conns);
+DashboardPage _page() => const DashboardPage();
 
 void main() {
   setUpAll(() {
@@ -334,8 +297,7 @@ void main() {
     expect(find.text('198.51.100.7'), findsOneWidget);
     // 长的 IPv6 折成两行完整显示
     expect(find.text('2408:8207:1234:5678:\n9abc:def0:1234:5678'), findsOneWidget);
-    // 手机端没有「活跃连接」「接管方式」
-    expect(find.byType(HomeActiveConnections), findsNothing);
+    // 手机端没有「接管方式」
     expect(find.byType(HomeTakeoverCard), findsNothing);
     // 悬浮底栏的高度让进了列表底部留白
     final list = tester.widget<ListView>(find.byType(ListView));
@@ -569,66 +531,78 @@ void main() {
     expect(haptics, [kLight]);
   });
 
-  testWidgets('两列 · 够高：整页一屏不滚动，「活跃连接」撑满右列', (tester) async {
-    // 1100×720 的窗口去掉标题栏与完整侧栏后的内容区
-    await _pump(
-      tester,
-      _page(),
-      size: const Size(868, 680),
-      overrides: _overrides(running: true, wide: true, twoPane: true, profile: _profile, hidden: const ['chart']),
-      textScale: 1,
-    );
+  testWidgets('两列 · 够高：整页一屏不滚动，没有「活跃连接」；「网络测速」在右列撑满，两列底边对齐', (tester) async {
+    for (final hidden in [const <String>[], const ['chart']]) {
+      await _pump(
+        tester,
+        _page(),
+        size: const Size(868, 820),
+        overrides: _overrides(running: true, wide: true, twoPane: true, profile: _profile, hidden: hidden),
+        textScale: 1,
+      );
 
-    expect(find.text('首页'), findsOneWidget);
-    expect(find.text('活跃连接'), findsOneWidget);
-    expect(find.text('查看全部 64 条'), findsOneWidget);
-    expect(find.text('核心内存'), findsOneWidget);
-    expect(find.text('DNS · 跟随订阅'), findsOneWidget);
-    // 最近建立的排最前
-    expect(find.text('discord.com:443'), findsOneWidget);
-    expect(find.text('SOCKS'), findsOneWidget);
-    // 一屏放得下：不能滚
-    final scroll = tester.state<ScrollableState>(find.byType(Scrollable).first);
-    expect(scroll.position.maxScrollExtent, 0);
-    // 卡片底边贴着内容区底部留白
-    final card = tester.getRect(find.byType(HomeActiveConnections));
-    expect(card.bottom, closeTo(680 - 16, 0.5));
-
-    // 第二次快照才有速率（相邻两次的下载字节差）
-    expect(find.text('0 KB/s'), findsNothing);
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
-    dashboardRefreshManager.tick1s.value++;   // 测试里没有起每秒节拍的定时器，手动推一下
-    await tester.pump();
-    await tester.pump();
-    expect(find.text('0 KB/s'), findsWidgets);
+      expect(find.text('首页'), findsOneWidget);
+      expect(find.text('活跃连接'), findsNothing);
+      expect(find.text('核心内存'), findsOneWidget);
+      expect(find.text('DNS · 跟随订阅'), findsOneWidget);
+      // 一屏放得下：不能滚
+      final scroll = tester.state<ScrollableState>(find.byType(Scrollable).first);
+      expect(scroll.position.maxScrollExtent, 0);
+      // 「网络测速」在右列（订阅卡下面），左列最后是网速卡；两张卡的底边都贴着内容区底部留白
+      final test = tester.getRect(find.byType(HomeSpeedTestCard));
+      final speed = tester.getRect(find.byType(HomeSpeedCard));
+      expect(test.left, greaterThan(speed.right), reason: 'hidden=$hidden');
+      expect(test.top, greaterThan(tester.getRect(find.byType(HomeSubscriptionCard)).bottom));
+      expect(test.bottom, closeTo(820 - 16, 0.5), reason: 'hidden=$hidden');
+      expect(speed.bottom, closeTo(820 - 16, 0.5), reason: 'hidden=$hidden');
+      // 「开始测速」贴在卡片底部
+      expect(tester.getRect(find.text('开始测速')).bottom, greaterThan(test.bottom - 40));
+    }
   });
 
-  testWidgets('两列：「活跃连接」默认经壳取数，同一份快照顺手更新连接计数，壳这一拍不再另拉', (tester) async {
-    final source = _Source();
-    await _pump(
-      tester,
-      const DashboardPage(),
-      size: const Size(868, 680),
-      overrides: [
-        ..._overrides(running: true, wide: true, twoPane: true, profile: _profile, hidden: const ['chart'], realStats: true),
-        connSourceProvider.overrideWithValue(source),
-      ],
-      textScale: 1,
-    );
-
-    expect(source.lists, 1);
-    expect(find.text('discord.com:443'), findsOneWidget);
-    // 「查看全部 N 条」与指标格用的是卡片这份快照的计数（9 条：代理 6、直连 3），不是另外拉的
-    expect(find.text('查看全部 9 条'), findsOneWidget);
-    expect(find.text('6'), findsOneWidget);
-    expect(find.text('3'), findsOneWidget);
-
-    // 每秒节拍：壳和卡片挂在同一拍上，卡片取完整快照，壳不再问一次核心
-    dashboardRefreshManager.tick1s.value++;
-    await tester.pump();
-    await tester.pump();
-    expect(source.lists, 2);
-    expect(source.countCalls, 0);
+  testWidgets('默认窗口尺寸（Windows）：首页两列连同接管方式卡、喵窝卡一屏放得下，不出滚动条', (tester) async {
+    // 默认窗口去掉标题栏（40）与完整侧栏（232）后的内容区；按 Windows 的界面密度、应用自己的主题
+    const window = Size(1100, 690);
+    expect(Size(defaultWindowProps.width, defaultWindowProps.height), window);
+    final content = Size(window.width - 232, window.height - 40);
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      for (final (running, mesh) in [(false, false), (true, false), (true, true)]) {
+        // 矮视口：按内容高度排、整页滚动，内容总高 = 视口 + 可滚距离
+        await _pump(
+          tester,
+          _page(),
+          size: Size(content.width, 300),
+          overrides: [
+            ..._overrides(running: running, wide: true, twoPane: true, profile: _profile),
+            meshVisibleProvider.overrideWithValue(mesh),
+          ],
+          textScale: 1,
+          theme: meowThemeData(brightness: Brightness.light),
+        );
+        final scroll = tester.state<ScrollableState>(find.byType(Scrollable).first);
+        final page = 300 + scroll.position.maxScrollExtent;
+        RenderBox column(Type card) =>
+            tester.renderObject<RenderBox>(find.ancestor(of: find.byType(card), matching: find.byType(Column)).first);
+        final l = column(HomeHeroCard), r = column(HomeSubscriptionCard);
+        final left = l.getMaxIntrinsicHeight(l.size.width), right = r.getMaxIntrinsicHeight(r.size.width);
+        final leftWidth = tester.getSize(find.byType(HomeHeroCard)).width;
+        // 接管方式卡只在 Windows / Linux 上进左列（这里的平台判断是测试机的），按左列宽度单独量
+        await _pump(
+          tester,
+          Align(alignment: Alignment.topLeft, child: SizedBox(width: leftWidth, child: const HomeTakeoverCard())),
+          size: content,
+          overrides: _overrides(running: running),
+          textScale: 1,
+          theme: meowThemeData(brightness: Brightness.light),
+        );
+        final takeover = tester.getSize(find.byType(HomeTakeoverCard)).height;
+        final needed = page - math.max(left, right) + math.max(left + takeover + 12, right);
+        expect(needed, lessThanOrEqualTo(content.height), reason: 'running=$running mesh=$mesh');
+      }
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 
   testWidgets('两列 · 不够高（矮窗口、1.4 倍字号）：按内容高度排、整页滚动，不溢出', (tester) async {
@@ -641,7 +615,7 @@ void main() {
 
     final scroll = tester.state<ScrollableState>(find.byType(Scrollable).first);
     expect(scroll.position.maxScrollExtent, greaterThan(0));
-    expect(find.text('活跃连接'), findsOneWidget);
+    expect(find.text('网络测速'), findsOneWidget);
     // 手机横屏那种更矮的也一样
     await _pump(
       tester,
@@ -661,11 +635,8 @@ void main() {
     );
 
     expect(find.text('首页'), findsOneWidget);
-    expect(find.text('活跃连接'), findsOneWidget);
-    expect(find.text('discord.com:443'), findsOneWidget);
-    // 固定排 5 行
-    expect(find.text('github.com:443'), findsOneWidget);
-    expect(find.text('a-very-long-subdomain.of.some.really-long-host-name.api.bilibili.com:443'), findsNothing);
+    expect(find.text('网络测速'), findsOneWidget);
+    expect(find.text('活跃连接'), findsNothing);
   });
 
   testWidgets('接管方式卡（Windows）：窄列大字号不溢出', (tester) async {

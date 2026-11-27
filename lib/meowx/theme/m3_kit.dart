@@ -849,9 +849,12 @@ class M3PowerButton extends StatefulWidget {
     required this.onTap,
     this.size = 80,
     this.enabled = true,
-  });
+    bool? dimmed,
+  }) : dimmed = dimmed ?? !enabled;
 
-  final bool on, busy, enabled;
+  /// [enabled] 只管能不能点；[dimmed] 才画成灰色禁用态（没有订阅时）。起停过程中不能点但照常画液面，
+  /// 以前两者是一回事：一点下去按钮就变灰、液面藏起来，连上后才突然跳成满格，启动慢时很怪
+  final bool on, busy, enabled, dimmed;
   final VoidCallback onTap;
   final double size;
 
@@ -932,10 +935,11 @@ class _M3PowerButtonState extends State<M3PowerButton> with TickerProviderStateM
     final cs = context.cs;
     final size = widget.size;
     final enabled = widget.enabled;
+    final lit = !widget.dimmed;
     final active = M3PowerButton.activeFill(cs);
     final shape = RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(size * 0.325));
-    final idleFill = enabled ? cs.inverseSurface : cs.cardInner;
-    final iconColor = !enabled ? cs.outline : (widget.on ? M3PowerButton.activeIcon : cs.onInverseSurface);
+    final idleFill = lit ? cs.inverseSurface : cs.cardInner;
+    final iconColor = !lit ? cs.outline : (widget.on ? M3PowerButton.activeIcon : cs.onInverseSurface);
     return Semantics(
       button: true,
       enabled: enabled,
@@ -991,7 +995,7 @@ class _M3PowerButtonState extends State<M3PowerButton> with TickerProviderStateM
                         BoxShadow(
                           color: widget.on
                               ? active.withValues(alpha: 0.45)
-                              : Colors.black.withValues(alpha: enabled ? 0.18 : 0),
+                              : Colors.black.withValues(alpha: lit ? 0.18 : 0),
                           blurRadius: size * 0.25,
                           offset: Offset(0, size * 0.1),
                         ),
@@ -1003,7 +1007,7 @@ class _M3PowerButtonState extends State<M3PowerButton> with TickerProviderStateM
                         fit: StackFit.expand,
                         children: [
                           ColoredBox(color: idleFill),
-                          if (enabled)
+                          if (lit)
                             AnimatedBuilder(
                               animation: _level,
                               // 纵向缩放锚在底边（只改变换，不重新排版）

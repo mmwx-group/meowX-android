@@ -1,14 +1,26 @@
 # MeowX Android、Windows 和 Linux
 
-共享 Flutter 界面通过 Dart FFI 调用本仓库的 Rust 代理内核 meowx-core。当前内核版本为 0.0.1r，「关于」从运行中的动态库读取版本。Android 的 VPN 服务通过 JNI 交付 TUN 描述符，出站套接字使用系统底层网络。Linux 和 Windows 的本地 HTTP / SOCKS5 代理在 UI 进程中加载 Rust 动态库。构建入口不依赖原工程目录。
+共享 Flutter 界面通过 Dart FFI 调用 Rust 代理内核 meowx-core。内核在单独的仓库 [mmwx-group/meowX-core-rs](https://github.com/mmwx-group/meowX-core-rs)，以 git 子模块放在本仓库的 `core/`。当前内核版本为 0.0.1r，「关于」从运行中的动态库读取版本。Android 的 VPN 服务通过 JNI 交付 TUN 描述符，出站套接字使用系统底层网络。Linux 和 Windows 的本地 HTTP / SOCKS5 代理在 UI 进程中加载 Rust 动态库。构建入口不依赖原工程目录。
 
 | 位置 | 内容 |
 |---|---|
-| `android/rust-core/` | Rust 源码、依赖锁、代理协议、分流、DNS、组网及控制接口 |
+| `core/` | 子模块：Rust 内核（meowX-core-rs），代理协议、分流、DNS、组网及控制接口 |
 | `lib/meowx/`、`lib/clash/` | 跨平台 UI 与 Rust FFI 接口 |
 | `android/`、`linux/`、`windows/` | 平台入口、VPN 生命周期与原生打包 |
 | `cmake/RustCore.cmake` | 桌面 Rust 动态库的编译与安装 |
 | `dist/` | 本次构建的 APK、校验和与验收记录 |
+
+## 取代码
+
+内核是私有仓库的子模块，克隆时一并取下来：
+
+```sh
+git clone --recurse-submodules https://github.com/mmwx-group/meowX-android.git
+# 已经克隆过的
+git submodule update --init
+```
+
+升级内核：在 `core/` 里切到新的提交，回到本仓库提交 `core` 的指针。CI 用只读部署密钥（secret `CORE_DEPLOY_KEY`）按子模块记下的提交取内核。
 
 ## Android
 
@@ -17,7 +29,7 @@
 ```sh
 bash scripts/build-android.sh
 flutter test --no-pub
-cargo test --locked --release --manifest-path android/rust-core/Cargo.toml
+cargo test --locked --release --manifest-path core/Cargo.toml
 ```
 
 APK 生成在 `build/app/outputs/flutter-apk/app-release.apk`。本项目的 Android 包名为 `com.miaomiaowux.app.rust`，最低 Android 9，ABI 为 `arm64-v8a`。未配置发行凭据时，Release 构建使用本机 Android 调试证书，适合并行联调。
@@ -40,5 +52,21 @@ Windows 需要 Flutter、Visual Studio C++ 桌面开发工具和对应架构的 
 
 ## 兼容范围
 
-支持的配置、协议和限制见 `android/rust-core/README.md`。实测项目见 `dist/验收记录.md`。仓库中的 LICENSE、NOTICE 与各组件原有的版权声明随源码保留。
+支持的配置、协议和限制见内核仓库的 `README.md`（`core/README.md`）。实测项目见 `dist/验收记录.md`。仓库中的 LICENSE、NOTICE 与各组件原有的版权声明随源码保留。
 
+## 沿用的开源项目与致谢
+
+本客户端最初从 [Bettbox](https://github.com/appshubcc/Bettbox) v1.19.2（commit `b2d8734`）的快照开始开发，Bettbox 又是 [FlClash](https://github.com/chen08209/FlClash) 的分支。代理内核后来换成了我们自己写的 Rust 内核，界面的页面也重新做过，但下面这些部分仍然沿用自 Bettbox / FlClash 的代码（在原有代码上修改，原作者的版权声明与文件头保留）：
+
+- **应用骨架与起停流程**：`lib/main.dart`、`lib/application.dart`、`lib/controller.dart`（启动 / 停止、配置下发）、`lib/state.dart`（全局状态）
+- **配置模型与状态**：`lib/models`、`lib/providers`、`lib/enum`
+- **平台管理器**：`lib/manager`（托盘、快捷键、窗口、系统代理、VPN、快捷设置磁贴等）
+- **通用工具**：`lib/common`（窗口初始化、请求、延迟测试、外部控制等）
+- **与内核通信的那层**：`lib/clash`（结构沿用，已改为调用 Rust 内核）
+- **Android 原生层**：`android/app/src/main/kotlin` 下的 VPN 服务、快捷设置磁贴、开机自启、通知与各个平台插件（包名、类名已改为本应用的）
+- **Windows 启动外壳**：`windows/runner`
+- **插件**：`plugins/proxy`（系统代理）、`plugins/window_ext`（窗口扩展）；`plugins/wifi_ssid`（读 Wi-Fi 名称）移植自 FlClash 的同名插件（MIT）
+
+对 Bettbox 的修改记录见 `CHANGES-FROM-BETTBOX.md`，其它第三方组件的声明见 `NOTICE.md`。本项目与上述两个项目一样以 GPL-3.0 发布。
+
+感谢 Bettbox 与 FlClash 的作者和贡献者：没有他们打下的跨平台客户端基础（多平台的 VPN / 系统代理接入、托盘与窗口管理、配置与状态管理），就没有现在的 MeowX。

@@ -152,15 +152,17 @@ class MeowPowerButton extends StatelessWidget {
     this.enabled = true,
     this.busy = false,
     this.size = 80,
+    this.dimmed,
   });
 
   final bool on, enabled, busy;
+  final bool? dimmed;
   final VoidCallback onTap;
   final double size;
 
   @override
   Widget build(BuildContext context) =>
-      M3PowerButton(on: on, busy: busy, enabled: enabled, size: size, onTap: onTap);
+      M3PowerButton(on: on, busy: busy, enabled: enabled, dimmed: dimmed, size: size, onTap: onTap);
 }
 
 /// 地区码小标签（HK / JP …）：只用于出口 IP 查到的归属地代码。节点名里的国旗原样显示（和代理组名一个画法），不再换成这个标签。

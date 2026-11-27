@@ -147,6 +147,34 @@ void main() {
     expect(tester.binding.hasScheduledFrame, isFalse);
   });
 
+  testWidgets('电源键起停过程中不能点但照常画液面；只有 dimmed（没有订阅）才是灰色禁用态', (tester) async {
+    var taps = 0;
+    var dimmed = false;
+    late StateSetter set;
+    await tester.pumpWidget(
+      _app(
+        StatefulBuilder(
+          builder: (_, s) {
+            set = s;
+            return M3PowerButton(on: false, busy: true, enabled: false, dimmed: dimmed, onTap: () => taps++);
+          },
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 1200));
+    final liquid = find.byWidgetPredicate((w) => w is Transform && w.alignment == Alignment.bottomCenter);
+    expect(tester.widget<Transform>(liquid).transform.entry(1, 1), closeTo(0.7, 0.02));
+    expect(tester.widget<Icon>(find.byIcon(Icons.power_settings_new_rounded)).color, _cs.onInverseSurface);
+    await tester.tap(find.byType(M3PowerButton));
+    expect(taps, 0);
+
+    set(() => dimmed = true);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(liquid, findsNothing);
+    expect(tester.widget<Icon>(find.byIcon(Icons.power_settings_new_rounded)).color, _cs.outline);
+  });
+
   testWidgets('波浪进度条：值变化动画到位，进行中一直动（pumpAndSettle 会超时）、静止时停', (tester) async {
     var animate = false;
     late StateSetter set;

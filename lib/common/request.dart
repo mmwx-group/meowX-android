@@ -45,7 +45,7 @@ class Request {
 
   /// 「直连」那一路不进自己的虚拟网卡（否则被内核按规则送进代理节点，节点全连不上时主控也连不上）：
   /// - Android：VPN 开着时在 VPN 底下的物理网络上发（原生层，见 DirectFetch.kt）；
-  /// - Windows / Linux：内核起着时（虚拟网卡可能开着）交给内核发，套接字绑物理网卡（见 rust-core 的 direct_fetch.rs）。
+  /// - Windows / Linux：内核起着时（虚拟网卡可能开着）交给内核发，套接字绑物理网卡（见内核（子模块 core/）的 direct_fetch.rs）。
   /// 都不适用时返回 null，照常用 Dart 直连。
   static Future<Response<dynamic>?> _vpnBypassDirect(String url, Options options, Duration connectTimeout) async {
     final headers = {for (final e in (options.headers ?? const <String, dynamic>{}).entries) e.key: '${e.value}'};

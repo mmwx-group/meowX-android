@@ -23,7 +23,6 @@ import '../../theme/meow_dialog.dart';
 import '../../theme/page_title.dart';
 import '../../theme/tokens.dart';
 import '../../theme/two_pane.dart';
-import 'active_connections_card.dart';
 import 'hero_card.dart';
 import 'info_cards.dart';
 import 'mesh_card.dart';
@@ -38,11 +37,7 @@ const _pad = 16.0;
 bool get _hasAppsCard => system.isAndroid && !isDesktopUi;
 
 class DashboardPage extends ConsumerWidget {
-  const DashboardPage({super.key, this.fetchConnections});
-
-  /// 「活跃连接」取连接快照；默认问核心，只有测试会换掉。
-  @visibleForTesting
-  final Future<List<TrackerInfo>> Function()? fetchConnections;
+  const DashboardPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -228,14 +223,14 @@ class DashboardPage extends ConsumerWidget {
             metrics,
             exitIp,
             const HomeSpeedTestCard(),
-            HomeActiveConnections(minRows: 5, fetch: fetchConnections),
           ]),
         ),
       );
     }
 
-    final left = _spaced([hero, takeover, if (speed != null) chart ? Expanded(child: speed) : speed, const HomeSpeedTestCard()]);
-    final right = _spaced([subscription, features, metrics, exitIp, Expanded(child: HomeActiveConnections(expand: true, fetch: fetchConnections))]);
+    // 两列底边对齐：左列的网速卡（有折线时折线变高）、右列的「网络测速」各自吃掉本列剩下的高度
+    final left = _spaced([hero, takeover, if (speed != null) Expanded(child: speed)]);
+    final right = _spaced([subscription, features, metrics, exitIp, const Expanded(child: HomeSpeedTestCard(expand: true))]);
     return PageWidth(
       child: LayoutBuilder(
         builder: (context, c) => SingleChildScrollView(
