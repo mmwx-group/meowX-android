@@ -13,10 +13,13 @@ import '../speedtest/speed_test_page.dart';
 /// 宽屏首页的「网络测速」卡（同 iOS iPad / Duo 首页的 HomeSpeedTestCard）：测速记录最新一条的三个数 + 一排逐秒速率柱 +
 /// 「来源 · 线程 · 时间」，「开始测速」打开测速页并直接开测，「测速记录」打开记录列表。没测过显示空状态。
 class HomeSpeedTestCard extends StatefulWidget {
-  const HomeSpeedTestCard({super.key, this.controller});
+  const HomeSpeedTestCard({super.key, this.controller, this.expand = false});
 
   /// 测试里换成假的；缺省用全局那一份
   final SpeedTestController? controller;
+
+  /// 外层给了定高（宽屏右列撑满，和左列底边对齐）：「开始测速」贴在卡片底部，中间留空
+  final bool expand;
 
   @override
   State<HomeSpeedTestCard> createState() => _HomeSpeedTestCardState();
@@ -93,7 +96,7 @@ class _HomeSpeedTestCardState extends State<HomeSpeedTestCard> {
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
+            mainAxisSize: widget.expand ? MainAxisSize.max : MainAxisSize.min,
             children: [
               Row(
                 children: [
@@ -162,6 +165,7 @@ class _HomeSpeedTestCardState extends State<HomeSpeedTestCard> {
                 ),
               ],
               const SizedBox(height: 12),
+              if (widget.expand) const Spacer(),
               FilledButton.icon(
                 onPressed: () => BaseNavigator.push(context, const SpeedTestPage(autoStart: true)),
                 icon: const Icon(Icons.play_arrow_rounded),
