@@ -219,10 +219,17 @@ def main() -> None:
         print(f"  {'✓' if ok else '✗'} {e['url']}")
     live = json.loads(subprocess.run(['curl', '-fsSL', f'{PUBLIC_BASE}/{PREFIX}/latest.json?t={now}'],
                                      check=True, capture_output=True).stdout)
-    for key in {e['platform'] for e in entries}:
+    mine = {e['platform'] for e in entries}
+    for key in sorted(mine):
         ok = live['platforms'].get(key, {}).get('version') == entries[0]['version']
         fail |= not ok
         print(f"  {'✓' if ok else '✗'} latest.json {key} = {live['platforms'].get(key, {}).get('version')}")
+    # 别的平台应和写入前读到的一样；不一样说明有人（meowC CI、publish-r2.sh）同时写了清单，可能互相覆盖了，人工看一眼
+    sent = json.loads(new_text)['platforms']
+    changed = sorted(k for k in set(sent) | set(live['platforms']) if k not in mine and sent.get(k) != live['platforms'].get(k))
+    if changed:
+        fail = True
+        print(f"  ✗ 这些平台的条目和写入的不一致（可能有并发发版）：{'、'.join(changed)}")
     sys.exit(1 if fail else 0)
 
 
