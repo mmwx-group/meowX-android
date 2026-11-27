@@ -161,7 +161,14 @@ class ClashLibHandler {
     final ms = int.tryParse(_rust.value('getRunTime') as String);
     return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
   }
+  /// 内核还没设工作目录时先补上（initClash 可以重复调）。冷启动由快捷方式、磁贴或开机自启拉起服务进程时，
+  /// 主界面没跑过，以前快捷启动先读订阅配置、后 initClash，读配置那一步就报 core not initialized，代理起不来。
+  Future<void> ensureInit() async {
+    if (_rust.value('getIsInit') == true) return;
+    _rust.value('initClash', InitParams(homeDir: await appPath.homeDirPath, version: await system.version).toJson());
+  }
   Future<Map<String, dynamic>> getConfig(String id, {String? ageSecretKey}) async {
+    await ensureInit();
     final file = await appPath.getProfilePath(id);
     return Map<String, dynamic>.from(_rust.value('getConfig', {'path': file, 'age-secret-key': ageSecretKey ?? ''}) as Map);
   }
