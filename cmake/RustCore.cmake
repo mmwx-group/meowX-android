@@ -16,12 +16,17 @@ endif()
 file(GLOB_RECURSE MEOW_RUST_SOURCES CONFIGURE_DEPENDS "${MEOW_RUST_DIR}/src/*.rs" "${MEOW_RUST_DIR}/tailscale-control/src/*.rs")
 set(MEOW_NATIVE_PATH "${MEOW_CARGO_OUT}${MEOW_TARGET_SUBDIR}/release/${MEOW_NATIVE}")
 set(MEOW_BROKER_PATH "${MEOW_CARGO_OUT}${MEOW_TARGET_SUBDIR}/release/meowx-tun${CMAKE_EXECUTABLE_SUFFIX}")
-add_custom_command(OUTPUT "${MEOW_NATIVE_PATH}" "${MEOW_BROKER_PATH}"
-  COMMAND "${MEOW_CARGO}" build --locked --release --lib --bin meowx-tun ${MEOW_TARGET_ARGS} --target-dir "${MEOW_CARGO_OUT}"
+# Windows 另编 TUN 辅助服务（meowx-helper.exe，见 src/desktop_helper.rs）：装一次后开 TUN 不再每次请求管理员权限
+if(WIN32)
+  set(MEOW_HELPER_PATH "${MEOW_CARGO_OUT}${MEOW_TARGET_SUBDIR}/release/meowx-helper${CMAKE_EXECUTABLE_SUFFIX}")
+  set(MEOW_HELPER_BIN --bin meowx-helper)
+endif()
+add_custom_command(OUTPUT "${MEOW_NATIVE_PATH}" "${MEOW_BROKER_PATH}" ${MEOW_HELPER_PATH}
+  COMMAND "${MEOW_CARGO}" build --locked --release --lib --bin meowx-tun ${MEOW_HELPER_BIN} ${MEOW_TARGET_ARGS} --target-dir "${MEOW_CARGO_OUT}"
   WORKING_DIRECTORY "${MEOW_RUST_DIR}"
   DEPENDS ${MEOW_RUST_SOURCES} "${MEOW_RUST_DIR}/Cargo.toml" "${MEOW_RUST_DIR}/Cargo.lock" "${MEOW_RUST_DIR}/tailscale-control/Cargo.toml"
   VERBATIM)
-add_custom_target(meow_rust_core ALL DEPENDS "${MEOW_NATIVE_PATH}" "${MEOW_BROKER_PATH}")
+add_custom_target(meow_rust_core ALL DEPENDS "${MEOW_NATIVE_PATH}" "${MEOW_BROKER_PATH}" ${MEOW_HELPER_PATH})
 add_dependencies(${BINARY_NAME} meow_rust_core)
 install(FILES "${MEOW_NATIVE_PATH}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}" COMPONENT Runtime)
 
@@ -32,6 +37,7 @@ if(WIN32)
   else()
     set(MEOW_DRIVER_ARCH amd64)
   endif()
+  install(PROGRAMS "${MEOW_HELPER_PATH}" DESTINATION "${CMAKE_INSTALL_PREFIX}" COMPONENT Runtime)
   install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/wintun/${MEOW_DRIVER_ARCH}/wintun.dll" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}" COMPONENT Runtime)
   install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/wintun/LICENSE.txt" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}/wintun" COMPONENT Runtime)
 endif()
