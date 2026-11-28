@@ -174,10 +174,11 @@ jobs:
         run: Remove-Item -Recurse -Force dist, portable -ErrorAction SilentlyContinue
 
       # 内核在私有仓库 mmwx-group/meowX-core-rs（子模块 core/）：按子模块记下的提交，用只读部署密钥（secret CORE_DEPLOY_KEY）取
+      # Windows 上不用 bash：自托管机的 PATH 里 bash 先找到的是 WSL 的 system32\bash.exe
       - name: Resolve core commit
         id: core
-        shell: bash
-        run: echo "sha=$(git rev-parse HEAD:core)" >> "$GITHUB_OUTPUT"
+        shell: powershell
+        run: Add-Content -Path $env:GITHUB_OUTPUT -Encoding ascii -Value "sha=$(git rev-parse HEAD:core)"
       - name: Checkout core
         uses: actions/checkout@v6
         with:
@@ -227,8 +228,8 @@ jobs:
           flutter build windows --release "--dart-define=APP_ENV=stable" "--dart-define=APP_ASSET_SUFFIX=windows-$env:ARCH-setup.exe"
 
       - name: Package Installer (Inno Setup)
-        shell: bash
-        run: dart windows/packaging/exe/package_windows.dart --arch ${ARCH} --env stable
+        shell: powershell
+        run: dart windows/packaging/exe/package_windows.dart --arch $env:ARCH --env stable
 
       # 便携版：Release 目录 + `portable` 标记文件（有它数据就放程序目录的 data/），打成 zip
       - name: Package Portable (zip)
