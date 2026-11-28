@@ -152,7 +152,10 @@ jobs:
 
   windows:
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'windows' }}
-    runs-on: windows-2022
+    # 自托管 runner：Windows 测试机（D:\actions-runner，标签 meowx-win，登录后由计划任务 GitHubRunner 启动）。
+    # 工具链装在机器上（Rust、NASM、Go、Flutter、VS BuildTools、LLVM、Inno Setup），路径写在 runner 的 .path / .env；
+    # 下面的 Setup 步骤只在 GitHub 托管机上跑。改回托管机：runs-on 换成 windows-2022
+    runs-on: [self-hosted, Windows, meowx-win]
     timeout-minutes: 120
     permissions:
       contents: read
@@ -163,6 +166,12 @@ jobs:
         uses: actions/checkout@v6
         with:
           fetch-depth: 1
+          # 自托管机保留上次的 build/（Rust 与 Flutter 的编译缓存），产物目录下一步单独清
+          clean: ${{ runner.environment == 'github-hosted' }}
+
+      - name: Clean previous packages
+        shell: powershell
+        run: Remove-Item -Recurse -Force dist, portable -ErrorAction SilentlyContinue
 
       # 内核在私有仓库 mmwx-group/meowX-core-rs（子模块 core/）：按子模块记下的提交，用只读部署密钥（secret CORE_DEPLOY_KEY）取
       - name: Resolve core commit
@@ -177,26 +186,31 @@ jobs:
           path: core
           ssh-key: ${{ secrets.CORE_DEPLOY_KEY }}
           fetch-depth: 1
+          clean: ${{ runner.environment == 'github-hosted' }}
 
       - name: Enable Git long paths
         run: git config --global core.longpaths true
 
       - name: Setup Rust
+        if: runner.environment == 'github-hosted'
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc
 
       # BoringSSL（boring-sys）在 Windows x64 上用 NASM 编汇编
       - name: Setup NASM
+        if: runner.environment == 'github-hosted'
         uses: ilammy/setup-nasm@v1
 
       - name: Setup Golang
+        if: runner.environment == 'github-hosted'
         uses: actions/setup-go@v6
         with:
           go-version: ${{ env.GO_VERSION }}
           cache: false
 
       - name: Setup Flutter
+        if: runner.environment == 'github-hosted'
         uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -206,7 +220,7 @@ jobs:
 
       # CMake（cmake/RustCore.cmake）在 flutter build 里顺带编 Rust 内核和 meowx-tun
       - name: Build MeowX Rust (Windows)
-        shell: pwsh
+        shell: powershell
         run: |
           flutter pub get
           dart run build_runner build -d
@@ -218,7 +232,7 @@ jobs:
 
       # 便携版：Release 目录 + `portable` 标记文件（有它数据就放程序目录的 data/），打成 zip
       - name: Package Portable (zip)
-        shell: pwsh
+        shell: powershell
         run: |
           $ver = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([^+\s]+)').Matches[0].Groups[1].Value
           $src = "build/windows/x64/runner/Release"
