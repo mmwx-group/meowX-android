@@ -29,8 +29,11 @@ if(WIN32)
   set(MEOW_HELPER_PATH "${MEOW_CARGO_OUT}${MEOW_TARGET_SUBDIR}/release/meowx-helper${CMAKE_EXECUTABLE_SUFFIX}")
   set(MEOW_HELPER_BIN --bin meowx-helper)
 endif()
+# CMAKE：内核依赖的 boring-sys 编 BoringSSL 时调 cmake（cmake crate 先看这个环境变量，没有才找 PATH 里的 cmake）。
+# Windows 上这条命令在 MSBuild 的自定义生成步骤里跑，PATH 里没有 VS 自带的 CMake，boring-sys 要重编时会报找不到 cmake；
+# 直接交给它正在跑这次构建的同一个 cmake
 add_custom_command(OUTPUT "${MEOW_NATIVE_PATH}" "${MEOW_BROKER_PATH}" ${MEOW_HELPER_PATH}
-  COMMAND "${CMAKE_COMMAND}" -E env "MEOWX_APP_VERSION=${MEOW_APP_VERSION}"
+  COMMAND "${CMAKE_COMMAND}" -E env "MEOWX_APP_VERSION=${MEOW_APP_VERSION}" "CMAKE=${CMAKE_COMMAND}"
           "${MEOW_CARGO}" build --locked --release --lib --bin meowx-tun ${MEOW_HELPER_BIN} ${MEOW_TARGET_ARGS} --target-dir "${MEOW_CARGO_OUT}"
   WORKING_DIRECTORY "${MEOW_RUST_DIR}"
   DEPENDS ${MEOW_RUST_SOURCES} "${MEOW_RUST_DIR}/Cargo.toml" "${MEOW_RUST_DIR}/Cargo.lock" "${MEOW_RUST_DIR}/tailscale-control/Cargo.toml" "${MEOW_PUBSPEC}"
