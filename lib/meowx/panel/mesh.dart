@@ -12,6 +12,7 @@ class MeshPanelStatus {
     this.accessScope = '',
     this.deviceLimit,
     this.servers = const [],
+    this.deviceRelay,
   });
 
   final bool available;
@@ -37,6 +38,9 @@ class MeshPanelStatus {
   /// （预留）可经喵窝连接的服务器：主控将来在 status 里多给的 `servers`；没有 = 空（不显示）
   final List<MeshServer> servers;
 
+  /// 设备中继的开关（接口稿 MEOWX_MESH_PEER_RELAY_API）；旧主控没有这个字段 = null：不支持，隐藏全部中继界面、不上报路径
+  final MeshDeviceRelayFlag? deviceRelay;
+
   static MeshPanelStatus parse(Map<String, dynamic> r) {
     final err = r['error']?.toString() ?? '';
     if (err.isNotEmpty && r['available'] == null) throw PanelException(err);
@@ -51,6 +55,264 @@ class MeshPanelStatus {
       accessScope: (r['access_scope']?.toString() ?? '').trim().toLowerCase(),
       deviceLimit: _int(r['device_limit']),
       servers: [for (final s in (r['servers'] is List ? r['servers'] as List : const [])) ?MeshServer.parse(s)],
+      deviceRelay: available ? MeshDeviceRelayFlag.parse(r['device_relay']) : null,
+    );
+  }
+}
+
+/// status 的 `device_relay`：管理员开没开放设备中继、中继设备要求的 tailscaled 最低版本、本账号能不能设全员共享。
+class MeshDeviceRelayFlag {
+  const MeshDeviceRelayFlag({required this.enabled, this.minVersion = '', this.canShare = false});
+
+  final bool enabled;
+  final String minVersion;
+  final bool canShare;
+
+  static MeshDeviceRelayFlag? parse(Object? o) {
+    if (o is! Map) return null;
+    return MeshDeviceRelayFlag(
+      enabled: o['enabled'] == true,
+      minVersion: o['min_version']?.toString() ?? '',
+      canShare: o['can_share'] == true,
+    );
+  }
+}
+
+/// 路径的三种取值（上报与主控汇总共用）
+abstract final class MeshPathKind {
+  static const direct = 'direct';
+  static const peerRelay = 'peer_relay';
+  static const derp = 'derp';
+}
+
+/// `GET /user/mesh/paths` 里一条连接的一端。`type`：device / server / other（其他账号的设备，没有名字）
+class MeshLinkEnd {
+  const MeshLinkEnd({required this.type, this.id, this.name = '', this.ip = ''});
+
+  final String type;
+  final int? id;
+  final String name;
+  final String ip;
+
+  bool get isDevice => type == 'device';
+
+  static MeshLinkEnd parse(Object? o) {
+    if (o is! Map) return const MeshLinkEnd(type: 'other');
+    return MeshLinkEnd(
+      type: o['type']?.toString() ?? 'other',
+      id: _int(o['id']),
+      name: o['name']?.toString() ?? '',
+      ip: o['ip']?.toString() ?? '',
+    );
+  }
+}
+
+/// 两端之间的一条连接（主控按两端的上报汇总）。
+class MeshLink {
+  const MeshLink({
+    required this.a,
+    required this.b,
+    required this.path,
+    this.viaDeviceId,
+    this.viaName = '',
+    this.viaOwner = '',
+    this.viaAddr = '',
+    this.derpRegion = '',
+    this.derpName = '',
+    this.reportedBy = '',
+    this.reportedAt,
+    this.stale = false,
+  });
+
+  final MeshLinkEnd a;
+  final MeshLinkEnd b;
+
+  /// [MeshPathKind] 之一；认不出的连接丢掉
+  final String path;
+
+  /// 经哪台设备中继（只有 peer_relay；主控对不上是哪台时没有，只有 [viaAddr]）
+  final int? viaDeviceId;
+  final String viaName;
+
+  /// self / other（中继设备属于其他账号）
+  final String viaOwner;
+
+  /// 中继的 `ip:port`
+  final String viaAddr;
+
+  /// 经哪台中继服务器（只有 derp）：区域代码与运行它的服务器名
+  final String derpRegion;
+  final String derpName;
+
+  /// a / b / both
+  final String reportedBy;
+  final DateTime? reportedAt;
+
+  /// 最近一次上报超过 3 分钟：灰显并注「x 分钟前」
+  final bool stale;
+
+  /// 另一端（[ip] 是本机这端的喵窝地址；带 [deviceId] 时按编号对）
+  MeshLinkEnd? otherEnd({int? deviceId, String ip = ''}) {
+    bool mine(MeshLinkEnd e) => (deviceId != null && e.isDevice && e.id == deviceId) || (ip.isNotEmpty && e.ip == ip);
+    if (mine(a)) return b;
+    if (mine(b)) return a;
+    return null;
+  }
+
+  static MeshLink? parse(Object? o) {
+    if (o is! Map) return null;
+    final path = o['path']?.toString() ?? '';
+    if (path != MeshPathKind.direct && path != MeshPathKind.peerRelay && path != MeshPathKind.derp) return null;
+    final via = o['via'], derp = o['derp'];
+    return MeshLink(
+      a: MeshLinkEnd.parse(o['a']),
+      b: MeshLinkEnd.parse(o['b']),
+      path: path,
+      viaDeviceId: via is Map ? _int(via['device_id']) : null,
+      viaName: via is Map ? via['name']?.toString() ?? '' : '',
+      viaOwner: via is Map ? via['owner']?.toString() ?? '' : '',
+      viaAddr: o['via_addr']?.toString() ?? '',
+      derpRegion: derp is Map ? derp['region_code']?.toString() ?? '' : '',
+      derpName: derp is Map ? derp['name']?.toString() ?? '' : '',
+      reportedBy: o['reported_by']?.toString() ?? '',
+      reportedAt: DateTime.tryParse(o['reported_at']?.toString() ?? ''),
+      stale: o['stale'] == true,
+    );
+  }
+}
+
+/// 经一台中继设备的一个会话：两端（他人的设备是 `other`，没有名字）与流量。
+class MeshRelaySession {
+  const MeshRelaySession({required this.vni, required this.a, required this.b, this.bytes = 0, this.since});
+
+  final int vni;
+  final MeshLinkEnd a;
+  final MeshLinkEnd b;
+  final int bytes;
+  final DateTime? since;
+
+  static MeshRelaySession? parse(Object? o) {
+    if (o is! Map) return null;
+    return MeshRelaySession(
+      vni: _int(o['vni']) ?? 0,
+      a: MeshLinkEnd.parse(o['a']),
+      b: MeshLinkEnd.parse(o['b']),
+      bytes: _int(o['bytes']) ?? 0,
+      since: DateTime.tryParse(o['since']?.toString() ?? ''),
+    );
+  }
+}
+
+/// 本账号可见的一台中继设备（paths 的 `relays[]`）。他人共享的只有编号、名字、主人与状态，没有会话。
+class MeshRelayDevice {
+  const MeshRelayDevice({
+    required this.deviceId,
+    this.name = '',
+    this.owner = '',
+    this.share = '',
+    this.state = '',
+    this.port,
+    this.sessions = const [],
+    this.unmatchedSessions = 0,
+  });
+
+  final int deviceId;
+  final String name;
+
+  /// self / other
+  final String owner;
+  final String share;
+  final String state;
+  final int? port;
+  final List<MeshRelaySession> sessions;
+
+  /// 只有中继设备上报、两端都没对上的会话数（「另有 n 个未识别的连接」）
+  final int unmatchedSessions;
+
+  bool get mine => owner == 'self';
+
+  static MeshRelayDevice? parse(Object? o) {
+    if (o is! Map) return null;
+    final id = _int(o['device_id']);
+    if (id == null) return null;
+    return MeshRelayDevice(
+      deviceId: id,
+      name: o['name']?.toString() ?? '',
+      owner: o['owner']?.toString() ?? '',
+      share: o['share']?.toString() ?? '',
+      state: o['state']?.toString() ?? '',
+      port: _int(o['port']),
+      sessions: [for (final x in (o['sessions'] is List ? o['sessions'] as List : const [])) ?MeshRelaySession.parse(x)],
+      unmatchedSessions: _int(o['unmatched_sessions']) ?? 0,
+    );
+  }
+}
+
+/// `GET /user/mesh/paths` 的应答。
+class MeshPaths {
+  const MeshPaths({this.updatedAt, this.links = const [], this.relays = const []});
+
+  final DateTime? updatedAt;
+  final List<MeshLink> links;
+  final List<MeshRelayDevice> relays;
+
+  static MeshPaths parse(Map<String, dynamic> r) => MeshPaths(
+    updatedAt: DateTime.tryParse(r['updated_at']?.toString() ?? ''),
+    links: [for (final x in (r['links'] is List ? r['links'] as List : const [])) ?MeshLink.parse(x)],
+    relays: [for (final x in (r['relays'] is List ? r['relays'] as List : const [])) ?MeshRelayDevice.parse(x)],
+  );
+}
+
+/// 一台设备的中继配置与状态（`GET /user/mesh/relay` 的一项，也是 PUT 的应答）。
+class MeshRelayConfig {
+  const MeshRelayConfig({
+    required this.deviceId,
+    this.enabled = false,
+    this.port = 40000,
+    this.staticEndpoints = const [],
+    this.ddnsHost = '',
+    this.share = 'self',
+    this.state = 'disabled',
+    this.message = '',
+    this.capable = false,
+    this.tailscaleVersion = '',
+    this.reportedAt,
+  });
+
+  final int deviceId;
+  final bool enabled;
+  final int port;
+  final List<String> staticEndpoints;
+  final String ddnsHost;
+
+  /// self / all
+  final String share;
+
+  /// disabled / pending / active / version_too_old / error / offline
+  final String state;
+  final String message;
+
+  /// 这台设备上报过（装的是支持设备中继的 MeowX 版本）：只对它显示开关
+  final bool capable;
+  final String tailscaleVersion;
+  final DateTime? reportedAt;
+
+  static MeshRelayConfig? parse(Object? o) {
+    if (o is! Map) return null;
+    final id = _int(o['device_id']);
+    if (id == null) return null;
+    return MeshRelayConfig(
+      deviceId: id,
+      enabled: o['enabled'] == true,
+      port: _int(o['port']) ?? 40000,
+      staticEndpoints: _strings(o['static_endpoints']),
+      ddnsHost: o['ddns_host']?.toString() ?? '',
+      share: o['share']?.toString() == 'all' ? 'all' : 'self',
+      state: o['state']?.toString() ?? 'disabled',
+      message: o['message']?.toString() ?? '',
+      capable: o['capable'] == true,
+      tailscaleVersion: o['tailscale_version']?.toString() ?? '',
+      reportedAt: DateTime.tryParse(o['reported_at']?.toString() ?? ''),
     );
   }
 }
@@ -228,9 +490,12 @@ int? _int(Object? v) => switch (v) {
 
 /// 喵窝管理接口的出错（经加密 RPC，主控保留业务 HTTP 状态码）：[status] 是那个状态码，[message] 是主控给的说明。
 class MeshApiException extends PanelException {
-  const MeshApiException(this.status, super.message);
+  const MeshApiException(this.status, super.message, {this.code = ''});
 
   final int status;
+
+  /// 设备中继接口的错误码（`{"error": "invalid_port", "message": "…"}` 里的 error）；别的接口为空
+  final String code;
 }
 
 /// 出错之后该怎么办（规格 A4）。
@@ -292,8 +557,12 @@ extension MeshPanelApi on PanelClient {
   Future<Map<String, dynamic>> _meshRpc(String path, {String method = 'POST', Map<String, dynamic> payload = const {}, required String token}) async {
     final r = await rpcWithStatus(path, method: method, payload: payload, token: token);
     if (r.status >= 400) {
-      final msg = (r.body['error'] ?? r.body['message'])?.toString() ?? '';
-      throw MeshApiException(r.status, msg.isEmpty ? '主控回 HTTP ${r.status}' : msg);
+      final err = r.body['error']?.toString() ?? '';
+      final message = r.body['message']?.toString() ?? '';
+      // 设备中继接口：error 是错误码、message 是中文提示；以前的接口 error 本身就是提示
+      final coded = message.isNotEmpty && RegExp(r'^[a-z][a-z0-9_]*$').hasMatch(err);
+      final msg = coded ? message : (err.isNotEmpty ? err : message);
+      throw MeshApiException(r.status, msg.isEmpty ? '主控回 HTTP ${r.status}' : msg, code: coded ? err : '');
     }
     return r.body;
   }
@@ -324,6 +593,48 @@ extension MeshPanelApi on PanelClient {
       },
     ),
   );
+
+  /// 上报本机到各对端的路径（每台设备 5 秒最多一次，超了回 429）。[peers] 是 [meshPathReportPeers] 算出来的
+  Future<void> meshReportPaths(String token, {required int deviceId, required List<Map<String, dynamic>> peers}) async {
+    await _meshRpc('/user/mesh/paths', token: token, payload: {'device_id': deviceId, 'peers': peers});
+  }
+
+  /// 主控汇总的本账号所有设备的连接与可见的中继设备
+  Future<MeshPaths> meshPaths(String token) async =>
+      MeshPaths.parse(await _meshRpc('/user/mesh/paths', method: 'GET', token: token));
+
+  /// 本账号配置过中继或上报过中继能力的设备
+  Future<List<MeshRelayConfig>> meshRelays(String token) async {
+    final r = await _meshRpc('/user/mesh/relay', method: 'GET', token: token);
+    return [for (final x in (r['relays'] is List ? r['relays'] as List : const [])) ?MeshRelayConfig.parse(x)];
+  }
+
+  /// 保存一台设备的中继配置（设备按主控的配置开关中继）
+  Future<MeshRelayConfig> meshSetRelay(
+    String token,
+    int id, {
+    required bool enabled,
+    int port = 40000,
+    List<String> staticEndpoints = const [],
+    String ddnsHost = '',
+    String share = 'self',
+  }) async {
+    final r = await _meshRpc(
+      '/user/mesh/devices/$id/relay',
+      method: 'PUT',
+      token: token,
+      payload: {
+        'enabled': enabled,
+        'port': port,
+        'static_endpoints': staticEndpoints,
+        'ddns_host': ddnsHost,
+        'share': share,
+      },
+    );
+    final c = MeshRelayConfig.parse(r);
+    if (c == null) throw PanelException(r['error']?.toString() ?? '主控没有回中继配置');
+    return c;
+  }
 
   /// 从主控删掉一台设备（退出喵窝用）
   Future<void> meshDeleteDevice(String token, int id) async {

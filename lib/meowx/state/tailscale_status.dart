@@ -65,6 +65,10 @@ class TsPeer {
     this.active = false,
     this.curAddr = '',
     this.relay = '',
+    this.peerRelay = '',
+    this.rxBytes,
+    this.txBytes,
+    this.lastHandshake,
     this.lastSeen,
   });
 
@@ -77,14 +81,25 @@ class TsPeer {
 
   /// 直连用的地址（空 = 没打通直连，走中继）
   final String curAddr;
+
+  /// 经中继服务器时的 DERP 区域代码（meowx-7 / meowx-7-alt；旧内核是区域编号）
   final String relay;
+
+  /// 经设备中继时的中继地址与 VNI（同官方 tailscaled：`ip:port:vni:N`）；不经设备中继为空
+  final String peerRelay;
+
+  /// 这个对端的 WireGuard 会话累计收发字节、最近一次握手（旧内核没有）
+  final int? rxBytes;
+  final int? txBytes;
+  final DateTime? lastHandshake;
   final DateTime? lastSeen;
 
   bool get direct => curAddr.isNotEmpty;
 
-  /// 「直连」/「中继 · 区域」/「空闲」（MeowX 同一写法）。设备之间按需打通：最近没流量、也没有直连地址的
+  /// 「经设备中继」/「直连」/「中继 · 区域」/「空闲」（MeowX 同一写法）。设备之间按需打通：最近没流量、也没有直连地址的
   /// 还没真正连过（relay 只是对方的家中继），以前一律写成「中继」，要访问一次才变「直连」，看着像没打通
   String get pathText {
+    if (peerRelay.isNotEmpty) return '经设备中继';
     if (direct) return '直连';
     if (!active) return '空闲';
     return relay.isEmpty ? '中继' : '中继 · $relay';
@@ -101,10 +116,20 @@ class TsPeer {
       active: o['active'] == true,
       curAddr: o['curAddr']?.toString() ?? '',
       relay: o['relay']?.toString() ?? '',
+      peerRelay: o['peerRelay']?.toString() ?? '',
+      rxBytes: _int(o['rxBytes']),
+      txBytes: _int(o['txBytes']),
+      lastHandshake: DateTime.tryParse(o['lastHandshake']?.toString() ?? ''),
       lastSeen: DateTime.tryParse(o['lastSeen']?.toString() ?? ''),
     );
   }
 }
+
+int? _int(Object? v) => switch (v) {
+  int i => i,
+  num n => n.toInt(),
+  _ => null,
+};
 
 /// 核心的回包：{status: …|null, error?}。没有这个出站 → (null, null)；旧核心不认这个动作 → 抛出 / 回 null，按拿不到处理。
 ({TsStatus? status, String? error}) parseTsStatusResponse(String? raw) {

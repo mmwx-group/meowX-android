@@ -60,6 +60,7 @@ class _MeowRootState extends ConsumerState<MeowRoot> {
   late final ProviderSubscription<(bool, String, String, bool)> _akileSub;
   late final ProviderSubscription<bool> _batterySub;
   late final ProviderSubscription<bool> _probeSub;
+  late final ProviderSubscription<bool> _meshPathsSub;
   final List<ProviderSubscription<Object?>> _wifiSubs = [];
   /// 安卓桌面小组件的数据同步（只 Android，见 state/home_widget.dart）
   late final HomeWidgetSync _homeWidget = HomeWidgetSync(ref);
@@ -172,6 +173,10 @@ class _MeowRootState extends ConsumerState<MeowRoot> {
     _homeWidget.start();
     // 喵窝：建出控制器（登录 / 启动后问主控能不能用；配置生效后叫醒内核里的喵窝节点）
     ref.read(meshProvider);
+    // 喵窝路径上报（设备中继）：喵窝开着、代理在跑、主控支持时 60 秒一次 + 路径变化 / 回前台 / 换网补报，否则停
+    _meshPathsSub = ref.listenManual(meshPathReportingProvider, (prev, next) {
+      if (prev != next) ref.read(meshPathReporterProvider).sync();
+    }, fireImmediately: true);
     _profileSub = ref.listenManual(currentProfileIdProvider, (prev, next) => _syncDirectMode(next));
     // 等底层把偏好加载完（isInit）再补内置直连档，否则会被随后加载的配置覆盖
     _initSub = ref.listenManual(initProvider, (prev, next) {
@@ -281,6 +286,7 @@ class _MeowRootState extends ConsumerState<MeowRoot> {
     _akileSub.close();
     _batterySub.close();
     _probeSub.close();
+    _meshPathsSub.close();
     for (final sub in _wifiSubs) {
       sub.close();
     }

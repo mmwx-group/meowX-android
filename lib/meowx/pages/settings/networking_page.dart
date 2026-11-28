@@ -10,12 +10,14 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../config/mesh_config.dart';
 import '../../state/format.dart';
 import '../../state/mesh.dart';
+import '../../state/mesh_paths.dart';
 import '../../state/meow_settings.dart';
 import '../../state/status.dart';
 import '../../state/tailscale_status.dart';
 import '../../theme/tokens.dart';
 import '../../theme/widgets.dart';
 import '../me/me_kit.dart';
+import 'mesh_device_page.dart';
 
 /// 「喵窝」的显示名（arb 的 meowNest：简体喵窝 / 繁体喵窩 / 英文 MeowNest）；多语言没加载时（单测）用简体。
 String meowNestName(BuildContext context) => AppLocalizations.maybeOf(context)?.meowNest ?? '喵窝';
@@ -115,6 +117,8 @@ class _NetworkingPageState extends ConsumerState<NetworkingPage> {
     _timer = Timer.periodic(const Duration(seconds: 3), (_) {
       if (mounted && TickerMode.getValuesNotifier(context).value.enabled) {
         unawaited(ref.read(meshProvider.notifier).tick(devicesEvery: const Duration(seconds: 9)));
+        // 主控汇总的路径（设备中继）：页面看得见时 15 秒一次，主控不支持时不拉
+        if (ref.read(networkingModeProvider) == NetworkingMode.mesh) unawaited(ref.read(meshProvider.notifier).pollPaths());
       }
     });
   }
@@ -223,6 +227,9 @@ class MeshDetails extends ConsumerWidget {
     final running = ref.watch(isRunningProvider);
     final phase = meshPhase(enabled: mesh.enabled, running: running, state: state, fallbackId: mesh.nodeId);
     final self = state.selfDevice(mesh.nodeId);
+    final selfIp = state.selfAddress(mesh.nodeId);
+    ({String text, bool stale, DateTime? at})? route(MeshDevice d) =>
+        meshPathLabel(local: state.pathOf(d), paths: state.paths, deviceId: d.id, deviceIp: d.ipv4, selfId: self?.id, selfIp: selfIp);
     final statusColor = switch (phase) {
       MeshPhase.connected => mm.good,
       MeshPhase.failed => mm.slow,
@@ -271,10 +278,18 @@ class MeshDetails extends ConsumerWidget {
           const SizedBox(height: 12),
           MeSection(
             title: '我的设备',
-            note: '点按复制地址',
+            note: '点按查看详情',
             children: [
               for (final d in state.devices)
-                _DeviceRow(device: d, isSelf: d.id == self?.id, selfOnline: phase == MeshPhase.connected, path: state.pathOf(d)),
+                _DeviceRow(
+                  device: d,
+                  isSelf: d.id == self?.id,
+                  selfOnline: phase == MeshPhase.connected,
+                  path: state.pathOf(d),
+                  route: d.id == self?.id ? null : route(d),
+                  relay: state.relayDevice(d.id),
+                  detail: true,
+                ),
             ],
           ),
         ],
@@ -287,7 +302,7 @@ class MeshDetails extends ConsumerWidget {
             note: state.sharedDevices.any((d) => d.ipv4.isNotEmpty) ? '点按复制地址' : null,
             children: [
               for (final d in state.sharedDevices)
-                _DeviceRow(device: d, isSelf: false, selfOnline: false, path: state.pathOf(d), showOwner: true),
+                _DeviceRow(device: d, isSelf: false, selfOnline: false, path: state.pathOf(d), route: route(d), showOwner: true),
             ],
           ),
         ],
@@ -454,9 +469,20 @@ void _copy(String text) {
   globalState.showNotifier('已复制 $text');
 }
 
-/// 一台设备：在线时写内核看到的路径（直连 / 中继 · 区域，拿不到内核状态时只写「在线」），离线写离线多久。
+/// 一台设备：在线时写到它走哪条路（直连 / 经 X 中继 / 经中继服务器 Y：本机内核的实时路径为准，名字从主控补全；
+/// 都没有时写「空闲 / 在线」），离线写离线多久。本账号的中继设备在副标题里写「中继 · 状态」。
+/// 我的设备（不含本机）点开是设备详情；本机与同网络里别人的设备（只读）点按复制地址。
 class _DeviceRow extends StatelessWidget {
-  const _DeviceRow({required this.device, required this.isSelf, required this.selfOnline, this.path, this.showOwner = false});
+  const _DeviceRow({
+    required this.device,
+    required this.isSelf,
+    required this.selfOnline,
+    this.path,
+    this.route,
+    this.relay,
+    this.showOwner = false,
+    this.detail = false,
+  });
   final MeshDevice device;
   final bool isSelf;
   final bool selfOnline;
@@ -466,6 +492,15 @@ class _DeviceRow extends StatelessWidget {
 
   /// 内核里这台对端的状态（直连地址 / 中继）
   final TsPeer? path;
+
+  /// 路径文字（[meshPathLabel]）；主控的记录过期了（stale）灰显、注「x 分钟前」
+  final ({String text, bool stale, DateTime? at})? route;
+
+  /// 本账号的中继设备（主控 paths 的 relays 里有它、管理员开放了设备中继）
+  final MeshRelayDevice? relay;
+
+  /// 点开设备详情（我的设备）；否则点按复制地址
+  final bool detail;
 
   @override
   Widget build(BuildContext context) {
@@ -481,21 +516,34 @@ class _DeviceRow extends StatelessWidget {
     }
     final online = isSelf ? selfOnline : device.online;
     final seen = device.lastSeen;
+    final r = online && !isSelf ? route : null;
     final value = isSelf
         ? (online ? '在线' : '')
         : online
-        ? (path?.pathText ?? '在线')
+        ? (r?.text ?? path?.pathText ?? '在线')
         : (seen == null ? '离线' : '离线 · ${fmtRelative(seen.toLocal())}');
+    final stale = r != null && r.stale;
     return MeRow(
       leading: StatusDot(color: online ? mm.good : mm.t3),
       label: '${device.name}${isSelf ? '（本机）' : ''}',
       subtitle: [
+        if (relay case final relay?) '中继 · ${meshRelayStateText(relay.state)}',
         if (device.ipv4.isNotEmpty) device.ipv4,
         ...device.routes,
         if (showOwner && device.username.isNotEmpty) '属于 ${device.username}',
       ].join(' · '),
-      value: value.isEmpty ? null : value,
-      onTap: device.ipv4.isEmpty ? null : () => _copy(device.ipv4),
+      value: value.isEmpty || stale ? null : value,
+      trailing: stale
+          ? Text(
+              r.at == null ? value : '$value · ${fmtRelative(r.at!.toLocal())}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: MeowFont.footnote, color: mm.t3),
+            )
+          : null,
+      onTap: detail && !isSelf
+          ? () => mePush(context, MeshDevicePage(deviceId: device.id))
+          : (device.ipv4.isEmpty ? null : () => _copy(device.ipv4)),
     );
   }
 }

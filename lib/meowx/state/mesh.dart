@@ -18,13 +18,15 @@ import '../config/mesh_whitelist.dart';
 import '../panel/account.dart';
 import '../panel/client.dart';
 import '../panel/mesh.dart';
+import 'mesh_paths.dart';
 import 'mesh_whitelist.dart';
 import 'meow_settings.dart';
 import 'status.dart';
 import 'tailscale_status.dart';
 
 export '../config/mesh_config.dart' show NetworkingMode, meshOutboundName, meshNarrowBypass, meshTunRoutes;
-export '../panel/mesh.dart' show MeshDevice, MeshSite, MeshServer, meshAccessScopeText, meshDeviceLimitText;
+export '../panel/mesh.dart'
+    show MeshDevice, MeshSite, MeshServer, MeshPaths, MeshLink, MeshLinkEnd, MeshRelayDevice, MeshRelayConfig, MeshDeviceRelayFlag, meshAccessScopeText, meshDeviceLimitText;
 export 'tailscale_status.dart' show TsStatus, TsPeer;
 
 /// 喵窝的运行时数据（不落盘）。生成运行配置的 `patchRawConfig` 在 globalState 里跑、拿不到 Riverpod，经这里取。
@@ -259,6 +261,9 @@ class MeshState {
     this.error,
     this.panelError,
     this.engine,
+    this.deviceRelay,
+    this.paths,
+    this.relays = const [],
   });
 
   final MeshAvailability availability;
@@ -308,6 +313,22 @@ class MeshState {
   /// 内核里喵窝节点的状态（本机状态 / 地址、各对端直连还是中继）；拿不到（代理没在跑、旧内核）为 null，
   /// 这时退回主控设备列表判断
   final TsStatus? engine;
+
+  /// 主控 status 的 `device_relay`（null = 旧主控不支持：隐藏全部中继界面、不上报路径）
+  final MeshDeviceRelayFlag? deviceRelay;
+
+  /// 主控汇总的连接与中继设备（`GET /user/mesh/paths`，喵窝页看得见时 15 秒拉一次）
+  final MeshPaths? paths;
+
+  /// 本账号各设备的中继配置（`GET /user/mesh/relay`，中继设置页打开时拉）
+  final List<MeshRelayConfig> relays;
+
+  /// 中继界面显不显示：主控有这个功能且管理员开放了
+  bool get relayUi => deviceRelay?.enabled == true;
+
+  /// 本账号的这台设备是中继设备（出现在 paths 的 relays 里）
+  MeshRelayDevice? relayDevice(int id) =>
+      relayUi ? paths?.relays.firstWhereOrNull((r) => r.deviceId == id && r.mine) : null;
 
   /// 本机这台（状态文件里的编号，拿不到时用上次记下的）
   MeshDevice? selfDevice(int? fallbackId) {
@@ -369,6 +390,11 @@ class MeshState {
     bool clearPanelError = false,
     TsStatus? engine,
     bool clearEngine = false,
+    MeshDeviceRelayFlag? deviceRelay,
+    bool clearDeviceRelay = false,
+    MeshPaths? paths,
+    bool clearPaths = false,
+    List<MeshRelayConfig>? relays,
   }) => MeshState(
     availability: availability ?? this.availability,
     message: message ?? this.message,
@@ -389,6 +415,9 @@ class MeshState {
     error: clearError ? null : (error ?? this.error),
     panelError: clearPanelError ? null : (panelError ?? this.panelError),
     engine: clearEngine ? null : (engine ?? this.engine),
+    deviceRelay: clearDeviceRelay ? null : (deviceRelay ?? this.deviceRelay),
+    paths: clearPaths ? null : (paths ?? this.paths),
+    relays: relays ?? this.relays,
   );
 }
 
@@ -577,6 +606,10 @@ class MeshController extends Notifier<MeshState> {
       deviceLimit: status.deviceLimit,
       clearDeviceLimit: status.deviceLimit == null,
       servers: status.servers,
+      deviceRelay: status.deviceRelay,
+      clearDeviceRelay: status.deviceRelay == null,
+      clearPaths: status.deviceRelay == null,
+      relays: status.deviceRelay == null ? const [] : null,
     );
     if (!status.available) {
       state = state.copyWith(
@@ -699,6 +732,110 @@ class MeshController extends Notifier<MeshState> {
       if (client != null) await _refreshDevices(client, _token);
     }
     await _maybeEnroll();
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // 设备中继：路径与中继设置（接口稿 MEOWX_MESH_PEER_RELAY_API）
+
+  DateTime? _pathsTriedAt;
+
+  /// 主控回 404（还没有这些接口）之后到这个时刻之前不再问（§2.1：本次运行 1 小时后再试）
+  DateTime? _relayApiUnsupportedUntil;
+
+  bool get _relayApiReady {
+    final until = _relayApiUnsupportedUntil;
+    return state.deviceRelay != null && (until == null || DateTime.now().isAfter(until));
+  }
+
+  /// 主控没有这个接口：404 而且不是「设备不存在」
+  bool _unsupported(Object e) => e is MeshApiException && e.status == 404 && e.code != 'device_not_found';
+
+  /// 喵窝页 / 中继设置页看得见时定期调：离上次超过 [every] 就拉一次主控汇总的路径（首页卡片不调）
+  Future<void> pollPaths({Duration every = const Duration(seconds: 15)}) async {
+    if (_demo || !_relayApiReady || _token.isEmpty || _inBackoff) return;
+    final foreground = WidgetsBinding.instance.lifecycleState == null ||
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    if (!foreground) return;
+    final tried = _pathsTriedAt;
+    if (tried != null && DateTime.now().difference(tried) < every) return;
+    final client = ref.read(panelClientProvider);
+    if (client == null) return;
+    _pathsTriedAt = DateTime.now();
+    final token = _token;
+    try {
+      final paths = await client.meshPaths(token);
+      if (_token != token) return;
+      state = state.copyWith(paths: paths);
+    } catch (e) {
+      if (_unsupported(e)) {
+        _relayApiUnsupportedUntil = DateTime.now().add(const Duration(hours: 1));
+        commonPrint.log('喵窝：主控还没有路径接口，1 小时后再试');
+      } else {
+        commonPrint.log('喵窝：拉路径失败 $e');
+      }
+    }
+  }
+
+  /// 拉本账号各设备的中继配置（中继设置页打开时）。返回出错时给人看的话（null = 拿到了）
+  Future<String?> loadRelays() async {
+    final client = ref.read(panelClientProvider);
+    final token = _token;
+    if (client == null || token.isEmpty || !_relayApiReady) return '主控暂不支持设备中继';
+    try {
+      final relays = await client.meshRelays(token);
+      if (_token == token) state = state.copyWith(relays: relays);
+      return null;
+    } catch (e) {
+      if (_unsupported(e)) _relayApiUnsupportedUntil = DateTime.now().add(const Duration(hours: 1));
+      return _relayErrorText(e, await _onApiError(e, client, token));
+    }
+  }
+
+  /// 保存一台设备的中继配置（远程开关家里的中继）。返回出错时给人看的话（null = 保存好了）
+  Future<String?> saveRelay(
+    int id, {
+    required bool enabled,
+    int port = 40000,
+    List<String> staticEndpoints = const [],
+    String ddnsHost = '',
+    String share = 'self',
+  }) async {
+    final client = ref.read(panelClientProvider);
+    final token = _token;
+    if (client == null || token.isEmpty) return '没有登录主控';
+    try {
+      final saved = await client.meshSetRelay(
+        token,
+        id,
+        enabled: enabled,
+        port: port,
+        staticEndpoints: staticEndpoints,
+        ddnsHost: ddnsHost,
+        share: share,
+      );
+      if (_token != token) return null;
+      state = state.copyWith(relays: [for (final r in state.relays) if (r.deviceId != id) r, saved]);
+      commonPrint.log('喵窝：设备 $id 的中继${enabled ? '开启（端口 $port）' : '关闭'}');
+      _pathsTriedAt = null;
+      unawaited(pollPaths());
+      return null;
+    } catch (e) {
+      commonPrint.log('喵窝：保存中继设置失败 $e');
+      final text = await _onApiError(e, client, token);
+      // 409：管理员关了设备中继，_onApiError 已重查 status
+      return _relayErrorText(e, text);
+    }
+  }
+
+  String _relayErrorText(Object e, String fallback) {
+    if (e is! MeshApiException) return fallback;
+    return switch (e.code) {
+      'share_not_allowed' => '只有管理员能设为全员共享，已改回仅自己的设备',
+      'device_relay_disabled' => '管理员已关闭设备中继',
+      'device_not_found' => '设备不存在或已删除，请刷新设备列表',
+      'rate_limited' => '操作太频繁，稍后再试',
+      _ => fallback,
+    };
   }
 
   // ---------------------------------------------------------------------------------------------------------------
@@ -1145,6 +1282,39 @@ class MeshController extends Notifier<MeshState> {
 }
 
 final meshProvider = NotifierProvider<MeshController, MeshState>(MeshController.new);
+
+/// 路径上报该不该跑（§2.3）：喵窝开着、代理在跑、登录着、主控说可用并支持设备中继（status 有 device_relay）
+final meshPathReportingProvider = Provider<bool>((ref) {
+  final on = ref.watch(meowSettingProvider.select((s) => s.mesh.enabled && s.account.token.isNotEmpty));
+  final st = ref.watch(meshProvider.select((s) => (s.availability, s.deviceRelay != null)));
+  return on && ref.watch(isRunningProvider) && st.$1 == MeshAvailability.available && st.$2;
+});
+
+/// 路径上报器（mesh_paths.dart）。meow_root 据 [meshPathReportingProvider] 调 sync()；回前台补报一次
+final meshPathReporterProvider = Provider<MeshPathReporter>((ref) {
+  final reporter = MeshPathReporter(
+    enabled: () => ref.read(meshPathReportingProvider),
+    status: () async => (await fetchTailscaleStatus(meshOutboundName)).status,
+    deviceId: () {
+      final s = ref.read(meshProvider);
+      return s.engine?.self?.id ?? s.stateNodeId ?? ref.read(meowSettingProvider).mesh.nodeId;
+    },
+    send: (id, peers) async {
+      final client = ref.read(panelClientProvider);
+      final token = ref.read(meowSettingProvider).account.token;
+      if (client == null || token.isEmpty) return;
+      await client.meshReportPaths(token, deviceId: id, peers: peers);
+    },
+    connectivity: () => Connectivity().onConnectivityChanged,
+    log: commonPrint.log,
+  );
+  final lifecycle = AppLifecycleListener(onShow: reporter.onForeground);
+  ref.onDispose(() {
+    lifecycle.dispose();
+    reporter.stop();
+  });
+  return reporter;
+});
 
 /// 自动设备名（「组网」页「设备名」在没自定义时显示它）。单测里覆盖掉，免得去读设备信息。
 final meshAutoHostnameProvider = FutureProvider<String>((ref) => MeshController.deviceHostname());

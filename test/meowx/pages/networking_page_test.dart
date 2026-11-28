@@ -2,6 +2,7 @@ import 'package:meowx/meowx/config/mesh_config.dart';
 import 'package:meowx/meowx/pages/dashboard/mesh_card.dart';
 import 'package:meowx/meowx/pages/me/me_kit.dart';
 import 'package:meowx/meowx/pages/proxies/mesh_badge.dart';
+import 'package:meowx/meowx/pages/settings/mesh_device_page.dart';
 import 'package:meowx/meowx/pages/settings/networking_page.dart';
 import 'package:meowx/meowx/state/mesh.dart';
 import 'package:meowx/meowx/state/meow_settings.dart';
@@ -54,6 +55,32 @@ class _FakeMesh extends MeshController {
     return true;
   }
 
+  @override
+  Future<void> pollPaths({Duration every = const Duration(seconds: 15)}) async {}
+
+  /// 中继设置页读到的配置 / 保存过的（不碰主控）
+  List<MeshRelayConfig> relayConfigs = const [];
+  final saved = <(int, bool, int, List<String>, String, String)>[];
+
+  @override
+  Future<String?> loadRelays() async {
+    state = state.copyWith(relays: relayConfigs);
+    return null;
+  }
+
+  @override
+  Future<String?> saveRelay(
+    int id, {
+    required bool enabled,
+    int port = 40000,
+    List<String> staticEndpoints = const [],
+    String ddnsHost = '',
+    String share = 'self',
+  }) async {
+    saved.add((id, enabled, port, staticEndpoints, ddnsHost, share));
+    return null;
+  }
+
   /// 只做规范化与存设置（真的那份开着时还要重新应用配置）
   @override
   Future<String?> setCustomHostname(String input) async {
@@ -80,6 +107,7 @@ Future<void> _pump(
   bool running = false,
   List<NetworkingMode>? calls,
   Size size = const Size(412, 892),
+  void Function(_FakeMesh)? fake,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -90,7 +118,11 @@ Future<void> _pump(
         isRunningProvider.overrideWithValue(running),
         meowSettingProvider.overrideWith(() => _Meow(meow)),
         patchClashConfigProvider.overrideWith(_Patch.new),
-        meshProvider.overrideWith(() => _FakeMesh(mesh, calls ?? [])),
+        meshProvider.overrideWith(() {
+          final f = _FakeMesh(mesh, calls ?? []);
+          fake?.call(f);
+          return f;
+        }),
         meshAutoHostnameProvider.overrideWith((ref) async => 'sm-s9180'),
       ],
       child: MaterialApp(home: Scaffold(body: child)),
@@ -259,6 +291,116 @@ void main() {
     expect(copied, ['100.64.0.21']);
     expect(find.text('删除'), findsNothing);
     expect(find.text('改名'), findsNothing);
+  });
+
+  group('设备中继（喵窝路径与中继设置）', () {
+    final paths = MeshPaths.parse({
+      'links': [
+        {
+          'a': {'type': 'device', 'id': 7, 'name': 'pixel-8', 'ip': '100.64.0.7'},
+          'b': {'type': 'device', 'id': 5, 'name': 'macbook', 'ip': '100.64.0.5'},
+          'path': 'peer_relay',
+          'via': {'device_id': 3, 'name': 'openwrt', 'owner': 'self'},
+          'via_addr': '203.0.113.7:40000',
+          'reported_by': 'both',
+        },
+      ],
+      'relays': [
+        {
+          'device_id': 3,
+          'name': 'openwrt',
+          'owner': 'self',
+          'state': 'active',
+          'port': 40000,
+          'sessions': [
+            {'vni': 9, 'a': {'type': 'device', 'id': 7, 'name': 'pixel-8'}, 'b': {'type': 'other'}, 'bytes': 1048576},
+          ],
+          'unmatched_sessions': 1,
+        },
+      ],
+    });
+    MeshState state({MeshDeviceRelayFlag? flag}) => MeshState(
+      availability: MeshAvailability.available,
+      devices: [
+        _devices[0],
+        _devices[1],
+        const MeshDevice(id: 5, name: 'macbook', ipv4: '100.64.0.5', online: true),
+      ],
+      devicesComplete: true,
+      stateNodeId: 7,
+      deviceRelay: flag,
+      paths: paths,
+      engine: const TsStatus(
+        state: 'Running',
+        self: TsPeer(id: 7, name: 'pixel-8', addresses: ['100.64.0.7']),
+        peers: [
+          TsPeer(id: 5, name: 'macbook', addresses: ['100.64.0.5'], online: true, active: true, relay: 'meowx-1', peerRelay: '203.0.113.7:40000:vni:9'),
+        ],
+      ),
+    );
+    const meow = MeowSettings(
+      account: _admin,
+      tailscaleNodes: false,
+      mesh: MeowMesh(enabled: true, controlUrl: 'https://x', hostname: 'pixel-8', nodeId: 7, panelReason: ''),
+    );
+
+    testWidgets('设备行写经哪台中继；中继设备标「中继 · 状态」，点开能远程关掉它、看经它中继的会话', (tester) async {
+      late _FakeMesh fake;
+      await _pump(
+        tester,
+        const NetworkingPage(),
+        size: const Size(412, 2000),
+        running: true,
+        meow: meow,
+        mesh: state(flag: const MeshDeviceRelayFlag(enabled: true)),
+        fake: (f) => fake = f
+          ..relayConfigs = const [MeshRelayConfig(deviceId: 3, enabled: true, port: 40000, state: 'active', capable: true)],
+      );
+      expect(find.text('经 openwrt 中继'), findsOneWidget);
+      expect(find.text('中继 · 中继中 · 100.64.0.3 · 192.168.1.0/24'), findsOneWidget);
+      // 点开就是设备详情（导航要 App 的全局状态，这里直接画详情页）
+      final row = find.ancestor(of: find.text('openwrt'), matching: find.byType(MeRow));
+      expect(tester.widget<MeRow>(row).onTap, isNotNull);
+      await tester.pumpWidget(const SizedBox());
+      await _pump(
+        tester,
+        const MeshDevicePage(deviceId: 3),
+        size: const Size(412, 2000),
+        running: true,
+        meow: meow,
+        mesh: state(flag: const MeshDeviceRelayFlag(enabled: true)),
+        fake: (f) => fake = f
+          ..relayConfigs = const [MeshRelayConfig(deviceId: 3, enabled: true, port: 40000, state: 'active', capable: true)],
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('作为喵窝中继'), findsWidgets);
+      expect(find.text('中继中'), findsOneWidget);
+      expect(find.text('pixel-8 ↔ 其他用户'), findsOneWidget);
+      expect(find.text('另有 1 个未识别的连接'), findsOneWidget);
+      // 远程关掉家里的中继
+      await tester.tap(find.byType(Switch).first);
+      await tester.pump();
+      await tester.tap(find.text('保存'));
+      await tester.pumpAndSettle();
+      expect(fake.saved.single.$1, 3);
+      expect(fake.saved.single.$2, isFalse);
+    });
+
+    testWidgets('主控不支持 / 管理员没开放设备中继：没有中继标签，路径照样显示', (tester) async {
+      await _pump(tester, const NetworkingPage(), size: const Size(412, 2000), running: true, meow: meow, mesh: state());
+      expect(find.text('经 openwrt 中继'), findsOneWidget);
+      expect(find.textContaining('中继 · 中继中'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await _pump(
+        tester,
+        const NetworkingPage(),
+        size: const Size(412, 2000),
+        running: true,
+        meow: meow,
+        mesh: state(flag: const MeshDeviceRelayFlag(enabled: false)),
+      );
+      expect(find.textContaining('中继 · 中继中'), findsNothing);
+    });
   });
 
   testWidgets('组网页（宽屏）：同样有「已加入」与「同网络的设备」', (tester) async {
