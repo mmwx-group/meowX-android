@@ -62,7 +62,10 @@ void main() {
       expect(p.pathText, '经设备中继');
       // 旧内核没有这些字段
       expect((st.peers[1].rxBytes, st.peers[1].lastHandshake, st.peers[1].peerRelay), (null, null, ''));
-      expect(st.peers[1].pathText, '中继 · 7');
+      expect(st.peers[1].pathText, '经中继服务器 7');
+      // 内核认出中继设备名：写名字（MagicDNS 名去掉后缀）、不写 IP
+      final named = TsPeer.parse({'name': 'po0', 'peerRelay': '49.77.52.25:40000:vni:3', 'peerRelayVia': 'qwrt.mesh.example.', 'peerRelayLatencyMs': 23})!;
+      expect((named.pathText, named.peerRelayLatencyMs), ('经 qwrt 中继', 23));
     });
   });
 
@@ -284,6 +287,10 @@ void main() {
         selfId: 12,
       )!;
       expect((l.text, l.stale), ('经 home-openwrt 中继', false));
+      // 本机认得出的名字优先于主控的
+      final local = _peer('100.64.0.21', peerRelay: '203.0.113.7:40000:vni:12345');
+      final mine = TsPeer(name: local.name, addresses: local.addresses, active: true, peerRelay: local.peerRelay, peerRelayVia: 'qwrt');
+      expect(meshPathLabel(local: mine, paths: paths, deviceId: 7, selfId: 12)!.text, '经 qwrt 中继');
       // 主控说的是中继、本机实时是直连：显示直连
       expect(meshPathLabel(local: _peer('100.64.0.21', curAddr: '1.2.3.4:5'), paths: paths, deviceId: 7, selfId: 12)!.text, '直连');
       // 对不上名字：不带名字
@@ -320,7 +327,69 @@ void main() {
         ],
       });
       expect(meshPathLabel(paths: other, deviceId: 0, deviceIp: '100.64.0.21', selfId: 12)!.text, '经 bob-nas（他人的） 中继');
-      expect(meshPathLabel(paths: other, deviceId: 8, selfId: 12)!.text, '经设备中继 198.51.100.2:40000');
+      // 主控对不上是哪台：只写「经设备中继」，不写 IP
+      expect(meshPathLabel(paths: other, deviceId: 8, selfId: 12)!.text, '经设备中继');
+    });
+  });
+
+  group('节点喵窝小标的链路气泡', () {
+    final paths = MeshPaths.parse({
+      'links': [
+        {
+          'a': {'type': 'device', 'id': 12, 'ip': '100.64.0.5'},
+          'b': {'type': 'server', 'id': 7, 'name': 'po0', 'ip': '100.64.0.21'},
+          'path': 'peer_relay',
+          'via': {'device_id': 15, 'name': 'qwrt', 'owner': 'self'},
+          'via_addr': '49.77.52.25:40000',
+        },
+        {
+          'a': {'type': 'device', 'id': 12, 'ip': '100.64.0.5'},
+          'b': {'type': 'server', 'id': 9, 'name': 'tokyo', 'ip': '100.64.0.25'},
+          'path': 'derp',
+          'derp': {'region_code': 'meowx-3', 'name': 'hkaliyun'},
+          'stale': true,
+          'reported_at': '2026-11-28T09:50:00Z',
+        },
+      ],
+    });
+    MeshViaInfo info(TsPeer? peer, {String ip = '100.64.0.21', bool on = true}) => meshViaInfo(
+      serverIp: ip,
+      meshOn: on,
+      engine: _status([?peer]),
+      paths: paths,
+      servers: const [MeshServer(name: '华东 PO0', meshIp: '100.64.0.21')],
+      selfId: 12,
+      selfIp: '100.64.0.5',
+      now: _now,
+    );
+
+    test('经设备中继：名字大字、中继地址去掉 VNI、往返时延；本机认得出时不补主控记录', () {
+      final p = TsPeer(name: 'po0', addresses: const ['100.64.0.21'], active: true, peerRelay: '49.77.52.25:40000:vni:12345', peerRelayVia: 'qwrt', peerRelayLatencyMs: 23);
+      final i = info(p);
+      expect((i.target, i.ip, i.kind, i.path), ('华东 PO0', '100.64.0.21', MeshViaKind.relay, '经 qwrt 中继'));
+      expect(i.details, ['中继地址 49.77.52.25:40000', '经中继往返 23 ms']);
+      expect(i.panel, isNull);
+      // 本机认不出、主控认得出：大字用主控的名字，再补一行主控记录
+      final j = info(TsPeer(name: 'po0', addresses: const ['100.64.0.21'], active: true, peerRelay: '49.77.52.25:40000:vni:12345'));
+      expect((j.path, j.panel), ('经 qwrt 中继', '主控记录：经 qwrt 中继'));
+    });
+
+    test('直连 / 经中继服务器 / 空闲 / 没连着', () {
+      final d = info(_peer('100.64.0.21', curAddr: '198.51.100.9:41641'));
+      expect((d.kind, d.path), (MeshViaKind.direct, '直连'));
+      expect(d.details, ['对端地址 198.51.100.9:41641']);
+      final r = info(_peer('100.64.0.25', relay: 'meowx-3'), ip: '100.64.0.25');
+      expect((r.kind, r.path), (MeshViaKind.derp, '经中继服务器 hkaliyun'));
+      expect(r.details, ['中继服务器区域 meowx-3']);
+      expect(r.panel, '主控记录：经中继服务器 hkaliyun · 10 分钟前');
+      expect(r.target, 'tokyo');
+      final idle = info(const TsPeer(name: 'po0', addresses: ['100.64.0.21']));
+      expect((idle.kind, idle.path), (MeshViaKind.idle, '空闲：最近没有往它发过包'));
+      expect(idle.details, ['有流量时先经中继服务器，同时尝试直连或设备中继']);
+      expect(idle.panel, '主控记录：经 qwrt 中继');
+      expect(info(null).path, '喵窝设备列表里没有这台服务器');
+      expect(info(_peer('100.64.0.21', curAddr: '1.2.3.4:5'), on: false).kind, MeshViaKind.unavailable);
+      expect(meshViaInfo(meshOn: true).target, '?');
     });
   });
 

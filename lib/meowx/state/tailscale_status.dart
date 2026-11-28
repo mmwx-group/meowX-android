@@ -66,6 +66,8 @@ class TsPeer {
     this.curAddr = '',
     this.relay = '',
     this.peerRelay = '',
+    this.peerRelayVia = '',
+    this.peerRelayLatencyMs,
     this.rxBytes,
     this.txBytes,
     this.lastHandshake,
@@ -88,6 +90,12 @@ class TsPeer {
   /// 经设备中继时的中继地址与 VNI（同官方 tailscaled：`ip:port:vni:N`）；不经设备中继为空
   final String peerRelay;
 
+  /// 内核认出来的中继设备名（MagicDNS 短名）；认不出为空
+  final String peerRelayVia;
+
+  /// 最近一次经中继 ping 对端的往返毫秒数
+  final int? peerRelayLatencyMs;
+
   /// 这个对端的 WireGuard 会话累计收发字节、最近一次握手（旧内核没有）
   final int? rxBytes;
   final int? txBytes;
@@ -96,13 +104,13 @@ class TsPeer {
 
   bool get direct => curAddr.isNotEmpty;
 
-  /// 「经设备中继」/「直连」/「中继 · 区域」/「空闲」（MeowX 同一写法）。设备之间按需打通：最近没流量、也没有直连地址的
-  /// 还没真正连过（relay 只是对方的家中继），以前一律写成「中继」，要访问一次才变「直连」，看着像没打通
+  /// 「经 X 中继」/「直连」/「经中继服务器 区域」/「空闲」（与 MeowX 同一写法；中继设备只写名字、不写 IP，认不出写「经设备中继」）。
+  /// 设备之间按需打通：最近没流量、也没有直连地址的还没真正连过（relay 只是对方的家中继），写「空闲」
   String get pathText {
-    if (peerRelay.isNotEmpty) return '经设备中继';
+    if (peerRelay.isNotEmpty) return peerRelayVia.isEmpty ? '经设备中继' : '经 ${meshShortName(peerRelayVia)} 中继';
     if (direct) return '直连';
     if (!active) return '空闲';
-    return relay.isEmpty ? '中继' : '中继 · $relay';
+    return relay.isEmpty ? '经中继服务器' : '经中继服务器 $relay';
   }
 
   static TsPeer? parse(Object? o) {
@@ -117,12 +125,20 @@ class TsPeer {
       curAddr: o['curAddr']?.toString() ?? '',
       relay: o['relay']?.toString() ?? '',
       peerRelay: o['peerRelay']?.toString() ?? '',
+      peerRelayVia: o['peerRelayVia']?.toString() ?? '',
+      peerRelayLatencyMs: _int(o['peerRelayLatencyMs']),
       rxBytes: _int(o['rxBytes']),
       txBytes: _int(o['txBytes']),
       lastHandshake: DateTime.tryParse(o['lastHandshake']?.toString() ?? ''),
       lastSeen: DateTime.tryParse(o['lastSeen']?.toString() ?? ''),
     );
   }
+}
+
+/// 设备名的短名：MagicDNS 名去掉后缀（`qwrt.mesh.example.com.` → `qwrt`）
+String meshShortName(String name) {
+  final i = name.indexOf('.');
+  return i <= 0 ? name : name.substring(0, i);
 }
 
 int? _int(Object? v) => switch (v) {

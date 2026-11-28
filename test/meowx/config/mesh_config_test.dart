@@ -522,7 +522,7 @@ void main() {
       expect(r.error, isNull);
       expect((st.running, st.self!.id, st.peers.length), (true, 15, 3));
       expect(st.peerFor(id: 3)!.pathText, '直连');
-      expect(st.peerFor(ip: '100.81.135.22')!.pathText, '中继 · meowx-1');
+      expect(st.peerFor(ip: '100.81.135.22')!.pathText, '经中继服务器 meowx-1');
       // 在线但最近没流量、也没有直连地址：还没真正连过，relay 只是对方的家中继，不算「中继」
       expect(st.peerFor(id: 6)!.pathText, '空闲');
       expect(st.peerFor(id: 99), isNull);

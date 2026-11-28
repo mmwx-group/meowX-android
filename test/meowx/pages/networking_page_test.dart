@@ -58,6 +58,9 @@ class _FakeMesh extends MeshController {
   @override
   Future<void> pollPaths({Duration every = const Duration(seconds: 15)}) async {}
 
+  @override
+  Future<void> pollEngine() async {}
+
   /// 中继设置页读到的配置 / 保存过的（不碰主控）
   List<MeshRelayConfig> relayConfigs = const [];
   final saved = <(int, bool, int, List<String>, String, String)>[];
@@ -180,7 +183,7 @@ void main() {
     expect(find.text('家里'), findsOneWidget);
     expect(find.text('已连接'), findsOneWidget);
     expect(find.text('100.101.1.2'), findsOneWidget);
-    expect(find.text('中继 · tok'), findsOneWidget);
+    expect(find.text('经中继服务器 tok'), findsOneWidget);
     await tester.tap(find.text('喵窝'));
     await tester.pumpAndSettle();
     expect(find.text('切换到「喵窝」'), findsOneWidget);
@@ -677,6 +680,39 @@ void main() {
       await tester.tap(find.byTooltip('经喵窝连接'));
       await tester.pumpAndSettle();
       expect(find.textContaining('不占服务器的 IP 白名单名额'), findsOneWidget);
+    });
+
+    testWidgets('喵窝小标点开看链路：连到哪台、经哪台设备中继（写名字不写 IP）、中继地址与往返', (tester) async {
+      meshRuntime.whitelistNodes.value = const ['华东 · 喵窝'];
+      meshRuntime.whitelistServers = const {'华东 · 喵窝': '100.64.0.21'};
+      addTearDown(() => meshRuntime.whitelistServers = const {});
+      await _pump(
+        tester,
+        const MeshViaBadge('华东 · 喵窝'),
+        running: true,
+        meow: const MeowSettings(
+          account: _admin,
+          mesh: MeowMesh(enabled: true, controlUrl: 'https://x', hostname: 'pixel-8', nodeId: 7, panelReason: ''),
+        ),
+        mesh: const MeshState(
+          availability: MeshAvailability.available,
+          servers: [MeshServer(name: '华东 PO0', meshIp: '100.64.0.21')],
+          engine: TsStatus(
+            state: 'Running',
+            peers: [
+              TsPeer(id: 21, name: 'po0', addresses: ['100.64.0.21'], online: true, active: true, peerRelay: '49.77.52.25:40000:vni:9', peerRelayVia: 'qwrt', peerRelayLatencyMs: 23),
+            ],
+          ),
+        ),
+      );
+      await tester.tap(find.byTooltip('经喵窝连接'));
+      await tester.pumpAndSettle();
+      expect(find.text('华东 · 喵窝'), findsOneWidget);
+      expect(find.textContaining('华东 PO0'), findsOneWidget);
+      expect(find.text('经 qwrt 中继'), findsOneWidget);
+      expect(find.text('中继地址 49.77.52.25:40000'), findsOneWidget);
+      expect(find.text('经中继往返 23 ms'), findsOneWidget);
+      expect(find.textContaining('vni'), findsNothing);
     });
   });
 }

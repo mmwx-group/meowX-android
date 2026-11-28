@@ -66,6 +66,9 @@ class MeshRuntime {
   /// 当前订阅里经喵窝拨号的白名单节点名（`_mmwx-mesh`，应用配置时记下的）：节点格据此画「喵窝」小标
   final whitelistNodes = ValueNotifier<List<String>>(const []);
 
+  /// 这些节点的服务器地址（服务器的喵窝 IP）：小标的链路气泡据此找内核里的对端与主控的连接
+  Map<String, String> whitelistServers = const {};
+
   /// 当前订阅里有没有白名单节点（不管这次是经喵窝还是被拿掉）：on / off 变了而订阅不是本主控的（拉不到新版本）时，
   /// 据此决定要不要按新状态重新生成运行配置
   bool hasWhitelistNodes = false;
@@ -124,6 +127,7 @@ List<dynamic> applyNetworkingToConfig(
       meshRuntime.subscriptionNodes.value = patch.subscriptionTailscaleNodes;
     }
     meshRuntime.hasWhitelistNodes = whitelist.viaMesh.isNotEmpty || whitelist.removed.isNotEmpty || whitelist.undialable.isNotEmpty;
+    meshRuntime.whitelistServers = whitelist.servers;
     if (!listEquals(meshRuntime.whitelistNodes.value, whitelist.viaMesh)) {
       meshRuntime.whitelistNodes.value = whitelist.viaMesh;
     }
@@ -1043,6 +1047,9 @@ class MeshController extends Notifier<MeshState> {
       if (id != null && id != _mesh.nodeId) _updateMesh((m) => m.copyWith(nodeId: id));
     }
   }
+
+  /// 只问一次内核状态（节点小标的链路气泡打开时）
+  Future<void> pollEngine() => _demo ? Future.value() : _pollEngine();
 
   /// 向主控要一把一次性入网 key（自动的 30 秒内最多一次，用户点的 10 秒；主控那边每个账号每分钟限 5 次）
   Future<bool> _enroll({required String hostname, int? previous, bool force = false}) async {

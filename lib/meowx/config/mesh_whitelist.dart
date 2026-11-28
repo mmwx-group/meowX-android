@@ -95,7 +95,13 @@ List<dynamic> dropRulesTargeting(List<dynamic> rules, Set<String> names) => [
 
 /// [applyMeshWhitelist] 的结果。
 class MeshWhitelistPatch {
-  const MeshWhitelistPatch({required this.rules, this.viaMesh = const [], this.removed = const [], this.undialable = const []});
+  const MeshWhitelistPatch({
+    required this.rules,
+    this.viaMesh = const [],
+    this.removed = const [],
+    this.undialable = const [],
+    this.servers = const {},
+  });
 
   /// 改写后的订阅规则（off 时目标是拿掉的节点的已删掉；新列表）
   final List<dynamic> rules;
@@ -108,6 +114,9 @@ class MeshWhitelistPatch {
 
   /// on 时因为经喵窝拨不了（[meshDialable]）而拿掉的节点名
   final List<String> undialable;
+
+  /// 经喵窝拨号的节点 → 它的服务器地址（喵窝版节点是服务器的喵窝 IP；小标的链路气泡据此找对端）
+  final Map<String, String> servers;
 }
 
 /// 喵窝版节点能不能经「喵窝」拨号。内核经喵窝只转 TCP（relay.rs 的 mesh carrier），
@@ -156,7 +165,11 @@ MeshWhitelistPatch applyMeshWhitelist(Map<String, dynamic> rawConfig, List<dynam
       else
         p,
   ];
-  return MeshWhitelistPatch(rules: current, viaMesh: names, undialable: undialable);
+  final servers = <String, String>{
+    for (final p in rawConfig['proxies'] as List)
+      if (p is Map && p['name'] is String && names.contains(p['name']) && p['server'] != null) p['name'] as String: p['server'].toString(),
+  };
+  return MeshWhitelistPatch(rules: current, viaMesh: names, undialable: undialable, servers: servers);
 }
 
 /// 拿掉喵窝版节点 [removed]：先删掉目标是它们的规则（rules 与 sub-rules，含逻辑规则）——留着内核会拒载整份配置；

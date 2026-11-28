@@ -254,19 +254,18 @@ class MeshPathReporter {
   final links = paths?.links ?? const <MeshLink>[];
   bool isTarget(MeshLinkEnd? e) => e != null && ((e.isDevice && e.id == deviceId) || (deviceIp.isNotEmpty && e.ip == deviceIp));
   final link = links.firstWhereOrNull((l) => isTarget(l.otherEnd(deviceId: selfId, ip: selfIp)));
-  String viaText(MeshLink l) => l.viaName.isNotEmpty
-      ? '经 ${l.viaName}${l.viaOwner == 'other' ? '（他人的）' : ''} 中继'
-      : (l.viaAddr.isEmpty ? '经设备中继' : '经设备中继 ${l.viaAddr}');
   final mine = local == null ? null : meshLocalPath(local);
   if (mine != null) {
     switch (mine.path) {
       case MeshPathKind.direct:
         return (text: '直连', stale: false, at: null);
       case MeshPathKind.peerRelay:
+        // 本机认得出的中继设备名优先（主控可能还没认出是哪台），再按中继地址对主控的；都没有不写 IP
+        if (local!.peerRelayVia.isNotEmpty) return (text: '经 ${meshShortName(local.peerRelayVia)} 中继', stale: false, at: null);
         final addr = meshRelayAddr(mine.value);
         final named = [?link, ...links]
             .firstWhereOrNull((l) => l.path == MeshPathKind.peerRelay && l.viaAddr == addr && l.viaName.isNotEmpty);
-        return (text: named == null ? '经设备中继' : viaText(named), stale: false, at: null);
+        return (text: named == null ? '经设备中继' : meshLinkText(named), stale: false, at: null);
       default:
         final named = [?link, ...links]
             .firstWhereOrNull((l) => l.path == MeshPathKind.derp && l.derpRegion == mine.value && l.derpName.isNotEmpty);
@@ -274,12 +273,101 @@ class MeshPathReporter {
     }
   }
   if (link == null) return null;
-  final text = switch (link.path) {
-    MeshPathKind.direct => '直连',
-    MeshPathKind.peerRelay => viaText(link),
-    _ => link.derpName.isNotEmpty || link.derpRegion.isNotEmpty ? '经中继服务器 ${link.derpName.isNotEmpty ? link.derpName : link.derpRegion}' : '经中继服务器',
-  };
-  return (text: text, stale: link.stale, at: link.reportedAt);
+  return (text: meshLinkText(link), stale: link.stale, at: link.reportedAt);
+}
+
+/// 只按主控的一条连接写路径：直连 / 经 X 中继（他人的加「（他人的）」，认不出写「经设备中继」、不写 IP）/ 经中继服务器 Y
+String meshLinkText(MeshLink l) => switch (l.path) {
+  MeshPathKind.direct => '直连',
+  MeshPathKind.peerRelay => l.viaName.isEmpty ? '经设备中继' : '经 ${l.viaName}${l.viaOwner == 'other' ? '（他人的）' : ''} 中继',
+  _ => l.derpName.isNotEmpty || l.derpRegion.isNotEmpty ? '经中继服务器 ${l.derpName.isNotEmpty ? l.derpName : l.derpRegion}' : '经中继服务器',
+};
+
+enum MeshViaKind { direct, relay, derp, idle, unavailable }
+
+/// 节点上「喵窝」小标点开的气泡内容（与 MeowX 的 MeshViaDetail 同一套）：连到哪台服务器、现在怎么走（大字）、
+/// 地址 / 时延（等宽小字）、本机说不清时主控记录的一句。路径以本机内核的实时值为准，名字从主控补全
+class MeshViaInfo {
+  const MeshViaInfo({required this.target, this.ip, required this.kind, required this.path, this.details = const [], this.panel});
+
+  /// 服务器名（拿不到写地址）
+  final String target;
+
+  /// 服务器的喵窝地址
+  final String? ip;
+  final MeshViaKind kind;
+
+  /// 一句话：「经 qwrt 中继」「直连」「经中继服务器 hkaliyun」…
+  final String path;
+  final List<String> details;
+  final String? panel;
+}
+
+MeshViaInfo meshViaInfo({
+  String? serverIp,
+  required bool meshOn,
+  TsStatus? engine,
+  MeshPaths? paths,
+  List<MeshServer> servers = const [],
+  int? selfId,
+  String selfIp = '',
+  DateTime? now,
+}) {
+  final ip = serverIp == null || serverIp.isEmpty ? null : serverIp;
+  final peer = ip == null ? null : engine?.peerFor(ip: ip);
+  final link = ip == null
+      ? null
+      : paths?.links.firstWhereOrNull((l) => l.otherEnd(deviceId: selfId, ip: selfIp)?.ip == ip);
+  // 服务器名：主控 status 的 servers > 主控连接里另一端的名字 > 内核里的主机名
+  final linkName = link?.otherEnd(deviceId: selfId, ip: selfIp)?.name ?? '';
+  final named = servers.firstWhereOrNull((s) => s.meshIp == ip)?.name ??
+      (linkName.isNotEmpty ? linkName : null) ??
+      (peer?.name.isNotEmpty == true ? peer!.name : null);
+  final target = named ?? ip ?? '?';
+  if (!meshOn || engine == null || !engine.running) {
+    return MeshViaInfo(target: target, ip: ip, kind: MeshViaKind.unavailable, path: '喵窝没有连着');
+  }
+  if (peer == null) {
+    return MeshViaInfo(target: target, ip: ip, kind: MeshViaKind.unavailable, path: '喵窝设备列表里没有这台服务器');
+  }
+  final label = meshPathLabel(local: peer, paths: paths, deviceId: -1, deviceIp: ip!, selfId: selfId, selfIp: selfIp);
+  final MeshViaKind kind;
+  var path = label?.text ?? peer.pathText;
+  final details = <String>[];
+  if (peer.peerRelay.isNotEmpty) {
+    kind = MeshViaKind.relay;
+    // 「ip:port:vni:N」只留地址，VNI 对用户没意义
+    details.add('中继地址 ${meshRelayAddr(peer.peerRelay)}');
+    if (peer.peerRelayLatencyMs case final ms?) details.add('经中继往返 $ms ms');
+  } else if (peer.curAddr.isNotEmpty) {
+    kind = MeshViaKind.direct;
+    details.add('对端地址 ${peer.curAddr}');
+  } else if (!peer.active) {
+    kind = MeshViaKind.idle;
+    path = '空闲：最近没有往它发过包';
+    details.add('有流量时先经中继服务器，同时尝试直连或设备中继');
+  } else {
+    kind = MeshViaKind.derp;
+    if (peer.relay.isNotEmpty) details.add('中继服务器区域 ${peer.relay}');
+  }
+  String? panel;
+  if (link != null) {
+    if (kind == MeshViaKind.relay && peer.peerRelayVia.isEmpty && link.path == MeshPathKind.peerRelay) {
+      // 本机认不出中继设备时，主控那边认出来的补一句
+      panel = '主控记录：${meshLinkText(link)}';
+    } else if (kind == MeshViaKind.idle || kind == MeshViaKind.derp) {
+      panel = '主控记录：${meshLinkText(link)}${link.stale && link.reportedAt != null ? ' · ${_relative(link.reportedAt!, now ?? DateTime.now())}' : ''}';
+    }
+  }
+  return MeshViaInfo(target: target, ip: ip, kind: kind, path: path, details: details, panel: panel);
+}
+
+String _relative(DateTime t, DateTime now) {
+  final d = now.difference(t);
+  if (d.inMinutes < 1) return '刚刚';
+  if (d.inHours < 1) return '${d.inMinutes} 分钟前';
+  if (d.inDays < 1) return '${d.inHours} 小时前';
+  return '${d.inDays} 天前';
 }
 
 /// 中继设备状态的一行文字（[pendingSince]：保存成开启的时刻，pending 超过 3 分钟提示设备没响应）
