@@ -251,8 +251,9 @@ jobs:
           path: ./dist/*
           overwrite: true
 
-  # Linux：deb + AppImage，amd64 / arm64。构建机用 22.04（glibc 2.35）：装得上 Ubuntu 22.04+ / Debian 12+。
+  # Linux：deb + AppImage，amd64 / arm64。按 Ubuntu 22.04（glibc 2.35）编：装得上 Ubuntu 22.04+ / Debian 12+。
   # 出包后在干净容器里装一遍、起一次（冒烟结果单独上传，名字不以 MeowX- 开头，不进 CDN）。
+  # arm64 在 GitHub 托管机上；amd64 在组织的自托管机 LAX（标签 lax，Debian 13，见 linux-amd64）。
   linux:
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'linux' }}
     runs-on: ${{ matrix.runner }}
@@ -263,8 +264,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - arch: amd64
-            runner: ubuntu-22.04
           - arch: arm64
             runner: ubuntu-22.04-arm
     env:
@@ -304,18 +303,8 @@ jobs:
           go-version: ${{ env.GO_VERSION }}
           cache: false
 
-      # 官方只发 x64 的 Linux SDK 压缩包：amd64 用 action（带缓存），arm64 按版本号 git 拉
-      - name: Setup Flutter (amd64)
-        if: matrix.arch == 'amd64'
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
-          cache-key: flutter-linux-${{ hashFiles('**/pubspec.lock') }}
-
+      # 官方只发 x64 的 Linux SDK 压缩包：arm64 按版本号 git 拉
       - name: Setup Flutter (arm64)
-        if: matrix.arch == 'arm64'
         run: |
           git clone --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
@@ -364,5 +353,134 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: smoke-linux-${{ env.ARCH }}
+          path: ./smoke/*
+          if-no-files-found: ignore
+
+  # Linux amd64：组织的自托管机 LAX（Debian 13 x86_64，8 核 / 7GB / 磁盘紧，别的仓库也在用）。
+  # 主机是 glibc 2.41，直接编出来的 22.04 打不开，所以在 ubuntu:22.04 容器里编。容器里是 root，而工作区、_temp、
+  # 工具缓存都挂自主机：Rust / Go / Flutter 都装进容器自己的 /opt（不用 setup-go / flutter-action，免得往共用的
+  # 工具缓存里写 root 的文件，坏了别的仓库的任务），HOME 也指到容器里；最后把工作区交还主机的 runner 用户、清掉 build/。
+  # 冒烟要 docker run，在下面单独一个不进容器的任务里跑。
+  linux-amd64:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'linux' }}
+    runs-on: [self-hosted, Linux, X64, lax]
+    container:
+      image: ubuntu:22.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    env:
+      ARCH: amd64
+      DEBIAN_FRONTEND: noninteractive
+      HOME: /root
+      CARGO_HOME: /opt/cargo
+      RUSTUP_HOME: /opt/rustup
+      PUB_CACHE: /opt/pub-cache
+      # 内存只有 7GB：内核（Rust）编译并发调小
+      CARGO_BUILD_JOBS: '4'
+    steps:
+      # 先装 git / ssh：actions/checkout 没有 git 会退回下载压缩包（没有 .git，取不到子模块记下的提交）
+      - name: Install Build Dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git openssh-client ca-certificates curl unzip xz-utils zip file \
+            build-essential clang cmake ninja-build pkg-config libgtk-3-dev libayatana-appindicator3-dev \
+            libkeybinder-3.0-dev libfuse2 libstdc++-12-dev libclang-dev
+          git config --global --add safe.directory '*'
+
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Resolve core commit
+        id: core
+        shell: bash
+        run: echo "sha=$(git rev-parse HEAD:core)" >> "$GITHUB_OUTPUT"
+      - name: Checkout core
+        uses: actions/checkout@v6
+        with:
+          repository: mmwx-group/meowX-core-rs
+          ref: ${{ steps.core.outputs.sha }}
+          path: core
+          ssh-key: ${{ secrets.CORE_DEPLOY_KEY }}
+          fetch-depth: 1
+
+      - name: Setup toolchains (Rust / Go / Flutter / appimagetool, in container)
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable --no-modify-path
+          curl -fsSL --retry 3 "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz" | tar -C /opt -xz
+          curl -fsSL --retry 3 "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz" | tar -C /opt -xJ
+          curl -fsSL --retry 3 -o /usr/local/bin/appimagetool "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+          chmod +x /usr/local/bin/appimagetool
+          { echo /opt/cargo/bin; echo /opt/go/bin; echo /opt/flutter/bin; } >> "$GITHUB_PATH"
+
+      - name: Build MeowX Rust (Linux)
+        shell: bash
+        run: |
+          flutter --version
+          flutter config --no-analytics --enable-linux-desktop
+          flutter pub get
+          dart run build_runner build -d
+          flutter build linux --release --dart-define=APP_ENV=stable "--dart-define=APP_ASSET_SUFFIX=linux-${ARCH}.deb"
+
+      - name: Package (deb + AppImage)
+        shell: bash
+        run: |
+          bash linux/packaging/package_linux.sh ${ARCH}
+          ls -la dist
+
+      - name: Upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: MeowX-Rust-linux-${{ env.ARCH }}
+          path: ./dist/*
+          overwrite: true
+
+      # 磁盘紧：清掉编译产物；工作区与 _temp 交还主机上 runner 的用户（容器里建的文件属于 root，下一次 checkout 清不掉）
+      - name: Clean up
+        if: always()
+        shell: bash
+        run: |
+          rm -rf build core/target .dart_tool
+          owner=$(stat -c '%u:%g' "$GITHUB_WORKSPACE/..")
+          chown -R "$owner" "$GITHUB_WORKSPACE" "$RUNNER_TEMP" || true
+
+  linux-amd64-smoke:
+    needs: linux-amd64
+    runs-on: [self-hosted, Linux, X64, lax]
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout (packaging scripts)
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          sparse-checkout: linux/packaging
+
+      - name: Download package
+        uses: actions/download-artifact@v7
+        with:
+          name: MeowX-Rust-linux-amd64
+          path: dist
+
+      - name: Smoke Test
+        run: |
+          mkdir -p smoke
+          for image in ubuntu:22.04 ubuntu:24.04; do
+            tag=$(echo "$image" | tr ':' '-')
+            docker run --rm -v "$PWD/dist:/dist:ro" -v "$PWD/smoke:/smoke" -v "$PWD/linux/packaging:/pkg:ro" \
+              "$image" bash /pkg/smoke_linux.sh "$tag"
+          done
+          ls -la smoke
+
+      - name: Upload Smoke Result
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-linux-amd64
           path: ./smoke/*
           if-no-files-found: ignore
