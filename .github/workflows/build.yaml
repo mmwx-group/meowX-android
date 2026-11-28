@@ -469,6 +469,8 @@ jobs:
 
       - name: Smoke Test
         run: |
+          # 产物经 upload / download-artifact 走一遍会丢掉可执行位
+          chmod +x dist/*.AppImage
           mkdir -p smoke
           for image in ubuntu:22.04 ubuntu:24.04; do
             tag=$(echo "$image" | tr ':' '-')
