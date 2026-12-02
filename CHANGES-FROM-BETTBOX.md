@@ -323,3 +323,11 @@
 - `lib/models/meow.dart`（MeowX 的设置模型）：`MeowMesh` 加 `whitelistViaMesh`（「白名单节点经喵窝连线」，缺省开，老配置没有这个键也算开；本机偏好、退出登录不清）。
 - `lib/models/profile.dart`：`Profile.update` 发请求前经 `meowSubscriptionRequestHeaders`（`lib/meowx/state/mesh_whitelist.dart`）补请求头：登录过的主控的订阅（同主机、上次应答头里的实时通道地址是这台主控、或没有那个应答头时路径像主控订阅）带 `X-MeowX-Mesh: on|off`，别家订阅原样。
 - 其余在 `lib/meowx/`：纯逻辑 `config/mesh_whitelist.dart`（on 的条件、本主控订阅的认法、运行配置里 `_mmwx-mesh` 节点：on 时加 `dialer-proxy: 喵窝`（已有的不覆盖），off 时拿掉并摘掉分组成员、空组补 DIRECT、rules / sub-rules 里目标是它们的规则（含 AND / OR / NOT）整行删掉，两种都去掉私有字段）；`state/mesh.dart`（生成运行配置时接在「组网」改写之后；on / off 变了重拉当前在用的本主控订阅，拉不到就按新状态重新生成配置；喵窝管理接口按 HTTP 码分别处理：401 登录续期、403 / 409 重查 status、429 / 503 退避、502 只提示不清状态）；`panel/client.dart` 加 `rpcWithStatus`（带回 RPC 保留的业务状态码）；`panel/mesh.dart`（status 的 `access_scope` / `device_limit` / 预留的 `servers`，共享设备的 `dns_name` / `pending_routes` 与站点路由器）；「组网」页的访问范围、设备上限、站点路由器、可用服务器与开关（`pages/settings/networking_page.dart`），节点格的「喵窝」小标（`pages/proxies/mesh_badge.dart`）。没动内核。
+
+## 2026-12-02 · 主控通知：实时通道的事件发成系统通知（分支 feat/panel-notices，五端同一份规格，MeowX 仓库 `Design/panel-notices.md`）
+- 内核子模块 `core`（meowX-core-rs 分支 `feat/panel-notices` 187ada3）：`src/panel.rs` 把经 WS 推来、换上了的 `entry_failover`（带 IP 变没变 / 端口变没变 / 键在不在当前配置里）与带标题的不认识的消息作为 `meowPanelEvent` 消息推给 Dart（`type` 以 meow 开头，Bettbox 的消息分派不管它）；连上时的快照、拉取来的不推。消息形状同 meowC 的 Go 内核。
+- `plugins/tray_manager/windows/tray_manager_plugin.cpp`：加方法 `displayBalloon`（托盘图标的气泡通知，Windows 10 起系统显示成 Toast；标题 63 字 / 正文 255 字以内）。Dart 侧不改插件，直接调它的通道。
+- `android/app/src/main/kotlin/com/miaomiaowux/app/rust/MainActivity.kt`：界面引擎多挂一个 `MeowXNoticePlugin`（新文件 `meowx/MeowXNoticePlugin.kt`：通道 `meowx/notice`，发到通知渠道「主控通知」（重要性：默认），点通知打开 App；`requestPermission` 弹安卓 13+ 的通知权限框）。`POST_NOTIFICATIONS` 清单里本来就有。
+- `pubspec.yaml`：`dbus` 从间接依赖写成直接依赖（Linux 上经会话总线调 `org.freedesktop.Notifications`，版本不变）。
+- `lib/models/meow.dart`：`MeowSettings.panelNotices`（缺省开）。
+- 其余在 `lib/meowx/`：纯逻辑 `panel/panel_notice.dart`（哪些事件通知、文字、同一个键 5 分钟一次的节流）；`state/system_notifier.dart`（各平台的出口；Linux 的图标 / 桌面入口名是 `meowx-rust`）；`state/panel_notices.dart`（开关、接 `meowPanelEvent`、拨开开关时申请通知权限——安卓每次启动底层已申请过一次，不再自动弹第二次）；`state/realtime_sync.dart`（主控推送触发的重拉内容真变了就发「订阅已更新」）；订阅卡「同步间隔」下面的开关行「主控通知」（`pages/me/settings_rows.dart` 的 `SyncRows`）。界面不在时（安卓上 VPN 服务在后台跑）入口切换不通知；订阅变更等界面回来重拉后照样通知。测试 `test/meowx/panel/panel_notice_test.dart`、`test/meowx/state/panel_notices_test.dart`。

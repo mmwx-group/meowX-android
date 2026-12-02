@@ -10,6 +10,7 @@ import android.util.Log
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.miaomiaowux.app.rust.meowx.MeowXNoticePlugin
 import com.miaomiaowux.app.rust.meowx.MeowXWidgetPlugin
 import com.miaomiaowux.app.rust.plugins.AppPlugin
 import com.miaomiaowux.app.rust.plugins.ServicePlugin
@@ -69,7 +70,8 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
 
         // MeowX：MeowXWidgetPlugin = 桌面小组件的数据通道（只挂在界面引擎上，见 meowx/MeowXWidgetPlugin.kt）
-        listOf(VpnPlugin, AppPlugin(), ServicePlugin(), TilePlugin(), MeowXWidgetPlugin()).forEach { plugin ->
+        // MeowXNoticePlugin = 主控通知发成系统通知（见 meowx/MeowXNoticePlugin.kt）
+        listOf(VpnPlugin, AppPlugin(), ServicePlugin(), TilePlugin(), MeowXWidgetPlugin(), MeowXNoticePlugin()).forEach { plugin ->
             if (flutterEngine.plugins.get(plugin.javaClass) == null) {
                 flutterEngine.plugins.add(plugin)
             }

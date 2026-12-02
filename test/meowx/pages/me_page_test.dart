@@ -241,7 +241,13 @@ const _phone = Size(412, 892);
 
 /// 滚到入口行、点开它的设置页（整页推入），等转场播完。
 Future<void> _openSheet(WidgetTester tester, String entry) async {
-  final row = find.widgetWithText(MeRow, entry).first;
+  // 入口行排在懒加载列表的后面、窄屏上还没建出来时先往下滚（订阅卡里多了「主控通知」一行之后，320 宽的屏上「本地代理」就在这种位置）
+  final rows = find.widgetWithText(MeRow, entry);
+  for (var i = 0; i < 20 && rows.evaluate().isEmpty; i++) {
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
+    await tester.pump();
+  }
+  final row = rows.first;
   await tester.ensureVisible(row);
   await tester.pumpAndSettle();
   await tester.tap(row);
@@ -627,6 +633,12 @@ void main() {
     expect(find.textContaining('192.168.31.120:7890'), findsNothing);   // 没开局域网时只列本机地址
     expect(find.textContaining('127.0.0.1:7890'), findsOneWidget);
     expect(find.text('代理应用'), findsOneWidget);
+    // 主控通知：订阅同步里的开关，缺省开，说明文字五端一致
+    expect(find.text('主控更新了订阅、切换了节点入口时发一条系统通知。同一件事 5 分钟内只提醒一次。'), findsOneWidget);
+    expect(_container(tester, SyncRows).read(meowSettingProvider).panelNotices, isTrue);
+    await tester.tap(find.text('主控通知'));
+    await tester.pump();
+    expect(_container(tester, SyncRows).read(meowSettingProvider).panelNotices, isFalse);
   });
 
   testWidgets('绕过代理 / DNS 劫持 / 排除域名：列出条目，点 × 删除', (tester) async {
