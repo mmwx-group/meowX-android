@@ -160,7 +160,7 @@ class LatencyRows extends ConsumerWidget {
   }
 }
 
-/// 流量控制：阻止 QUIC / 代理推送服务 / 绕过代理 / 自定义规则。
+/// 流量控制：阻止 QUIC / 代理推送服务 / 绕过代理 / 本地规则。
 /// [showProxyApps] = 把 Android 的「代理应用」入口也列在这里。
 class TrafficRows extends ConsumerWidget {
   const TrafficRows({super.key, this.showProxyApps = false});
@@ -205,7 +205,7 @@ class TrafficRows extends ConsumerWidget {
           onTap: () => mePush(context, const BypassPage()),
         ),
         MeRow(
-          label: '自定义规则',
+          label: '本地规则',
           value: meow.customRules.isEmpty ? null : '${meow.customRules.length} 条',
           chevron: true,
           onTap: () => mePush(context, const CustomRulesPage()),
