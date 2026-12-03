@@ -30,6 +30,7 @@ import 'common/common.dart';
 import 'meowx/app/strings.dart';
 import 'meowx/config/direct_profile.dart';
 import 'meowx/panel/account.dart';
+import 'meowx/state/node_identity.dart';
 import 'meowx/state/selection_sync.dart';
 import 'meowx/update/update_dialog.dart';
 import 'meowx/update/update_state.dart';
@@ -937,15 +938,16 @@ class AppController {
       final currentProfile = _ref.read(currentProfileProvider);
       if (currentProfile != null) {
         // MeowX：保存的节点暂时不在组里时不写回，见 syncSelectionsFromCore
-        final selectedMap = syncSelectionsFromCore(
+        final memory = syncSelectionsFromCore(
           previous: currentGroups,
           current: newGroups,
-          saved: currentProfile.selectedMap,
+          saved: currentProfile.selectionMemory,
+          nodeIdentities: localNodeIdentities.value,
         );
-        if (selectedMap != null) {
+        if (memory != null) {
           _ref
               .read(profilesProvider.notifier)
-              .setProfile(currentProfile.copyWith(selectedMap: selectedMap));
+              .setProfile(currentProfile.withSelectionMemory(memory));
         }
       }
 
@@ -1811,16 +1813,28 @@ class AppController {
     updateStatus(!_ref.read(runTimeProvider.notifier).isStart);
   }
 
+  /// MeowX：选中的成员是节点时连同它的标识一起记，节点改名后靠它认回选择（见 recordSelection）
   void updateCurrentSelectedMap(String groupName, String proxyName) {
     final currentProfile = _ref.read(currentProfileProvider);
-    if (currentProfile != null &&
-        currentProfile.selectedMap[groupName] != proxyName) {
-      final SelectedMap selectedMap = Map.from(currentProfile.selectedMap)
-        ..[groupName] = proxyName;
-      _ref
-          .read(profilesProvider.notifier)
-          .setProfile(currentProfile.copyWith(selectedMap: selectedMap));
-    }
+    if (currentProfile == null) return;
+    final memory = currentProfile.selectionMemory;
+    final next = recordSelection(memory, groupName, proxyName, localNodeIdentities.value);
+    if (identical(next, memory)) return;
+    _ref
+        .read(profilesProvider.notifier)
+        .setProfile(currentProfile.withSelectionMemory(next));
+  }
+
+  /// MeowX：按当前运行配置的节点标识把当前订阅的选择记忆认一遍（节点改名、补记标识），有变化时记下。
+  /// 应用配置时由 GlobalState 调（见 _selectedMapForCore）。
+  void saveResolvedSelections() {
+    final currentProfile = _ref.read(currentProfileProvider);
+    if (currentProfile == null) return;
+    final resolved = resolveSelections(currentProfile.selectionMemory, localNodeIdentities.value);
+    if (resolved == null) return;
+    _ref
+        .read(profilesProvider.notifier)
+        .setProfile(currentProfile.withSelectionMemory(resolved));
   }
 
   void updateCurrentUnfoldSet(Set<String> value) {

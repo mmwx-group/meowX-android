@@ -12,6 +12,8 @@ import 'package:meowx/meowx/config/meow_patch.dart';
 import 'package:meowx/meowx/panel/node_match.dart';
 import 'package:meowx/meowx/state/custom_rules.dart';
 import 'package:meowx/meowx/state/mesh.dart';
+import 'package:meowx/meowx/state/node_identity.dart';
+import 'package:meowx/meowx/state/selection_sync.dart';
 import 'package:meowx/plugins/app.dart';
 import 'package:meowx/plugins/service.dart';
 import 'package:meowx/providers/providers.dart';
@@ -601,10 +603,22 @@ class GlobalState {
     final clashConfig = await patchRawConfig(patchConfig: pathConfig);
     await _writeRunningConfig(clashConfig);
     return SetupParams(
-      selectedMap: config.currentProfile?.selectedMap ?? {},
+      selectedMap: _selectedMapForCore(),
       testUrl: config.appSetting.testUrl,
       overrideTestUrl: config.overrideTestUrl,
     );
+  }
+
+  /// MeowX：交给内核的组选择记忆。先按刚生成的运行配置里的节点标识认一遍（节点改了名就换成新名字、
+  /// 只有名字的旧记忆补记标识，见 resolveSelections），有变化时记回当前订阅（界面没起来的后台启动时只交给内核、
+  /// 不落盘，下次应用配置时再认）。
+  SelectedMap _selectedMapForCore() {
+    final profile = config.currentProfile;
+    if (profile == null) return {};
+    final resolved = resolveSelections(profile.selectionMemory, localNodeIdentities.value);
+    if (resolved == null) return profile.selectedMap;
+    _appController?.saveResolvedSelections();
+    return resolved.selected;
   }
 
   final _rustConfigLock = Lock();
@@ -636,7 +650,7 @@ class GlobalState {
           'tcp-concurrent',
         ])
           if (clashConfig[key] != null && !(clashConfig[key] is Map && (clashConfig[key] as Map).isEmpty)) key: clashConfig[key],
-        'selected-map': config.currentProfile?.selectedMap ?? {},
+        'selected-map': _selectedMapForCore(),
       };
       final encoded = await encodeCompactYamlTask(rust);
       final active = File('${await appPath.homeDirPath}/rust-tun.yaml');
@@ -1127,6 +1141,8 @@ class GlobalState {
     // MeowX：阻止 QUIC → po0 直连 / 绕过代理 / 推送直连 / 自定义规则放最前（先于订阅规则）；
     // 自定义规则的「代理」要看代理组与订阅规则（推断主代理组），界面显示的组名也从这份记下
     if (profileId == config.currentProfile?.id) captureMainProxyGroup(profileId, rawConfig['proxy-groups'], rules);
+    // MeowX：记下交给内核的这份配置里各节点的标识，组的选择记忆靠它认回改了名的节点（见 _selectedMapForCore）
+    if (profileId == config.currentProfile?.id) captureNodeIdentities(rawConfig);
     rawConfig['rules'] = meowRuleTable(
       config.meow,
       quicRules: quicRules,

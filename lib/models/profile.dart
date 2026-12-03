@@ -9,6 +9,7 @@ import 'package:meowx/common/common.dart';
 import 'package:meowx/meowx/config/subscription_headers.dart';
 import 'package:meowx/meowx/config/subscription_meta.dart';
 import 'package:meowx/meowx/state/mesh_whitelist.dart';
+import 'package:meowx/meowx/state/node_identity.dart';
 import 'package:meowx/meowx/state/selection_sync.dart';
 import 'package:meowx/meowx/state/subscription_meta_store.dart';
 import 'package:meowx/enum/enum.dart';
@@ -83,6 +84,8 @@ abstract class Profile with _$Profile {
     SubscriptionInfo? subscriptionInfo,
     @Default(true) bool autoUpdate,
     @Default({}) SelectedMap selectedMap,
+    // MeowX：选中的成员是节点时它的标识（组名 → 标识），节点改名后靠它认回选择，见 selection_sync.dart
+    @JsonKey(name: 'selected-identities') @Default({}) Map<String, String> selectedIdentities,
     @Default({}) Set<String> unfoldSet,
     @Default(OverrideData()) OverrideData overrideData,
     @JsonKey(includeToJson: false, includeFromJson: false)
@@ -260,23 +263,30 @@ extension ProfileExtension on Profile {
       }
     }
     final file = await getFile();
-    // MeowX：节点只是改了名（主控把外部节点的剩余流量 / 天数拼在名字后面，用量一变名字就变）时，
-    // 把保存的选择跟着换成新名字，不然每更新一次订阅各组的选择就丢一次。见 renamedNodes
-    SelectedMap? remapped;
-    if (selectedMap.isNotEmpty && await file.exists()) {
-      try {
-        final previous = await file.readAsString();
-        final updated = content;
-        final only = selectedMap.values.toSet();
-        if (previous != updated) {
-          remapped = remapSelections(selectedMap, await Isolate.run(() => renamedNodes(previous, updated, only: only)));
-        }
-      } catch (e) {
-        commonPrint.log('remap selections after profile update failed: $e');
-      }
-    }
+    final resolved = await _resolveSelectionsAfterUpdate(file, content);
     await file.writeAsString(content);
-    return copyWith(lastUpdateDate: DateTime.now(), selectedMap: remapped ?? selectedMap);
+    return (resolved == null ? this : withSelectionMemory(resolved)).copyWith(lastUpdateDate: DateTime.now());
+  }
+
+  /// MeowX：订阅内容变了（节点只是改了名：主控把剩余流量 / 天数拼在名字后面，用量一变名字就变）时，
+  /// 按节点标识把保存的选择认回新名字，不然每更新一次订阅各组的选择就丢一次。见 resolveSelectionsAfterUpdate
+  Future<SelectionMemory?> _resolveSelectionsAfterUpdate(File file, String updated) async {
+    if (selectedMap.isEmpty || !await file.exists()) return null;
+    try {
+      final previous = await file.readAsString();
+      if (previous == updated) return null;
+      final memory = selectionMemory;
+      return await Isolate.run(
+        () => resolveSelectionsAfterUpdate(
+          memory,
+          previous: nodeIdentitiesOfYaml(previous),
+          updated: nodeIdentitiesOfYaml(updated),
+        ),
+      );
+    } catch (e) {
+      commonPrint.log('resolve selections after profile update failed: $e');
+      return null;
+    }
   }
 
   Future<List<String>> configWarnings() async {
@@ -318,7 +328,8 @@ extension ProfileExtension on Profile {
       }
     }
     final file = await getFile();
+    final resolved = await _resolveSelectionsAfterUpdate(file, content);
     await file.writeAsString(content);
-    return copyWith(lastUpdateDate: DateTime.now());
+    return (resolved == null ? this : withSelectionMemory(resolved)).copyWith(lastUpdateDate: DateTime.now());
   }
 }
