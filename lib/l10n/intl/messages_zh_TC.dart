@@ -34,24 +34,77 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m6(count) => "${count}";
 
-  static String m7(count) => "${Intl.plural(count, other: '分鐘')}";
+  static String m7(n) => "已新增（${n}）";
 
-  static String m8(count) => "${Intl.plural(count, other: '月')}";
+  static String m8(name) => "都已同步到「${name}」";
 
-  static String m9(label) => "暫無 ${label}";
+  static String m9(n) => "同步 ${n} 條到主控";
 
-  static String m10(label) => "${label}必須為數字";
+  static String m10(name) => "目前訂閱「${name}」";
 
-  static String m11(label) => "${label} 必須在 1024 到 49151 之間，0 為關閉";
+  static String m11(group) => "跟隨主代理組（${group}）";
 
-  static String m12(statusCode) =>
+  static String m12(group) => "「${group}」不在目前訂閱，暫不生效";
+
+  static String m13(n) => "最多 ${n} 條";
+
+  static String m14(group) => "改走主代理組（${group}）";
+
+  static String m15(group) => "${group}（不在目前訂閱）";
+
+  static String m16(mode) => "目前是${mode}模式，本機規則不生效（只在規則模式下生效）。";
+
+  static String m17(group) => "主控那份裡沒有「${group}」，跳過";
+
+  static String m18(reason) => "跳過：${reason}";
+
+  static String m19(n, name) => "${n} 條未同步 · 寫進「${name}」";
+
+  static String m20(group) => "代理（${group}）";
+
+  static String m21(status) => "主控拒絕了這次請求（${status}）";
+
+  static String m22(n) => "同步後主控上這組規則共 ${n} 條（別的裝置傳的保留）。";
+
+  static String m23(value) => "「${value}」已經同步到主控，也從主控刪掉嗎？";
+
+  static String m24(n) => "規則（${n}）";
+
+  static String m25(n) => "新增 ${n}";
+
+  static String m26(n) => "刪除 ${n}";
+
+  static String m27(n) => "跳過 ${n}";
+
+  static String m28(name) => "同時寫了範本 ${name}";
+
+  static String m29(name) => "寫進了範本 ${name}";
+
+  static String m30(n) => "更新 ${n}";
+
+  static String m31(n) =>
+      "你是管理員，這份訂閱關聯了這個範本：用它的訂閱都會帶上這些規則（${n} 條指定的組範本裡沒有，不寫進範本）";
+
+  static String m32(name) => "範本 ${name}";
+
+  static String m33(count) => "${Intl.plural(count, other: '分鐘')}";
+
+  static String m34(count) => "${Intl.plural(count, other: '月')}";
+
+  static String m35(label) => "暫無 ${label}";
+
+  static String m36(label) => "${label}必須為數字";
+
+  static String m37(label) => "${label} 必須在 1024 到 49151 之間，0 為關閉";
+
+  static String m38(statusCode) =>
       "配置導入失敗，請檢查網路狀況或嘗試重置訂閱連結( HTTP錯誤代碼: ${statusCode} )";
 
-  static String m13(count) => "已選擇 ${count} 項";
+  static String m39(count) => "已選擇 ${count} 項";
 
-  static String m14(label) => "${label}必須為 URL";
+  static String m40(label) => "${label}必須為 URL";
 
-  static String m15(count) => "${Intl.plural(count, other: '年')}";
+  static String m41(count) => "${Intl.plural(count, other: '年')}";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -472,6 +525,159 @@ class MessageLookup extends MessageLookupByLibrary {
     "localBackupDesc": MessageLookupByLibrary.simpleMessage("備份資料到本機"),
     "localFile": MessageLookupByLibrary.simpleMessage("本地檔案"),
     "localRecoveryDesc": MessageLookupByLibrary.simpleMessage("透過檔案還原資料"),
+    "localRulesAction": MessageLookupByLibrary.simpleMessage("動作"),
+    "localRulesActionDirect": MessageLookupByLibrary.simpleMessage("直連"),
+    "localRulesActionProxy": MessageLookupByLibrary.simpleMessage("代理"),
+    "localRulesActionReject": MessageLookupByLibrary.simpleMessage("拒絕"),
+    "localRulesAddRule": MessageLookupByLibrary.simpleMessage("新增規則"),
+    "localRulesAdded": m7,
+    "localRulesAllSynced": m8,
+    "localRulesCancel": MessageLookupByLibrary.simpleMessage("取消"),
+    "localRulesCantSync": MessageLookupByLibrary.simpleMessage("不能同步"),
+    "localRulesChooseGroup": MessageLookupByLibrary.simpleMessage("指定代理組"),
+    "localRulesConfirm": m9,
+    "localRulesCountAdd": MessageLookupByLibrary.simpleMessage("新增"),
+    "localRulesCountSkip": MessageLookupByLibrary.simpleMessage("跳過"),
+    "localRulesCountUnchanged": MessageLookupByLibrary.simpleMessage("已經一樣"),
+    "localRulesCountUpdate": MessageLookupByLibrary.simpleMessage("更新去向"),
+    "localRulesCurrent": MessageLookupByLibrary.simpleMessage("目前規則"),
+    "localRulesCurrentSubscription": m10,
+    "localRulesDelete": MessageLookupByLibrary.simpleMessage("刪除"),
+    "localRulesDeleteRule": MessageLookupByLibrary.simpleMessage("刪除規則"),
+    "localRulesDestination": MessageLookupByLibrary.simpleMessage("寫到哪裡"),
+    "localRulesDomainNote": MessageLookupByLibrary.simpleMessage(
+      "只比對這一個網域（DOMAIN）",
+    ),
+    "localRulesDone": MessageLookupByLibrary.simpleMessage("完成"),
+    "localRulesEditRule": MessageLookupByLibrary.simpleMessage("編輯規則"),
+    "localRulesEmpty": MessageLookupByLibrary.simpleMessage("尚未新增"),
+    "localRulesExpired": MessageLookupByLibrary.simpleMessage("登入已過期，重新登入後再試"),
+    "localRulesFollowMain": m11,
+    "localRulesGroupMissing": m12,
+    "localRulesGroupNote": MessageLookupByLibrary.simpleMessage(
+      "跟隨主代理組：訂閱裡兜底規則指向的那個組，換訂閱後自動跟著變。指定的組不在目前訂閱裡時這條規則暫不生效。",
+    ),
+    "localRulesInputHint": MessageLookupByLibrary.simpleMessage(
+      "網域或 IP，如 example.com",
+    ),
+    "localRulesInputIsIp": MessageLookupByLibrary.simpleMessage(
+      "輸入的是 IP，按 IP 比對",
+    ),
+    "localRulesInputNote": MessageLookupByLibrary.simpleMessage(
+      "可以直接貼上網址，會去掉協定頭、路徑與連接埠。不支援萬用字元與網段。",
+    ),
+    "localRulesInvalidInput": MessageLookupByLibrary.simpleMessage(
+      "格式不對：填網域或單個 IP，如 example.com、1.2.3.4（不支援萬用字元與網段）",
+    ),
+    "localRulesLimit": m13,
+    "localRulesListNote": MessageLookupByLibrary.simpleMessage(
+      "只在規則模式下生效，排在訂閱規則之前；從上往下比對，新加的在最前。「代理」可以跟隨訂閱的主代理組，也可以指定一個代理組；指定的組不在目前訂閱裡時這條暫不生效。連線中即時生效，已建立的連線不受影響。也可以在「動態」裡點開一條連線直接設定。",
+    ),
+    "localRulesMatchDomain": MessageLookupByLibrary.simpleMessage("僅此網域"),
+    "localRulesMatchIp": MessageLookupByLibrary.simpleMessage("IP"),
+    "localRulesMatchSuffix": MessageLookupByLibrary.simpleMessage("含子網域"),
+    "localRulesMatchType": MessageLookupByLibrary.simpleMessage("比對方式"),
+    "localRulesMissingMain": m14,
+    "localRulesMissingNote": MessageLookupByLibrary.simpleMessage(
+      "主控不會替你新建代理組。",
+    ),
+    "localRulesMissingSkip": MessageLookupByLibrary.simpleMessage("跳過這些規則"),
+    "localRulesMissingTitle": MessageLookupByLibrary.simpleMessage(
+      "指定的組主控那份裡沒有",
+    ),
+    "localRulesModeDirect": MessageLookupByLibrary.simpleMessage("直連"),
+    "localRulesModeGlobal": MessageLookupByLibrary.simpleMessage("全域"),
+    "localRulesNeedLogin": MessageLookupByLibrary.simpleMessage("登入主控後才能同步"),
+    "localRulesNoGroup": MessageLookupByLibrary.simpleMessage("無代理組"),
+    "localRulesNoGroupInactive": MessageLookupByLibrary.simpleMessage(
+      "目前訂閱沒有代理組，暫不生效",
+    ),
+    "localRulesNoSubKey": MessageLookupByLibrary.simpleMessage(
+      "這份訂閱沒有帶訂閱標識：重新整理一次訂閱再試；仍然沒有說明主控版本太舊",
+    ),
+    "localRulesNoSubscription": MessageLookupByLibrary.simpleMessage(
+      "目前沒有在用的訂閱",
+    ),
+    "localRulesNone": MessageLookupByLibrary.simpleMessage("還沒有本機規則，按訂閱規則分流"),
+    "localRulesNotInSubscription": m15,
+    "localRulesNotOwnPanel": MessageLookupByLibrary.simpleMessage(
+      "目前在用的不是登入的這台主控的訂閱",
+    ),
+    "localRulesNotSynced": MessageLookupByLibrary.simpleMessage("未同步"),
+    "localRulesNothingToSync": MessageLookupByLibrary.simpleMessage("沒有要同步的改動"),
+    "localRulesOk": MessageLookupByLibrary.simpleMessage("好"),
+    "localRulesOtherMode": m16,
+    "localRulesOutcomeMissing": m17,
+    "localRulesOutcomeRejected": MessageLookupByLibrary.simpleMessage(
+      "主控不接受這條規則，跳過",
+    ),
+    "localRulesOutcomeSkipped": m18,
+    "localRulesPending": m19,
+    "localRulesPreviewing": MessageLookupByLibrary.simpleMessage("正在向主控預覽…"),
+    "localRulesProxyGroup": MessageLookupByLibrary.simpleMessage("代理組"),
+    "localRulesProxyVia": m20,
+    "localRulesRejected": m21,
+    "localRulesRemoteTotal": m22,
+    "localRulesRemoveLocalOnly": MessageLookupByLibrary.simpleMessage("只刪本機"),
+    "localRulesRemoveRemoteConfirm": MessageLookupByLibrary.simpleMessage(
+      "從主控刪掉",
+    ),
+    "localRulesRemoveRemoteFailed": MessageLookupByLibrary.simpleMessage(
+      "沒能從主控刪掉",
+    ),
+    "localRulesRemoveRemoteNote": MessageLookupByLibrary.simpleMessage(
+      "不刪的話，訂閱裡仍會帶著這條規則。",
+    ),
+    "localRulesRemoveRemoteTitle": m23,
+    "localRulesRetry": MessageLookupByLibrary.simpleMessage("重試"),
+    "localRulesRouteDomain": MessageLookupByLibrary.simpleMessage("這個網域走"),
+    "localRulesRouteIp": MessageLookupByLibrary.simpleMessage("這個 IP 走"),
+    "localRulesRuleModeNote": MessageLookupByLibrary.simpleMessage(
+      "只在規則模式下生效，優先於訂閱規則；之後的新連線起生效。",
+    ),
+    "localRulesRulesCount": m24,
+    "localRulesSave": MessageLookupByLibrary.simpleMessage("儲存"),
+    "localRulesSuffixNote": MessageLookupByLibrary.simpleMessage(
+      "example.com 與它的所有子網域（DOMAIN-SUFFIX）",
+    ),
+    "localRulesSumAdd": m25,
+    "localRulesSumRemove": m26,
+    "localRulesSumSkip": m27,
+    "localRulesSumTemplateAlso": m28,
+    "localRulesSumTemplateOnly": m29,
+    "localRulesSumUpdate": m30,
+    "localRulesSyncEntry": MessageLookupByLibrary.simpleMessage("同步到主控…"),
+    "localRulesSyncTitle": MessageLookupByLibrary.simpleMessage("同步到主控"),
+    "localRulesSynced": MessageLookupByLibrary.simpleMessage("已同步"),
+    "localRulesSyncedNote": MessageLookupByLibrary.simpleMessage(
+      "主控會更新訂閱，線上的用戶端稍後自動換上新設定。",
+    ),
+    "localRulesSyncedTitle": MessageLookupByLibrary.simpleMessage("已同步到主控"),
+    "localRulesTemplate": MessageLookupByLibrary.simpleMessage("範本"),
+    "localRulesTemplateAdminNote": MessageLookupByLibrary.simpleMessage(
+      "你是管理員，這份訂閱關聯了這個範本：用它的訂閱都會帶上這些規則",
+    ),
+    "localRulesTemplateAdminNoteSkipped": m31,
+    "localRulesTemplateNamed": m32,
+    "localRulesTemplateOnlyNote": MessageLookupByLibrary.simpleMessage(
+      "規則只寫進這個範本：用它的訂閱都會帶上這些規則",
+    ),
+    "localRulesThisSync": MessageLookupByLibrary.simpleMessage("這次同步"),
+    "localRulesTitle": MessageLookupByLibrary.simpleMessage("本機規則"),
+    "localRulesUnavailableNow": MessageLookupByLibrary.simpleMessage(
+      "現在連不上主控的這份訂閱",
+    ),
+    "localRulesUnparseable": MessageLookupByLibrary.simpleMessage("主控回應無法解析"),
+    "localRulesUnreachable": MessageLookupByLibrary.simpleMessage("連不上主控"),
+    "localRulesUnsupported": MessageLookupByLibrary.simpleMessage(
+      "這台主控還不支援同步本機規則，請先更新主控",
+    ),
+    "localRulesUploadNote": MessageLookupByLibrary.simpleMessage(
+      "只上傳：把本機的規則寫進目前訂閱（管理員在訂閱關聯了範本時同時寫進範本），按網域合併，別的裝置傳的保留。先預覽、確認後才寫入。",
+    ),
+    "localRulesWriteNote": MessageLookupByLibrary.simpleMessage(
+      "寫入後主控會更新訂閱，線上的用戶端（包括這台）稍後自動換上新設定。本機的規則仍然保留。",
+    ),
     "locate": MessageLookupByLibrary.simpleMessage("定位"),
     "log": MessageLookupByLibrary.simpleMessage("日誌"),
     "logLevel": MessageLookupByLibrary.simpleMessage("日誌等級"),
@@ -520,11 +726,11 @@ class MessageLookup extends MessageLookupByLibrary {
     "minimize": MessageLookupByLibrary.simpleMessage("最小化"),
     "minimizeOnExit": MessageLookupByLibrary.simpleMessage("退出最小化"),
     "minimizeOnExitDesc": MessageLookupByLibrary.simpleMessage("修改系統預設退出事件"),
-    "minutes": m7,
+    "minutes": m33,
     "mixedPort": MessageLookupByLibrary.simpleMessage("混合連接埠"),
     "mode": MessageLookupByLibrary.simpleMessage("模式"),
     "monochromeScheme": MessageLookupByLibrary.simpleMessage("單色"),
-    "months": m8,
+    "months": m34,
     "more": MessageLookupByLibrary.simpleMessage("查看"),
     "moreIpInfo": MessageLookupByLibrary.simpleMessage("更多 IP 資訊"),
     "name": MessageLookupByLibrary.simpleMessage("名稱"),
@@ -597,8 +803,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "ntpStatus": MessageLookupByLibrary.simpleMessage("狀態"),
     "ntpStatusDesc": MessageLookupByLibrary.simpleMessage("開啟 NTP 時間服務"),
     "nullProfileDesc": MessageLookupByLibrary.simpleMessage("沒有設定檔，請先新增設定檔"),
-    "nullTip": m9,
-    "numberTip": m10,
+    "nullTip": m35,
+    "numberTip": m36,
     "oneColumn": MessageLookupByLibrary.simpleMessage("一列"),
     "onlinePanel": MessageLookupByLibrary.simpleMessage("線上面板"),
     "onlyIcon": MessageLookupByLibrary.simpleMessage("僅圖示"),
@@ -674,7 +880,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "port": MessageLookupByLibrary.simpleMessage("連接埠"),
     "portConflictTip": MessageLookupByLibrary.simpleMessage("請輸入不同的連接埠"),
-    "portTip": m11,
+    "portTip": m37,
     "powerSwitch": MessageLookupByLibrary.simpleMessage("啟動開關"),
     "preferH3Desc": MessageLookupByLibrary.simpleMessage("優先使用 DoH 的 HTTP/3"),
     "pressKeyboard": MessageLookupByLibrary.simpleMessage("請按下按鍵"),
@@ -689,7 +895,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "profileHasUpdate": MessageLookupByLibrary.simpleMessage(
       "設定檔已經修改，是否關閉自動更新？",
     ),
-    "profileImportFailed": m12,
+    "profileImportFailed": m38,
     "profileNameNullValidationDesc": MessageLookupByLibrary.simpleMessage(
       "請輸入配置名稱",
     ),
@@ -796,7 +1002,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "secretCopied": MessageLookupByLibrary.simpleMessage("密碼已複製到剪貼簿"),
     "selectAll": MessageLookupByLibrary.simpleMessage("全選"),
     "selected": MessageLookupByLibrary.simpleMessage("已選擇"),
-    "selectedCountTitle": m13,
+    "selectedCountTitle": m39,
     "serviceReady": MessageLookupByLibrary.simpleMessage("服務已就緒"),
     "serviceRunning": MessageLookupByLibrary.simpleMessage("服務正在執行中"),
     "settings": MessageLookupByLibrary.simpleMessage("設定"),
@@ -941,7 +1147,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "upload": MessageLookupByLibrary.simpleMessage("上傳"),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
     "urlDesc": MessageLookupByLibrary.simpleMessage("透過 URL 獲取設定檔"),
-    "urlTip": m14,
+    "urlTip": m40,
     "useGlobalScriptOverride": MessageLookupByLibrary.simpleMessage(
       "使用全域指令碼覆寫",
     ),
@@ -972,6 +1178,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "whitelistMode": MessageLookupByLibrary.simpleMessage("白名單模式"),
     "writeToSystem": MessageLookupByLibrary.simpleMessage("寫入系統"),
     "writeToSystemDesc": MessageLookupByLibrary.simpleMessage("需要管理員權限"),
-    "years": m15,
+    "years": m41,
   };
 }
