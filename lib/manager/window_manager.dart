@@ -374,7 +374,7 @@ class _WindowHeaderState extends ConsumerState<WindowHeader> {
                     },
                     icon: const Icon(Icons.close),
                   ),
-                ],
+                ].map((button) => widget.controlsOnly ? Expanded(child: button) : button).toList(),
               ),
             ),
           );

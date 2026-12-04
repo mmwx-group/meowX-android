@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:meowx/enum/enum.dart';
 import 'package:meowx/meowx/app/meow_tab.dart';
+import 'package:meowx/meowx/app/window_controls.dart';
 import 'package:meowx/meowx/pages/proxies/group_widgets.dart';
 import 'package:meowx/meowx/pages/proxies/node_grid.dart';
 import 'package:meowx/meowx/pages/proxies/proxies_page.dart';
 import 'package:meowx/meowx/panel/account.dart';
 import 'package:meowx/meowx/state/meow_settings.dart';
 import 'package:meowx/meowx/state/status.dart';
+import 'package:meowx/meowx/state/proxy_providers.dart';
 import 'package:meowx/meowx/theme/badges.dart';
 import 'package:meowx/meowx/theme/unlock_badge.dart';
 import 'package:meowx/meowx/theme/widgets.dart';
@@ -169,6 +171,7 @@ Future<void> _pump(
   required List<Override> overrides,
   double textScale = 1.4,
   double bottomInset = 0,
+  bool desktopWindow = false,
   Brightness brightness = Brightness.light,
 }) async {
   tester.view.physicalSize = size;
@@ -189,7 +192,9 @@ Future<void> _pump(
             textScaler: TextScaler.linear(textScale),
             padding: EdgeInsets.only(bottom: bottomInset),
           ),
-          child: child!,
+          child: desktopWindow
+              ? DesktopWindowFrame(controls: const PreviewWindowControls(), child: child!)
+              : child!,
         ),
         home: const Scaffold(body: ProxiesPage()),
       ),
@@ -214,6 +219,27 @@ int _gridColumns(WidgetTester tester) {
 }
 
 void main() {
+  testWidgets('桌面节点视图按钮紧邻窗口按钮，点击打开当前布局的选项', (tester) async {
+    await _pump(
+      tester,
+      size: const Size(1100, 690),
+      overrides: [
+        ..._overrides(wide: true, twoPane: true, profile: _profile()),
+        for (final type in ['Proxy', 'Rule']) remoteProvidersProvider(type).overrideWithValue([]),
+      ],
+      desktopWindow: true,
+    );
+    final layout = find.byTooltip('节点视图');
+    final bounds = tester.getRect(find.byType(PreviewWindowControls));
+    expect(tester.getCenter(layout).dy, closeTo(bounds.center.dy, 0.1));
+    expect(bounds.left - tester.getRect(layout).right, closeTo(4, 0.1));
+    await tester.tap(layout);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('卡片尺寸'), findsOneWidget);
+  });
+
+
   testWidgets('手机 · 单组布局：窄屏 1.4 倍字号不溢出；标题 / 组 chip / 摘要 / 节点清单', (tester) async {
     await _pump(
       tester,

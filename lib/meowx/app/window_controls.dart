@@ -28,7 +28,11 @@ class WindowDragArea extends StatelessWidget {
   }
 }
 
-/// 窗口栏在 Navigator 的滚动和点击区域之外；主页、弹窗与二级页共用这一行。
+const _buttonWidth = 40.0;
+const _controlsWidth = 4 * _buttonWidth;
+const _rightInset = 4.0;
+
+/// 窗口按钮始终在 Navigator 上层，页面操作留在路由内，气泡可以用自己的按钮作锚点。
 class DesktopWindowFrame extends StatelessWidget {
   const DesktopWindowFrame({super.key, required this.controls, required this.child});
 
@@ -41,23 +45,52 @@ class DesktopWindowFrame extends StatelessWidget {
       color: Theme.of(context).scaffoldBackgroundColor,
       child: SafeArea(
         bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: Stack(
+          fit: StackFit.expand,
           children: [
-            SizedBox(
-              height: 40,
-              child: Row(
-                children: [
-                  const Expanded(child: WindowDragArea(child: SizedBox.expand())),
-                  controls,
-                  const SizedBox(width: 4),
-                ],
-              ),
+            child,
+            Positioned(
+              top: 0,
+              right: _rightInset,
+              width: _controlsWidth,
+              height: _buttonWidth,
+              child: controls,
             ),
-            Expanded(child: child),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// 窗口栏有独立的点击区域。滚动内容从栏的下方开始，右端留给固定的窗口按钮。
+class DesktopPageToolbar extends StatelessWidget {
+  const DesktopPageToolbar({super.key, required this.child, this.action});
+
+  final Widget child;
+  final Widget? action;
+
+  static bool visible(BuildContext context) =>
+      context.findAncestorWidgetOfExactType<DesktopWindowFrame>() != null;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!visible(context)) return child;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: _buttonWidth,
+          child: Row(
+            children: [
+              const Expanded(child: WindowDragArea(child: SizedBox.expand())),
+              if (action != null) SizedBox.square(dimension: _buttonWidth, child: action),
+              const SizedBox(width: _controlsWidth + _rightInset + 4),
+            ],
+          ),
+        ),
+        Expanded(child: child),
+      ],
     );
   }
 }

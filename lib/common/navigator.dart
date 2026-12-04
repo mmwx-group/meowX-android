@@ -2,6 +2,7 @@ import 'package:meowx/enum/enum.dart';
 import 'package:meowx/models/app.dart';
 import 'package:meowx/state.dart';
 import 'package:meowx/meowx/app/page_route.dart';
+import 'package:meowx/meowx/app/window_controls.dart';
 import 'package:flutter/material.dart';
 
 class BaseNavigator {
@@ -10,6 +11,7 @@ class BaseNavigator {
     Widget child, {
     bool maintainState = true,
   }) async {
+    child = DesktopPageToolbar(child: child);
     if (globalState.appState.viewMode != ViewMode.mobile) {
       return await Navigator.of(
         context,

@@ -40,6 +40,7 @@ import 'meow_dock.dart';
 import 'meow_sidebar.dart';
 import 'meow_tab.dart';
 import 'tab_stack.dart';
+import 'window_controls.dart';
 
 /// MeowX 壳：手机 = 悬浮的液态玻璃底栏 4 Tab；宽屏（Windows 窗口、平板）= 左侧栏 + 内容。
 /// 底层内部的 toPage(PageLabel) 经 currentPageLabelProvider 映射到 Tab；非 Tab 页（日志 / 请求 / 资源 / 脚本）走 push。
@@ -321,8 +322,8 @@ class _MeowRootState extends ConsumerState<MeowRoot> {
     MeowTab.home => const DashboardPage(),
     MeowTab.proxies => const ProxiesPage(),
     // 四个常驻页里只有动态页有内联输入框（搜索）：键盘只挤它，其余三页的尺寸不随键盘变
-    MeowTab.connections => const KeyboardInset(child: ConnectionsPage()),
-    MeowTab.me => const MePage(),
+    MeowTab.connections => const DesktopPageToolbar(child: KeyboardInset(child: ConnectionsPage())),
+    MeowTab.me => const DesktopPageToolbar(child: MePage()),
   };
 
   @override

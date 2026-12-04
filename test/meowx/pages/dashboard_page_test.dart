@@ -302,6 +302,10 @@ void main() {
     final powerButton = find.byType(M3PowerButton);
     final minimize = find.descendant(of: header, matching: find.widgetWithIcon(IconButton, Icons.remove));
     final bounds = tester.getRect(header);
+    final layout = find.byTooltip('首页卡片');
+    final layoutBounds = tester.getRect(layout);
+    expect(layoutBounds.center.dy, closeTo(bounds.center.dy, 0.1));
+    expect(bounds.left - layoutBounds.right, closeTo(4, 0.1));
     expect(tester.getRect(viewport).top, greaterThanOrEqualTo(bounds.bottom));
 
     // 把电源键滚到列表顶边，复现它最靠近最小化 / 最大化按钮的位置。
@@ -310,6 +314,7 @@ void main() {
     await tester.pump();
     expect(scroll.pixels, greaterThan(0));
     expect(tester.getRect(header), bounds);
+    expect(tester.getRect(layout), layoutBounds);
     expect(tester.getRect(powerButton).top, closeTo(bounds.bottom, 0.1));
     await tester.tap(powerButton);
     await tester.pump();
@@ -319,6 +324,10 @@ void main() {
     await tester.pump();
     expect(calls.where((method) => method == 'minimize'), hasLength(1));
     expect(power.toggles, 1);
+    await tester.tap(layout);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('自定义主页卡片'), findsOneWidget);
   });
 
   testWidgets('手机 · 已连接：窄屏 1.4 倍字号不溢出；主卡 / 当前节点 / 网速 / 订阅 / 指标 / 出口 IP', (tester) async {

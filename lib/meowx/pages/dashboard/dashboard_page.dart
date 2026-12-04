@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/strings.dart';
+import '../../app/window_controls.dart';
 import '../../state/app_icon.dart';
 import '../../state/connection.dart';
 import '../../state/exit_ip.dart';
@@ -41,6 +42,21 @@ class DashboardPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final layoutButton = Builder(
+      builder: (anchor) => M3IconButton(
+        icon: Icons.tune_rounded,
+        tooltip: S.homeCards,
+        onPressed: () => _showCardSettings(anchor),
+      ),
+    );
+    final desktop = DesktopPageToolbar.visible(context);
+    return DesktopPageToolbar(
+      action: layoutButton,
+      child: _content(context, ref, desktop ? null : layoutButton),
+    );
+  }
+
+  Widget _content(BuildContext context, WidgetRef ref, Widget? layoutButton) {
     final wide = ref.watch(isWideLayoutProvider);
     final twoPane = wide && ref.watch(isTwoPaneProvider);
     final hidden = ref.watch(meowSettingProvider.select((s) => s.homeHiddenCards));
@@ -52,12 +68,9 @@ class DashboardPage extends ConsumerWidget {
       children: [
         if (shows(HomeCard.ip) && !ui.hiddenBlocks.contains(HomeBlockId.exitIp)) ...[
           const _RefreshIpButton(),
-          const SizedBox(width: 8),
+          if (layoutButton != null) const SizedBox(width: 8),
         ],
-        Builder(
-          builder: (anchor) =>
-              M3IconButton(icon: Icons.tune_rounded, tooltip: S.homeCards, onPressed: () => _showCardSettings(anchor)),
-        ),
+        ?layoutButton,
       ],
     );
     final up = shows(HomeCard.upload), down = shows(HomeCard.download), chart = shows(HomeCard.chart);

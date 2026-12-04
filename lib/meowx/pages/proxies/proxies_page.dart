@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../app/meow_tab.dart';
 import '../../app/strings.dart';
+import '../../app/window_controls.dart';
 import '../../panel/account.dart';
 import '../../state/format.dart';
 import '../../state/log_source.dart';
@@ -281,10 +282,28 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> with TickerProviderSt
   @override
   Widget build(BuildContext context) {
     final twoPane = ref.watch(isTwoPaneProvider);
+    final size = ref.watch(meowSettingProvider.select((s) => s.nodeCardSize));
+    final layoutButton = Builder(
+      builder: (anchor) => RoundGlassButton(
+        icon: switch (size) {
+          NodeCardSize.compact => Icons.apps_rounded,
+          NodeCardSize.standard => Icons.grid_view_rounded,
+          NodeCardSize.large => Icons.view_agenda_rounded,
+        },
+        tooltip: S.nodeView,
+        onTap: () => _showViewOptions(anchor, twoPane),
+      ),
+    );
+    return DesktopPageToolbar(
+      action: layoutButton,
+      child: _content(context, twoPane, size, DesktopPageToolbar.visible(context) ? null : layoutButton),
+    );
+  }
+
+  Widget _content(BuildContext context, bool twoPane, NodeCardSize size, Widget? layoutButton) {
     final groups = ref.watch(currentGroupsStateProvider.select((s) => s.value));
     // 只关心有没有订阅：订阅整个 Profile 的话，点一次节点（selectedMap）、换一次组（currentGroupName）整页都要重建
     final hasProfile = ref.watch(currentProfileProvider.select((p) => p != null));
-    final size = ref.watch(meowSettingProvider.select((s) => s.nodeCardSize));
     final layout = ref.watch(meowSettingProvider.select((s) => s.proxyLayout));
     // 有侧栏（宽屏、平板竖屏）用壳约定的留白；手机左右 16，底部让出悬浮底栏（它盖在内容上）
     final pad = ref.watch(isWideLayoutProvider)
@@ -298,18 +317,7 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> with TickerProviderSt
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Builder(
-            builder: (anchor) => RoundGlassButton(
-              icon: switch (size) {
-                NodeCardSize.compact => Icons.apps_rounded,
-                NodeCardSize.standard => Icons.grid_view_rounded,
-                NodeCardSize.large => Icons.view_agenda_rounded,
-              },
-              tooltip: S.nodeView,
-              onTap: () => _showViewOptions(anchor, twoPane),
-            ),
-          ),
-          const SizedBox(width: 8),
+          if (layoutButton != null) ...[layoutButton, const SizedBox(width: 8)],
           RoundGlassButton(
             icon: Icons.bolt_rounded,
             busy: _testingAll,

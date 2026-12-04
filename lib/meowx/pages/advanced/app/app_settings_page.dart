@@ -3,6 +3,7 @@ import 'package:meowx/providers/config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/window_controls.dart';
 import '../../../state/connection.dart';
 import '../../me/me_kit.dart';
 import 'traffic_history.dart';
@@ -87,7 +88,11 @@ class AppSettingsPage extends ConsumerWidget {
               onChanged: (v) => setting.updateState((s) => s.copyWith(closeConnections: v)),
             ),
             MeRow(label: '历史流量', subtitle: '最近 30 天的应用、节点与网络用量', chevron: true,
-              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const TrafficHistoryPage()))),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const DesktopPageToolbar(child: TrafficHistoryPage()),
+                ),
+              )),
             MeSwitchRow(
               label: '代理流量统计',
               subtitle: '开启后将只统计代理流量',
