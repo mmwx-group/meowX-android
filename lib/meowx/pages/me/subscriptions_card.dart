@@ -25,7 +25,6 @@ import '../../theme/meow_dialog.dart';
 import '../../theme/morph_menu.dart';
 import '../../theme/tokens.dart';
 import 'me_kit.dart';
-import 'settings_rows.dart' show SyncRows;
 
 enum _ProfileAction { refresh, rename, view, diagnostics, delete }
 
@@ -309,8 +308,6 @@ class _SubscriptionsCardState extends ConsumerState<SubscriptionsCard> {
             _ => const SizedBox.shrink(),
           },
         ],
-        const SizedBox(height: 12),
-        const MeSection(children: [SyncRows()]),
       ],
     );
   }
