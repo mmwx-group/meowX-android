@@ -226,7 +226,7 @@ object GlobalState {
             if (tilePlugin != null) {
                 tilePlugin.handleStop()
             } else {
-                VpnPlugin.handleStop(force = true)
+                VpnPlugin.handleStop()
             }
         }
     }

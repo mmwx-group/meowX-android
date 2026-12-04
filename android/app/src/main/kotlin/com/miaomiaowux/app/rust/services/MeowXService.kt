@@ -3,6 +3,7 @@ package com.miaomiaowux.app.rust.services
 import android.annotation.SuppressLint
 import android.app.Service
 import android.content.Intent
+import android.net.VpnService
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
@@ -24,13 +25,22 @@ class MeowXService : Service(), BaseServiceInterface {
 
     private val fairMemoryHelper = FairMemoryHelper("MeowXService")
 
-    override fun onCreate() {
-        super.onCreate()
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (GlobalState.isCurrentlyStopping() || VpnService.prepare(this) != null) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        GlobalState.initServiceEngine(listOf("quick"))
+        return START_STICKY
+    }
+
+    override fun onBind(intent: Intent): IBinder {
         fairMemoryHelper.register(
             context = this,
             onTrim = { GlobalState.getCurrentVPNPlugin()?.requestGc() },
             onKill = { /* system will kill process; service has no extra state to save */ }
         )
+        return binder
     }
 
     inner class LocalBinder : Binder() {
@@ -102,10 +112,8 @@ class MeowXService : Service(), BaseServiceInterface {
         }
     }
 
-    override fun onBind(intent: Intent): IBinder = binder
-
     override fun onDestroy() {
-        stop()
+        if (hasStartedForeground) stop()
         fairMemoryHelper.unregister(this)
         super.onDestroy()
     }

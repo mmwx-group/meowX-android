@@ -61,7 +61,7 @@ internal object RustTunBackend {
         try {
             start(service, fd, options)
         } catch (e: Exception) {
-            VpnPlugin.handleStop(force = true)
+            VpnPlugin.handleStop()
             throw e
         }
     }
@@ -122,7 +122,7 @@ internal object RustTunBackend {
         val now = SystemClock.elapsedRealtime()
         val previous = session.lastRecoveryAt
         if (previous != null && now - previous < 30_000L) {
-            VpnPlugin.handleStop(force = true)
+            VpnPlugin.handleStop()
             ServicePlugin.notifyVpnStartFailed()
             return
         }

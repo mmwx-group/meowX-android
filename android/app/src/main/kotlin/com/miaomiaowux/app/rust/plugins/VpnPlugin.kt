@@ -562,23 +562,12 @@ data object VpnPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         
         scope.launch {
             try {
-                if (options?.enable == true) {
-                    val prepareIntent = try {
-                        android.net.VpnService.prepare(MeowXApplication.getAppContext())
-                    } catch (e: Exception) {
-                        null
-                    }
-
-                    if (prepareIntent != null) {
-                        android.util.Log.w("VpnPlugin", "VPN permission required before start")
-                        GlobalState.updateRunState(RunState.STOP)
-                        withContext(Dispatchers.Main) {
-                            GlobalState.getCurrentAppPlugin()?.requestVpnPermission {
-                                handleStartService()
-                            }
-                        }
-                        return@launch
-                    }
+                if (options?.enable == true && android.net.VpnService.prepare(MeowXApplication.getAppContext()) != null) {
+                    // Permission can be revoked between the consent check and service startup.
+                    android.util.Log.w("VpnPlugin", "VPN permission required before start")
+                    handleStop()
+                    ServicePlugin.notifyVpnStartFailed()
+                    return@launch
                 }
 
                 val currentOptions = options
@@ -603,7 +592,8 @@ data object VpnPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 startCurrentCore(retry = true, notifyOnFailure = true)
             } catch (e: Exception) {
                 android.util.Log.e("VpnPlugin", "Fatal error in start flow: ${e.message}")
-                GlobalState.updateRunState(RunState.STOP)
+                handleStop()
+                ServicePlugin.notifyVpnStartFailed()
             }
         }
     }
@@ -667,7 +657,7 @@ data object VpnPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
 
         if (fd == null || (currentOptions.enable && fd <= 0)) {
             android.util.Log.e("VpnPlugin", "VPN start failed after all attempts")
-            GlobalState.runLock.withLock { GlobalState.updateRunState(RunState.STOP) }
+            handleStop()
             if (notifyOnFailure) {
                 ServicePlugin.notifyVpnStartFailed()
             }
@@ -691,8 +681,7 @@ data object VpnPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 RustTunBackend.start(vpn, requireNotNull(fd), currentOptions)
             } catch (e: Exception) {
                 android.util.Log.e("VpnPlugin", "Rust TUN start failed: ${e.message}")
-                vpn.stop()
-                GlobalState.runLock.withLock { GlobalState.updateRunState(RunState.STOP) }
+                handleStop()
                 if (notifyOnFailure) ServicePlugin.notifyVpnStartFailed()
                 return
             }
@@ -705,7 +694,7 @@ data object VpnPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             }
             scope.launch {
                 startForeground()
-                startStickyService()
+                startVpnCoreService()
             }
             if (currentOptions.dozeSuspend) {
                 suspendModule?.uninstall()
@@ -716,18 +705,16 @@ data object VpnPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         onUpdateNetwork()
     }
 
-    // VPN 服务原来只有 bindService，START_STICKY 不生效——进程被系统（如三星省电）杀掉后
-    // 不会被拉起。这里再 startService 一次，让它成为 started 服务；被杀后系统重启它，onCreate 里 initServiceEngine 会重连。
-    // stop() 里的 stopSelf() 照旧结束它。
-    private fun startStickyService() {
+    private fun startVpnCoreService() {
         GlobalState.runLock.withLock {
-            if (GlobalState.currentRunState != RunState.START) return
-            if (meowService !is MeowXVpnService) return
+            if (GlobalState.currentRunState != RunState.START || meowService !is MeowXVpnService) return
             val context = MeowXApplication.getAppContext()
+            // Android unbinds VpnService as soon as its TUN disappears. Give the
+            // core its own started lifetime so Android can restore an active session.
             runCatching {
-                context.startService(Intent(context, MeowXVpnService::class.java))
+                context.startService(Intent(context, MeowXService::class.java))
             }.onFailure {
-                android.util.Log.w("VpnPlugin", "startService error: ${it.message}")
+                android.util.Log.w("VpnPlugin", "Could not start VPN core service", it)
             }
         }
     }
@@ -777,20 +764,21 @@ data object VpnPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         RustTunBackend.stop()
     }
 
-    fun handleStop(force: Boolean = false) {
+    fun handleStop() {
         val serviceRef: BaseServiceInterface?
         val wasBound: Boolean
-        val shouldForceStop: Boolean
         GlobalState.runLock.withLock {
-            if (!force && GlobalState.currentRunState == RunState.STOP) return
+            if (GlobalState.isStopping) return
             GlobalState.updateIsStopping(true)
+            GlobalState.isSmartStopped = false
             GlobalState.updateRunState(RunState.STOP)
             ServicePlugin.notifyRunStateChanged(RunState.STOP)
             serviceRef = meowService
             wasBound = isBind
-            shouldForceStop = force || meowService == null
         }
 
+        val context = MeowXApplication.getAppContext()
+        context.stopService(Intent(context, MeowXService::class.java))
         suspendModule?.uninstall()
         suspendModule = null
         stopTun()
@@ -806,11 +794,7 @@ data object VpnPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             android.util.Log.e("VpnPlugin", "unbindService error: ${it.message}")
         }
 
-        val context = MeowXApplication.getAppContext()
-        if (shouldForceStop) {
-            context.stopService(Intent(context, MeowXVpnService::class.java))
-            context.stopService(Intent(context, MeowXService::class.java))
-        }
+        context.stopService(Intent(context, MeowXVpnService::class.java))
 
         runCatching {
             context.getSystemService<android.app.NotificationManager>()

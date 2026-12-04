@@ -66,7 +66,7 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                     .onFailure { result.error("INVALID_ARGUMENT", it.message, null) }
             }
             "stopVpn" -> {
-                VpnPlugin.handleStop(force = true)
+                VpnPlugin.handleStop()
                 result.success(true)
             }
             "smartStop" -> {
