@@ -189,7 +189,10 @@ class ApplicationState extends ConsumerState<Application>
 
   Widget _buildPlatformApp(Widget child) {
     if (system.isDesktop) {
-      return WindowHeaderContainer(merged: windowControlsMerged, child: child);   // MeowX：窗口按钮并进标题行
+      return WindowHeaderContainer(desktopControls: hasDesktopWindowControls, child: child);
+    }
+    if (previewDesktop && system.isAndroid) {
+      child = DesktopWindowFrame(controls: const PreviewWindowControls(), child: child);
     }
     return VpnManager(child: child);
   }

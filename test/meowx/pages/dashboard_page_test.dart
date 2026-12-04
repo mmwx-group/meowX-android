@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:meowx/common/common.dart';
 import 'package:meowx/controller.dart';
 import 'package:meowx/enum/enum.dart';
+import 'package:meowx/manager/window_manager.dart' show WindowHeader, WindowHeaderContainer;
 import 'package:meowx/meowx/app/meow_tab.dart';
 import 'package:meowx/meowx/pages/dashboard/dashboard_page.dart';
 import 'package:meowx/meowx/pages/dashboard/hero_card.dart';
@@ -23,6 +24,7 @@ import 'package:meowx/providers/providers.dart';
 import 'package:meowx/state.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -31,6 +33,13 @@ import '../support/haptics.dart';
 import '../support/release_frames.dart';
 
 // 各 Notifier 换成不碰 globalState / 核心 / 网络的替身，页面本身的布局与交互保持真实。
+
+class _Power extends PowerController {
+  int toggles = 0;
+
+  @override
+  Future<void> toggle() async => toggles++;
+}
 
 class _Meow extends MeowSetting {
   _Meow(this.initial);
@@ -224,6 +233,7 @@ Future<void> _pump(
   required Size size,
   required List<Override> overrides,
   double textScale = 1.4,
+  bool desktopWindow = false,
   double bottomInset = 0,
   Brightness brightness = Brightness.light,
   bool disableAnimations = false,
@@ -247,7 +257,7 @@ Future<void> _pump(
             padding: EdgeInsets.only(bottom: bottomInset),
             disableAnimations: disableAnimations,
           ),
-          child: child!,
+          child: desktopWindow ? WindowHeaderContainer(desktopControls: true, child: child!) : child!,
         ),
         home: Scaffold(body: child),
       ),
@@ -262,6 +272,53 @@ DashboardPage _page() => const DashboardPage();
 void main() {
   setUpAll(() {
     SharedPreferences.setMockInitialValues({});   // 宽屏的「网络测速」卡读测速记录
+  });
+
+  testWidgets('桌面窗口缩小再滚动：窗口按钮与首页电源键各自响应点击', (tester) async {
+    const channel = MethodChannel('window_manager');
+    final calls = <String>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      return false;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final power = _Power();
+    await _pump(
+      tester,
+      _page(),
+      size: const Size(899, 610),
+      overrides: [
+        ..._overrides(running: true, wide: true, profile: _profile),
+        powerProvider.overrideWith(() => power),
+      ],
+      desktopWindow: true,
+    );
+    tester.view.physicalSize = const Size(760, 480);
+    await tester.pump();
+
+    final header = find.byType(WindowHeader);
+    final viewport = find.byType(Scrollable).first;
+    final powerButton = find.byType(M3PowerButton);
+    final minimize = find.descendant(of: header, matching: find.widgetWithIcon(IconButton, Icons.remove));
+    final bounds = tester.getRect(header);
+    expect(tester.getRect(viewport).top, greaterThanOrEqualTo(bounds.bottom));
+
+    // 把电源键滚到列表顶边，复现它最靠近最小化 / 最大化按钮的位置。
+    final scroll = tester.state<ScrollableState>(viewport).position;
+    scroll.jumpTo(tester.getTopLeft(powerButton).dy - tester.getTopLeft(viewport).dy);
+    await tester.pump();
+    expect(scroll.pixels, greaterThan(0));
+    expect(tester.getRect(header), bounds);
+    expect(tester.getRect(powerButton).top, closeTo(bounds.bottom, 0.1));
+    await tester.tap(powerButton);
+    await tester.pump();
+    expect(power.toggles, 1);
+    expect(calls, isNot(contains('minimize')));
+    await tester.tap(minimize);
+    await tester.pump();
+    expect(calls.where((method) => method == 'minimize'), hasLength(1));
+    expect(power.toggles, 1);
   });
 
   testWidgets('手机 · 已连接：窄屏 1.4 倍字号不溢出；主卡 / 当前节点 / 网速 / 订阅 / 指标 / 出口 IP', (tester) async {
