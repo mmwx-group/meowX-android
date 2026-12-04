@@ -19,6 +19,7 @@ import '../panel/account.dart';
 import '../panel/panel_notice.dart';
 import '../panel/realtime.dart';
 import 'meow_settings.dart';
+import 'entry_pin_notices.dart';
 import 'panel_notices.dart';
 import 'subscription_meta_store.dart';
 
@@ -207,6 +208,8 @@ class RealtimeSync {
   void start() {
     // 主控通知：内核推来的入口切换 / 文字消息由它接（通道在这边配，所以跟着这边起）
     ref.read(panelNoticesProvider);
+    // 入口固定被内核自动解除（管理员自选入口）：App 内提醒
+    ref.read(entryPinNoticesProvider);
     ref.listen<(String, String)>(meowSettingProvider.select((s) => (s.account.host, s.account.token)), (_, _) => replan());
     // 订阅档只看 id 与地址（拼成字符串比：freezed 列表的 == 只认同一个实例）；删掉的档顺带丢掉它记下的应答头。
     // 只丢「刚才还在、现在没了」的：导入新订阅时应答头先记下、档案后加进列表，不能按「不在列表里」去删
@@ -376,6 +379,7 @@ class EntryOverridesController extends Notifier<List<EntryOverride>> {
   static const _everyTicks = 6; // tick5s × 6 = 30 秒
   int _ticks = 0;
   bool _fetching = false;
+  bool _again = false;
 
   @override
   List<EntryOverride> build() {
@@ -396,12 +400,21 @@ class EntryOverridesController extends Notifier<List<EntryOverride>> {
   bool updateShouldNotify(List<EntryOverride> previous, List<EntryOverride> next) =>
       !const ListEquality<EntryOverride>().equals(previous, next);
 
-  Future<void> refresh() async {
-    if (_fetching || ref.read(meowTabProvider) != MeowTab.proxies) return;
+  /// [force]：不看当前在不在节点页（入口气泡里刚固定 / 解除、内核刚回退了固定）
+  /// 正在取的时候又被 [force] 叫：取完再取一遍（拿到的可能是固定之前的表）
+  Future<void> refresh({bool force = false}) async {
+    if (!force && ref.read(meowTabProvider) != MeowTab.proxies) return;
+    if (_fetching) {
+      if (force) _again = true;
+      return;
+    }
     _fetching = true;
     try {
-      if (!ref.read(initProvider)) return;
-      state = await ref.read(coreRealtimeProvider).entries();
+      do {
+        _again = false;
+        if (!ref.read(initProvider)) return;
+        state = await ref.read(coreRealtimeProvider).entries();
+      } while (_again);
     } catch (e) {
       commonPrint.log('MeowX: 取入口覆盖表失败 $e');
     } finally {
@@ -412,6 +425,7 @@ class EntryOverridesController extends Notifier<List<EntryOverride>> {
 
 /// 节点 [name] 现在生效的主控指定入口（按订阅里这个节点的 server 查）；没有为 null。
 /// 只有一个入口 IP 时不显示（2026-11-17 用户要求：只有一个 IP 的转发链没什么可切的，小标只是干扰）；覆盖本身照常在内核里生效。
+/// 例外（2026-12-04，管理员自选入口）：记录带候选入口（管理员的连接）时照样显示——「主备」策略只发布一台，管理员也要能点开选。
 final nodeEntryOverrideProvider = Provider.autoDispose.family<EntryOverride?, String>((ref, name) {
   final key = ref.watch(localNodeKeysProvider.select((m) => m[name]));
   if (key == null) return null;
@@ -419,5 +433,5 @@ final nodeEntryOverrideProvider = Provider.autoDispose.family<EntryOverride?, St
   final entry = ref.watch(
     entryOverridesProvider.select((list) => entryOverrideFor(key.server, list, port: key.port)),
   );
-  return entry != null && entry.ips.length >= 2 ? entry : null;
+  return entry != null && (entry.ips.length >= 2 || entry.canPick || entry.pinned != null) ? entry : null;
 });

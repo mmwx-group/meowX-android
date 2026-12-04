@@ -324,6 +324,10 @@ class PanelClient {
     return t;
   }
 
+  /// 转发链入口当前状态（规格 MeowX 仓库 Design/entry-realtime.md §5）：管理员的应答里每条带 `candidates`（含主控测的 exitMs），
+  /// 入口气泡打开时取一次最新的到出口延迟（Design/entry-pick.md §2）。
+  Future<Map<String, dynamic>> entryState(String token) => rpc('/user/forward/entry-state', method: 'GET', token: token);
+
   Future<List<RemoteSubscription>> subscriptions(String token) async {
     final r = await rpc('/subscriptions', method: 'GET', token: token);
     final err = _error(r);
