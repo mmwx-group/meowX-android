@@ -98,7 +98,15 @@ class _MePageState extends ConsumerState<MePage> {
       );
     }
 
-    const network = MeSection(title: '网络设置', children: [NetworkRows()]);
+    // 网络设置 + 同步间隔 + 主控通知：同 iOS「代理与测速」页的分卡，当一个分组排（三列不从中间切开）
+    const network = _SectionStack(
+      title: '网络设置',
+      children: [
+        MeSection(title: '网络设置', children: [NetworkRows()]),
+        MeSection(children: [SyncIntervalRows()]),
+        MeSection(children: [PanelNoticeRows()]),
+      ],
+    );
     const latency = MeSection(title: '测速设置', children: [LatencyRows()]);
     final traffic = MeSection(title: '流量控制', children: [TrafficRows(showProxyApps: system.isAndroid)]);
     final platform = <MeSection>[
@@ -122,7 +130,10 @@ class _MePageState extends ConsumerState<MePage> {
     ];
     // 顺序：Windows / Linux 平台专属分组在前（同以前的第 2 列），平板没有那么多专属项、排在通用的「代理 / 流量」后面；
     // 整串按实际高度连续切成三段（接在账户 + 订阅下面 / 第 2 列 / 第 3 列），见 BalancedColumns
-    final sections = isDesktopUi ? [...platform, network, traffic, latency, ...rest] : [network, traffic, latency, ...platform, ...rest];
+    final sections = <Widget>[
+      if (isDesktopUi) ...[...platform, network, traffic, latency] else ...[network, traffic, latency, ...platform],
+      ...rest,
+    ];
     return Padding(
       padding: widePagePadding().copyWith(bottom: 0),
       // 窗口再宽内容也不跟着拉长（开关离标题太远）；靠左，标题与其它页对齐
@@ -158,7 +169,10 @@ class _MePageState extends ConsumerState<MePage> {
                       ],
                     ),
                     // 按标题认分组：「组网」时有时无，不带 key 的话后面各组的状态会错位
-                    sections: [for (final s in sections) MeDense(key: ValueKey(s.title), child: s)],
+                    sections: [
+                      for (final s in sections)
+                        MeDense(key: ValueKey(s is _SectionStack ? s.title : (s as MeSection).title), child: s),
+                    ],
                   ),
                 ),
               ),
@@ -168,6 +182,22 @@ class _MePageState extends ConsumerState<MePage> {
       ),
     );
   }
+}
+
+/// 宽屏里当一个分组排的几张卡（三列按分组切，不从它们中间切开）；[title] 只用来认分组。
+class _SectionStack extends StatelessWidget {
+  const _SectionStack({required this.title, required this.children});
+
+  final String title;
+  final List<MeSection> children;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final (i, c) in children.indexed) ...[if (i > 0) const SizedBox(height: 10), c],
+    ],
+  );
 }
 
 /// 设置入口行上的图标（设计稿的线性图标路径，24 网格）。
@@ -253,13 +283,15 @@ class _EntryList extends ConsumerWidget {
       onTap: onTap,
     );
     // 单组设置共用同一种子页和返回方式。
-    VoidCallback page(String title, Widget rows, {String? caption}) =>
+    // [more] = 后面再接几张卡（每个一张，同 iOS 的分卡）
+    VoidCallback page(String title, Widget rows, {String? caption, List<Widget> more = const []}) =>
         () => showMeSheet(
           context,
           MeSubPage.list(
             title: title,
             children: [
               MeSection(children: [rows]),
+              for (final r in more) MeSection(children: [r]),
               if (caption != null) MeCaption(caption),
             ],
           ),
@@ -268,8 +300,13 @@ class _EntryList extends ConsumerWidget {
     return MeSection(
       title: '设置',
       children: [
-        entry(_Glyph.proxy, '网络设置', '${meow.dnsMode.label} · IPv6 ${meow.ipv6 ? '开' : '关'}',
-            page('网络设置', const NetworkRows())),
+        // 同 iOS「代理与测速」：DNS / IPv6 一张卡，后面是同步间隔与主控通知各一张
+        entry(
+          _Glyph.proxy,
+          '网络设置',
+          '${meow.dnsMode.label} · IPv6 ${meow.ipv6 ? '开' : '关'}',
+          page('网络设置', const NetworkRows(), more: const [SyncIntervalRows(), PanelNoticeRows()]),
+        ),
         entry(
           _Glyph.traffic,
           '流量控制',

@@ -268,10 +268,12 @@ void main() {
     expect(find.text('账号登录'), findsOneWidget);
     expect(find.text('导入'), findsOneWidget);
     expect(find.textContaining('还没有订阅'), findsOneWidget);
-    for (final label in ['网络设置', '测速设置', '流量控制', '本地代理', '订阅同步间隔', '辅助功能', '记录日志', '外观', '高级', '关于']) {
+    for (final label in ['网络设置', '测速设置', '流量控制', '本地代理', '辅助功能', '记录日志', '外观', '高级', '关于']) {
       expect(find.text(label), findsOneWidget, reason: label);
     }
-    expect(find.descendant(of: find.byType(SubscriptionsCard), matching: find.text('订阅同步间隔')), findsOneWidget);
+    // 同步间隔 / 主控通知挪进了「网络设置」（同 iOS「代理与测速」），订阅卡片下面不再有
+    expect(find.text('订阅同步间隔'), findsNothing);
+    expect(find.text('主控通知'), findsNothing);
     expect(find.textContaining('跟随订阅 · IPv6'), findsOneWidget);
     expect(find.text('0.2.0 · 检查更新'), findsOneWidget);
     // 入口行末尾一个箭头；开关行没有
@@ -303,8 +305,9 @@ void main() {
     expect(find.text('账户下的订阅'), findsOneWidget);
     expect(find.text('主力订阅（主控上的名字）'), findsOneWidget);   // 已下载的也列（点了直接切过去）
     expect(find.text('还没导入的订阅'), findsOneWidget);
-    // 订阅同步只写间隔；加白挪进「辅助功能」，入口行写开着哪几项
-    expect(find.text('每天'), findsOneWidget);
+    // 订阅卡片里不再有同步间隔（挪进「网络设置」）；加白挪进「辅助功能」，入口行写开着哪几项
+    expect(find.descendant(of: find.byType(SubscriptionsCard), matching: find.text('订阅同步间隔')), findsNothing);
+    expect(find.text('每天'), findsNothing);
     expect(find.text('po0 加白'), findsOneWidget);
 
     // 点别的档 = 设为当前
@@ -466,6 +469,26 @@ void main() {
     expect(find.textContaining('192.168.31.120:7890'), findsOneWidget);
   });
 
+  testWidgets('手机 ·「网络设置」一页三张卡（同 iOS「代理与测速」）：DNS / IPv6 一张、同步间隔一张、主控通知一张', (tester) async {
+    await _pump(tester, const MePage(), size: _phone, overrides: _overrides(), textScale: 1);
+    await _openSheet(tester, '网络设置');
+    final cards = find.descendant(of: find.byType(MeSubPage), matching: find.byType(MeSection));
+    expect(cards, findsNWidgets(3));
+    Finder inCard(int i, String text) => find.descendant(of: cards.at(i), matching: find.text(text));
+    expect(inCard(0, 'DNS 模式'), findsOneWidget);
+    expect(inCard(0, 'IPv6'), findsOneWidget);
+    expect(inCard(1, '订阅同步间隔'), findsOneWidget);
+    expect(inCard(1, '每天'), findsOneWidget);
+    expect(inCard(2, '主控通知'), findsOneWidget);
+
+    final notice = find.text('主控通知');
+    await tester.ensureVisible(notice);
+    await tester.pumpAndSettle();
+    await tester.tap(notice);
+    await tester.pump();
+    expect(_container(tester, MeSubPage).read(meowSettingProvider).panelNotices, isFalse);
+  });
+
   testWidgets('设置页里进下一层（DNS 劫持）也整页推入；返回 / 系统返回键逐层退回', (tester) async {
     const meow = MeowSettings(dnsHijack: {'hijack.example.com': '1.2.3.4'});
     await _pump(tester, const MePage(), size: _phone, overrides: _overrides(meow: meow), textScale: 1);
@@ -531,10 +554,12 @@ void main() {
       for (final label in ['高级设置', '网络设置', '流量控制', '测速设置', '本地代理', '辅助功能 · 加白', '外观', '日志', '关于']) {
         expect(find.text(label), findsOneWidget, reason: '$label @ $size');
       }
-      expect(find.descendant(of: find.byType(SubscriptionsCard), matching: find.text('订阅同步间隔')), findsOneWidget);
+      expect(find.descendant(of: find.byType(SubscriptionsCard), matching: find.text('订阅同步间隔')), findsNothing);
+      expect(find.descendant(of: find.byType(SyncIntervalRows), matching: find.text('订阅同步间隔')), findsOneWidget);
+      expect(find.descendant(of: find.byType(PanelNoticeRows), matching: find.text('主控通知')), findsOneWidget);
       expect(find.descendant(of: find.byType(NetworkRows), matching: find.text('DNS 劫持')), findsOneWidget);
       expect(find.descendant(of: find.byType(LatencyRows), matching: find.text('测速方式')), findsOneWidget);
-      for (final label in ['DNS 模式', '测速方式', '测速地址', '阻止 QUIC', '代理推送服务', 'DNS 劫持', '绕过代理', '端口', '允许局域网', '用户名', '密码', '订阅同步间隔', 'po0 加白', 'GGY 加白', 'AkileCDN 白名单', 'AkileCDN 节点', '主题', '记录日志', '版本', '检查更新', '法律声明']) {
+      for (final label in ['DNS 模式', '测速方式', '测速地址', '阻止 QUIC', '代理推送服务', 'DNS 劫持', '绕过代理', '端口', '允许局域网', '用户名', '密码', '订阅同步间隔', '主控通知', 'po0 加白', 'GGY 加白', 'AkileCDN 白名单', 'AkileCDN 节点', '主题', '记录日志', '版本', '检查更新', '法律声明']) {
         expect(find.text(label), findsOneWidget, reason: '$label @ $size');
       }
     }
@@ -621,7 +646,8 @@ void main() {
           MeSection(children: [LatencyRows()]),
           MeSection(children: [TrafficRows(showProxyApps: true)]),
           MeSection(children: [LocalProxyRows()]),
-          MeSection(children: [SyncRows()]),
+          MeSection(children: [SyncIntervalRows()]),
+          MeSection(children: [PanelNoticeRows()]),
           MeSection(children: [LogSwitchRow()]),
           MeSection(children: [AppearanceRows()]),
           MeSection(children: [AboutRows()]),
@@ -633,12 +659,12 @@ void main() {
     expect(find.textContaining('192.168.31.120:7890'), findsNothing);   // 没开局域网时只列本机地址
     expect(find.textContaining('127.0.0.1:7890'), findsOneWidget);
     expect(find.text('代理应用'), findsOneWidget);
-    // 主控通知：订阅同步里的开关，缺省开，说明文字五端一致
+    // 主控通知：缺省开，说明文字五端一致
     expect(find.text('主控更新了订阅、切换了节点入口时发一条系统通知。同一件事 5 分钟内只提醒一次。'), findsOneWidget);
-    expect(_container(tester, SyncRows).read(meowSettingProvider).panelNotices, isTrue);
+    expect(_container(tester, PanelNoticeRows).read(meowSettingProvider).panelNotices, isTrue);
     await tester.tap(find.text('主控通知'));
     await tester.pump();
-    expect(_container(tester, SyncRows).read(meowSettingProvider).panelNotices, isFalse);
+    expect(_container(tester, PanelNoticeRows).read(meowSettingProvider).panelNotices, isFalse);
   });
 
   testWidgets('绕过代理 / DNS 劫持 / 排除域名：列出条目，点 × 删除', (tester) async {
