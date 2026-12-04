@@ -38,73 +38,75 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m8(name) => "都已同步到「${name}」";
 
-  static String m9(n) => "同步 ${n} 条到主控";
+  static String m9(names) => "同时影响：${names}";
 
-  static String m10(name) => "当前订阅「${name}」";
+  static String m10(n) => "同步 ${n} 条到主控";
 
-  static String m11(group) => "跟随主代理组（${group}）";
+  static String m11(name) => "当前订阅「${name}」";
 
-  static String m12(group) => "「${group}」不在当前订阅，暂不生效";
+  static String m12(group) => "跟随主代理组（${group}）";
 
-  static String m13(n) => "最多 ${n} 条";
+  static String m13(group) => "「${group}」不在当前订阅，暂不生效";
 
-  static String m14(group) => "改走主代理组（${group}）";
+  static String m14(n) => "最多 ${n} 条";
 
-  static String m15(group) => "${group}（不在当前订阅）";
+  static String m15(group) => "改走主代理组（${group}）";
 
-  static String m16(mode) => "当前是${mode}模式，本地规则不生效（只在规则模式下生效）。";
+  static String m16(group) => "${group}（不在当前订阅）";
 
-  static String m17(group) => "主控那份里没有「${group}」，跳过";
+  static String m17(mode) => "当前是${mode}模式，本地规则不生效（只在规则模式下生效）。";
 
-  static String m18(reason) => "跳过：${reason}";
+  static String m18(group) => "主控那份里没有「${group}」，跳过";
 
-  static String m19(n, name) => "${n} 条未同步 · 写进「${name}」";
+  static String m19(reason) => "跳过：${reason}";
 
-  static String m20(group) => "代理（${group}）";
+  static String m20(n, name) => "${n} 条未同步 · 写进「${name}」";
 
-  static String m21(status) => "主控拒绝了这次请求（${status}）";
+  static String m21(group) => "代理（${group}）";
 
-  static String m22(n) => "同步后主控上这组规则共 ${n} 条（别的设备传的保留）。";
+  static String m22(status) => "主控拒绝了这次请求（${status}）";
 
-  static String m23(value) => "「${value}」已经同步到主控，也从主控删掉吗？";
+  static String m23(n) => "同步后主控上这组规则共 ${n} 条（别的设备传的保留）。";
 
-  static String m24(n) => "规则（${n}）";
+  static String m24(value) => "「${value}」已经同步到主控，也从主控删掉吗？";
 
-  static String m25(n) => "新增 ${n}";
+  static String m25(n) => "规则（${n}）";
 
-  static String m26(n) => "删除 ${n}";
+  static String m26(n) => "新增 ${n}";
 
-  static String m27(n) => "跳过 ${n}";
+  static String m27(n) => "删除 ${n}";
 
-  static String m28(name) => "同时写了模板 ${name}";
+  static String m28(n) => "跳过 ${n}";
 
-  static String m29(name) => "写进了模板 ${name}";
+  static String m29(name) => "同时写了模板 ${name}";
 
-  static String m30(n) => "更新 ${n}";
+  static String m30(name) => "写进了模板 ${name}";
 
-  static String m31(n) =>
+  static String m31(n) => "更新 ${n}";
+
+  static String m32(n) =>
       "你是管理员，这份订阅关联了这个模板：用它的订阅都会带上这些规则（${n} 条指定的组模板里没有，不写进模板）";
 
-  static String m32(name) => "模板 ${name}";
+  static String m33(name) => "模板 ${name}";
 
-  static String m33(count) => "${Intl.plural(count, other: '分钟')}";
+  static String m34(count) => "${Intl.plural(count, other: '分钟')}";
 
-  static String m34(count) => "${Intl.plural(count, other: '月')}";
+  static String m35(count) => "${Intl.plural(count, other: '月')}";
 
-  static String m35(label) => "暂无${label}";
+  static String m36(label) => "暂无${label}";
 
-  static String m36(label) => "${label}必须为数字";
+  static String m37(label) => "${label}必须为数字";
 
-  static String m37(label) => "${label} 必须在 1024 到 49151 之间，0 为关闭";
+  static String m38(label) => "${label} 必须在 1024 到 49151 之间，0 为关闭";
 
-  static String m38(statusCode) =>
+  static String m39(statusCode) =>
       "配置导入失败，请检查网络状况或尝试重置订阅链接( HTTP错误代码: ${statusCode} )";
 
-  static String m39(count) => "已选择 ${count} 项";
+  static String m40(count) => "已选择 ${count} 项";
 
-  static String m40(label) => "${label}必须为URL";
+  static String m41(label) => "${label}必须为URL";
 
-  static String m41(count) => "${Intl.plural(count, other: '年')}";
+  static String m42(count) => "${Intl.plural(count, other: '年')}";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -524,16 +526,20 @@ class MessageLookup extends MessageLookupByLibrary {
     "localRulesAddRule": MessageLookupByLibrary.simpleMessage("添加规则"),
     "localRulesAdded": m7,
     "localRulesAllSynced": m8,
+    "localRulesAlsoAffects": m9,
+    "localRulesAlsoAffectsNote": MessageLookupByLibrary.simpleMessage(
+      "这组规则在主控上按账号存一份，这些订阅也挂着它，会一起更新",
+    ),
     "localRulesCancel": MessageLookupByLibrary.simpleMessage("取消"),
     "localRulesCantSync": MessageLookupByLibrary.simpleMessage("不能同步"),
     "localRulesChooseGroup": MessageLookupByLibrary.simpleMessage("指定代理组"),
-    "localRulesConfirm": m9,
+    "localRulesConfirm": m10,
     "localRulesCountAdd": MessageLookupByLibrary.simpleMessage("新增"),
     "localRulesCountSkip": MessageLookupByLibrary.simpleMessage("跳过"),
     "localRulesCountUnchanged": MessageLookupByLibrary.simpleMessage("已经一样"),
     "localRulesCountUpdate": MessageLookupByLibrary.simpleMessage("更新去向"),
     "localRulesCurrent": MessageLookupByLibrary.simpleMessage("当前规则"),
-    "localRulesCurrentSubscription": m10,
+    "localRulesCurrentSubscription": m11,
     "localRulesDelete": MessageLookupByLibrary.simpleMessage("删除"),
     "localRulesDeleteRule": MessageLookupByLibrary.simpleMessage("删除规则"),
     "localRulesDestination": MessageLookupByLibrary.simpleMessage("写到哪里"),
@@ -544,8 +550,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "localRulesEditRule": MessageLookupByLibrary.simpleMessage("编辑规则"),
     "localRulesEmpty": MessageLookupByLibrary.simpleMessage("尚未添加"),
     "localRulesExpired": MessageLookupByLibrary.simpleMessage("登录已过期，重新登录后再试"),
-    "localRulesFollowMain": m11,
-    "localRulesGroupMissing": m12,
+    "localRulesFollowMain": m12,
+    "localRulesGroupMissing": m13,
     "localRulesGroupNote": MessageLookupByLibrary.simpleMessage(
       "跟随主代理组：订阅里兜底规则指向的那个组，换订阅后自动跟着变。指定的组不在当前订阅里时这条规则暂不生效。",
     ),
@@ -561,7 +567,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "localRulesInvalidInput": MessageLookupByLibrary.simpleMessage(
       "格式不对：填域名或单个 IP，如 example.com、1.2.3.4（不支持通配符与网段）",
     ),
-    "localRulesLimit": m13,
+    "localRulesLimit": m14,
     "localRulesListNote": MessageLookupByLibrary.simpleMessage(
       "只在规则模式下生效，排在订阅规则之前；从上往下匹配，新加的在最前。「代理」可以跟随订阅的主代理组，也可以指定一个代理组；指定的组不在当前订阅里时这条暂不生效。连接中即时生效，已建立的连接不受影响。也可以在「动态」里点开一条连接直接设置。",
     ),
@@ -569,7 +575,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "localRulesMatchIp": MessageLookupByLibrary.simpleMessage("IP"),
     "localRulesMatchSuffix": MessageLookupByLibrary.simpleMessage("含子域名"),
     "localRulesMatchType": MessageLookupByLibrary.simpleMessage("匹配方式"),
-    "localRulesMissingMain": m14,
+    "localRulesMissingMain": m15,
     "localRulesMissingNote": MessageLookupByLibrary.simpleMessage(
       "主控不会替你新建代理组。",
     ),
@@ -579,6 +585,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "localRulesModeDirect": MessageLookupByLibrary.simpleMessage("直连"),
     "localRulesModeGlobal": MessageLookupByLibrary.simpleMessage("全局"),
+    "localRulesNameSeparator": MessageLookupByLibrary.simpleMessage("、"),
     "localRulesNeedLogin": MessageLookupByLibrary.simpleMessage("登录主控后才能同步"),
     "localRulesNoGroup": MessageLookupByLibrary.simpleMessage("无代理组"),
     "localRulesNoGroupInactive": MessageLookupByLibrary.simpleMessage(
@@ -591,25 +598,25 @@ class MessageLookup extends MessageLookupByLibrary {
       "当前没有在用的订阅",
     ),
     "localRulesNone": MessageLookupByLibrary.simpleMessage("还没有本地规则，按订阅规则分流"),
-    "localRulesNotInSubscription": m15,
+    "localRulesNotInSubscription": m16,
     "localRulesNotOwnPanel": MessageLookupByLibrary.simpleMessage(
       "当前在用的不是登录的这台主控的订阅",
     ),
     "localRulesNotSynced": MessageLookupByLibrary.simpleMessage("未同步"),
     "localRulesNothingToSync": MessageLookupByLibrary.simpleMessage("没有要同步的改动"),
     "localRulesOk": MessageLookupByLibrary.simpleMessage("好"),
-    "localRulesOtherMode": m16,
-    "localRulesOutcomeMissing": m17,
+    "localRulesOtherMode": m17,
+    "localRulesOutcomeMissing": m18,
     "localRulesOutcomeRejected": MessageLookupByLibrary.simpleMessage(
       "主控不接受这条规则，跳过",
     ),
-    "localRulesOutcomeSkipped": m18,
-    "localRulesPending": m19,
+    "localRulesOutcomeSkipped": m19,
+    "localRulesPending": m20,
     "localRulesPreviewing": MessageLookupByLibrary.simpleMessage("正在向主控预览…"),
     "localRulesProxyGroup": MessageLookupByLibrary.simpleMessage("代理组"),
-    "localRulesProxyVia": m20,
-    "localRulesRejected": m21,
-    "localRulesRemoteTotal": m22,
+    "localRulesProxyVia": m21,
+    "localRulesRejected": m22,
+    "localRulesRemoteTotal": m23,
     "localRulesRemoveLocalOnly": MessageLookupByLibrary.simpleMessage("只删本机"),
     "localRulesRemoveRemoteConfirm": MessageLookupByLibrary.simpleMessage(
       "从主控删掉",
@@ -620,24 +627,24 @@ class MessageLookup extends MessageLookupByLibrary {
     "localRulesRemoveRemoteNote": MessageLookupByLibrary.simpleMessage(
       "不删的话，订阅里仍会带着这条规则。",
     ),
-    "localRulesRemoveRemoteTitle": m23,
+    "localRulesRemoveRemoteTitle": m24,
     "localRulesRetry": MessageLookupByLibrary.simpleMessage("重试"),
     "localRulesRouteDomain": MessageLookupByLibrary.simpleMessage("这个域名走"),
     "localRulesRouteIp": MessageLookupByLibrary.simpleMessage("这个 IP 走"),
     "localRulesRuleModeNote": MessageLookupByLibrary.simpleMessage(
       "只在规则模式下生效，优先于订阅规则；之后的新连接起生效。",
     ),
-    "localRulesRulesCount": m24,
+    "localRulesRulesCount": m25,
     "localRulesSave": MessageLookupByLibrary.simpleMessage("保存"),
     "localRulesSuffixNote": MessageLookupByLibrary.simpleMessage(
       "example.com 与它的所有子域名（DOMAIN-SUFFIX）",
     ),
-    "localRulesSumAdd": m25,
-    "localRulesSumRemove": m26,
-    "localRulesSumSkip": m27,
-    "localRulesSumTemplateAlso": m28,
-    "localRulesSumTemplateOnly": m29,
-    "localRulesSumUpdate": m30,
+    "localRulesSumAdd": m26,
+    "localRulesSumRemove": m27,
+    "localRulesSumSkip": m28,
+    "localRulesSumTemplateAlso": m29,
+    "localRulesSumTemplateOnly": m30,
+    "localRulesSumUpdate": m31,
     "localRulesSyncEntry": MessageLookupByLibrary.simpleMessage("同步到主控…"),
     "localRulesSyncTitle": MessageLookupByLibrary.simpleMessage("同步到主控"),
     "localRulesSynced": MessageLookupByLibrary.simpleMessage("已同步"),
@@ -649,8 +656,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "localRulesTemplateAdminNote": MessageLookupByLibrary.simpleMessage(
       "你是管理员，这份订阅关联了这个模板：用它的订阅都会带上这些规则",
     ),
-    "localRulesTemplateAdminNoteSkipped": m31,
-    "localRulesTemplateNamed": m32,
+    "localRulesTemplateAdminNoteSkipped": m32,
+    "localRulesTemplateNamed": m33,
     "localRulesTemplateOnlyNote": MessageLookupByLibrary.simpleMessage(
       "规则只写进这个模板：用它的订阅都会带上这些规则",
     ),
@@ -718,11 +725,11 @@ class MessageLookup extends MessageLookupByLibrary {
     "minimize": MessageLookupByLibrary.simpleMessage("最小化"),
     "minimizeOnExit": MessageLookupByLibrary.simpleMessage("退出最小化"),
     "minimizeOnExitDesc": MessageLookupByLibrary.simpleMessage("修改系统默认退出事件"),
-    "minutes": m33,
+    "minutes": m34,
     "mixedPort": MessageLookupByLibrary.simpleMessage("混合端口"),
     "mode": MessageLookupByLibrary.simpleMessage("模式"),
     "monochromeScheme": MessageLookupByLibrary.simpleMessage("单色"),
-    "months": m34,
+    "months": m35,
     "more": MessageLookupByLibrary.simpleMessage("查看"),
     "moreIpInfo": MessageLookupByLibrary.simpleMessage("更多 IP 信息"),
     "name": MessageLookupByLibrary.simpleMessage("名称"),
@@ -793,8 +800,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "ntpStatus": MessageLookupByLibrary.simpleMessage("状态"),
     "ntpStatusDesc": MessageLookupByLibrary.simpleMessage("开启 NTP 时间服务"),
     "nullProfileDesc": MessageLookupByLibrary.simpleMessage("没有配置文件,请先添加配置文件"),
-    "nullTip": m35,
-    "numberTip": m36,
+    "nullTip": m36,
+    "numberTip": m37,
     "oneColumn": MessageLookupByLibrary.simpleMessage("一列"),
     "onlinePanel": MessageLookupByLibrary.simpleMessage("在线面板"),
     "onlyIcon": MessageLookupByLibrary.simpleMessage("仅图标"),
@@ -870,7 +877,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "port": MessageLookupByLibrary.simpleMessage("端口"),
     "portConflictTip": MessageLookupByLibrary.simpleMessage("请输入不同的端口"),
-    "portTip": m37,
+    "portTip": m38,
     "powerSwitch": MessageLookupByLibrary.simpleMessage("启动开关"),
     "preferH3Desc": MessageLookupByLibrary.simpleMessage("优先使用 DoH 的 HTTP/3"),
     "pressKeyboard": MessageLookupByLibrary.simpleMessage("请按下按键"),
@@ -885,7 +892,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "profileHasUpdate": MessageLookupByLibrary.simpleMessage(
       "配置文件已经修改，是否关闭自动更新？",
     ),
-    "profileImportFailed": m38,
+    "profileImportFailed": m39,
     "profileNameNullValidationDesc": MessageLookupByLibrary.simpleMessage(
       "请输入配置名称",
     ),
@@ -990,7 +997,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "secretCopied": MessageLookupByLibrary.simpleMessage("密码已复制到剪贴板"),
     "selectAll": MessageLookupByLibrary.simpleMessage("全选"),
     "selected": MessageLookupByLibrary.simpleMessage("已选择"),
-    "selectedCountTitle": m39,
+    "selectedCountTitle": m40,
     "serviceReady": MessageLookupByLibrary.simpleMessage("服务已就绪"),
     "serviceRunning": MessageLookupByLibrary.simpleMessage("服务正在运行中"),
     "settings": MessageLookupByLibrary.simpleMessage("设置"),
@@ -1135,7 +1142,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "upload": MessageLookupByLibrary.simpleMessage("上传"),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
     "urlDesc": MessageLookupByLibrary.simpleMessage("通过 URL 获取配置文件"),
-    "urlTip": m40,
+    "urlTip": m41,
     "useGlobalScriptOverride": MessageLookupByLibrary.simpleMessage("使用全局脚本覆写"),
     "useHosts": MessageLookupByLibrary.simpleMessage("使用Hosts"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage("使用系统 Hosts"),
@@ -1164,6 +1171,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "whitelistMode": MessageLookupByLibrary.simpleMessage("白名单模式"),
     "writeToSystem": MessageLookupByLibrary.simpleMessage("写入系统"),
     "writeToSystemDesc": MessageLookupByLibrary.simpleMessage("需要管理员权限"),
-    "years": m41,
+    "years": m42,
   };
 }

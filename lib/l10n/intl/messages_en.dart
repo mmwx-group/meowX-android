@@ -39,80 +39,82 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m8(name) => "All synced to “${name}”";
 
-  static String m9(n) => "Sync ${n} to Panel";
+  static String m9(names) => "Also affects: ${names}";
 
-  static String m10(name) => "Current subscription “${name}”";
+  static String m10(n) => "Sync ${n} to Panel";
 
-  static String m11(group) => "Follow main group (${group})";
+  static String m11(name) => "Current subscription “${name}”";
 
-  static String m12(group) =>
+  static String m12(group) => "Follow main group (${group})";
+
+  static String m13(group) =>
       "“${group}” isn’t in the current subscription. Inactive for now.";
 
-  static String m13(n) => "Up to ${n} entries";
+  static String m14(n) => "Up to ${n} entries";
 
-  static String m14(group) => "Use main group (${group})";
+  static String m15(group) => "Use main group (${group})";
 
-  static String m15(group) => "${group} (not in current subscription)";
+  static String m16(group) => "${group} (not in current subscription)";
 
-  static String m16(mode) =>
+  static String m17(mode) =>
       "Currently in ${mode} mode. Local rules only apply in Rule mode.";
 
-  static String m17(group) => "“${group}” doesn’t exist on the panel. Skipped.";
+  static String m18(group) => "“${group}” doesn’t exist on the panel. Skipped.";
 
-  static String m18(reason) => "Skipped: ${reason}";
+  static String m19(reason) => "Skipped: ${reason}";
 
-  static String m19(n, name) => "${n} not synced · writes to “${name}”";
+  static String m20(n, name) => "${n} not synced · writes to “${name}”";
 
-  static String m20(group) => "Proxy (${group})";
+  static String m21(group) => "Proxy (${group})";
 
-  static String m21(status) => "The panel rejected the request (${status})";
+  static String m22(status) => "The panel rejected the request (${status})";
 
-  static String m22(n) =>
+  static String m23(n) =>
       "After syncing, the panel holds ${n} rules in this set (rules from other devices are kept).";
 
-  static String m23(value) =>
+  static String m24(value) =>
       "“${value}” is synced to the panel. Remove it there too?";
 
-  static String m24(n) => "Rules (${n})";
+  static String m25(n) => "Rules (${n})";
 
-  static String m25(n) => "${n} new";
+  static String m26(n) => "${n} new";
 
-  static String m26(n) => "${n} removed";
+  static String m27(n) => "${n} removed";
 
-  static String m27(n) => "${n} skipped";
+  static String m28(n) => "${n} skipped";
 
-  static String m28(name) => "also wrote template ${name}";
+  static String m29(name) => "also wrote template ${name}";
 
-  static String m29(name) => "written to template ${name}";
+  static String m30(name) => "written to template ${name}";
 
-  static String m30(n) => "${n} updated";
+  static String m31(n) => "${n} updated";
 
-  static String m31(n) =>
+  static String m32(n) =>
       "You’re an admin and this subscription is linked to this template: every subscription using it gets these rules. (${n} not written to the template: their groups aren’t in it)";
 
-  static String m32(name) => "Template ${name}";
-
-  static String m33(count) =>
-      "${Intl.plural(count, one: 'minute', other: 'minutes')}";
+  static String m33(name) => "Template ${name}";
 
   static String m34(count) =>
+      "${Intl.plural(count, one: 'minute', other: 'minutes')}";
+
+  static String m35(count) =>
       "${Intl.plural(count, one: 'month', other: 'months')}";
 
-  static String m35(label) => "No ${label}";
+  static String m36(label) => "No ${label}";
 
-  static String m36(label) => "${label} must be a number";
+  static String m37(label) => "${label} must be a number";
 
-  static String m37(label) =>
+  static String m38(label) =>
       "${label} must be between 1024 and 49151, 0 to disable";
 
-  static String m38(statusCode) =>
+  static String m39(statusCode) =>
       "Failed to import profile. Please check your network status or try resetting the subscription link ( HTTP error code: ${statusCode} )";
 
-  static String m39(count) => "${count} items selected";
+  static String m40(count) => "${count} items selected";
 
-  static String m40(label) => "${label} must be a URL";
+  static String m41(label) => "${label} must be a URL";
 
-  static String m41(count) =>
+  static String m42(count) =>
       "${Intl.plural(count, one: 'year', other: 'years')}";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
@@ -717,12 +719,16 @@ class MessageLookup extends MessageLookupByLibrary {
     "localRulesAddRule": MessageLookupByLibrary.simpleMessage("Add Rule"),
     "localRulesAdded": m7,
     "localRulesAllSynced": m8,
+    "localRulesAlsoAffects": m9,
+    "localRulesAlsoAffectsNote": MessageLookupByLibrary.simpleMessage(
+      "Your rules are stored once per account on the panel; these subscriptions use them too and will update together",
+    ),
     "localRulesCancel": MessageLookupByLibrary.simpleMessage("Cancel"),
     "localRulesCantSync": MessageLookupByLibrary.simpleMessage("Can’t Sync"),
     "localRulesChooseGroup": MessageLookupByLibrary.simpleMessage(
       "Choose a Group",
     ),
-    "localRulesConfirm": m9,
+    "localRulesConfirm": m10,
     "localRulesCountAdd": MessageLookupByLibrary.simpleMessage("New"),
     "localRulesCountSkip": MessageLookupByLibrary.simpleMessage("Skipped"),
     "localRulesCountUnchanged": MessageLookupByLibrary.simpleMessage(
@@ -730,7 +736,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "localRulesCountUpdate": MessageLookupByLibrary.simpleMessage("Updated"),
     "localRulesCurrent": MessageLookupByLibrary.simpleMessage("Current Rule"),
-    "localRulesCurrentSubscription": m10,
+    "localRulesCurrentSubscription": m11,
     "localRulesDelete": MessageLookupByLibrary.simpleMessage("Delete"),
     "localRulesDeleteRule": MessageLookupByLibrary.simpleMessage("Delete Rule"),
     "localRulesDestination": MessageLookupByLibrary.simpleMessage(
@@ -747,8 +753,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "localRulesExpired": MessageLookupByLibrary.simpleMessage(
       "Session expired. Sign in again and retry.",
     ),
-    "localRulesFollowMain": m11,
-    "localRulesGroupMissing": m12,
+    "localRulesFollowMain": m12,
+    "localRulesGroupMissing": m13,
     "localRulesGroupNote": MessageLookupByLibrary.simpleMessage(
       "Follow main group: the group the subscription’s final MATCH rule points to; it follows along when you switch subscriptions. A rule whose group isn’t in the current subscription stays inactive.",
     ),
@@ -764,7 +770,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "localRulesInvalidInput": MessageLookupByLibrary.simpleMessage(
       "Invalid format: enter a domain or a single IP, e.g. example.com or 1.2.3.4 (wildcards and CIDR ranges aren\'t supported)",
     ),
-    "localRulesLimit": m13,
+    "localRulesLimit": m14,
     "localRulesListNote": MessageLookupByLibrary.simpleMessage(
       "Only applies in Rule mode, ahead of subscription rules; matched top to bottom, newest first. Proxy can follow the subscription’s main group or use a group you pick; a rule whose group isn’t in the current subscription stays inactive. Takes effect immediately while connected; existing connections aren’t affected. You can also set a rule from a connection in Activity.",
     ),
@@ -776,7 +782,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Include Subdomains",
     ),
     "localRulesMatchType": MessageLookupByLibrary.simpleMessage("Match Type"),
-    "localRulesMissingMain": m14,
+    "localRulesMissingMain": m15,
     "localRulesMissingNote": MessageLookupByLibrary.simpleMessage(
       "The panel won’t create proxy groups for you.",
     ),
@@ -788,6 +794,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "localRulesModeDirect": MessageLookupByLibrary.simpleMessage("Direct"),
     "localRulesModeGlobal": MessageLookupByLibrary.simpleMessage("Global"),
+    "localRulesNameSeparator": MessageLookupByLibrary.simpleMessage(", "),
     "localRulesNeedLogin": MessageLookupByLibrary.simpleMessage(
       "Sign in to the panel to sync",
     ),
@@ -804,7 +811,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "localRulesNone": MessageLookupByLibrary.simpleMessage(
       "No local rule yet. Routed by subscription rules.",
     ),
-    "localRulesNotInSubscription": m15,
+    "localRulesNotInSubscription": m16,
     "localRulesNotOwnPanel": MessageLookupByLibrary.simpleMessage(
       "The subscription in use doesn’t belong to the panel you’re signed in to",
     ),
@@ -813,22 +820,22 @@ class MessageLookup extends MessageLookupByLibrary {
       "Nothing to Sync",
     ),
     "localRulesOk": MessageLookupByLibrary.simpleMessage("OK"),
-    "localRulesOtherMode": m16,
-    "localRulesOutcomeMissing": m17,
+    "localRulesOtherMode": m17,
+    "localRulesOutcomeMissing": m18,
     "localRulesOutcomeRejected": MessageLookupByLibrary.simpleMessage(
       "Rejected by the panel. Skipped.",
     ),
-    "localRulesOutcomeSkipped": m18,
-    "localRulesPending": m19,
+    "localRulesOutcomeSkipped": m19,
+    "localRulesPending": m20,
     "localRulesPreviewing": MessageLookupByLibrary.simpleMessage(
       "Previewing with the panel…",
     ),
     "localRulesProxyGroup": MessageLookupByLibrary.simpleMessage(
       "Proxy Groups",
     ),
-    "localRulesProxyVia": m20,
-    "localRulesRejected": m21,
-    "localRulesRemoteTotal": m22,
+    "localRulesProxyVia": m21,
+    "localRulesRejected": m22,
+    "localRulesRemoteTotal": m23,
     "localRulesRemoveLocalOnly": MessageLookupByLibrary.simpleMessage(
       "This Device Only",
     ),
@@ -841,7 +848,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "localRulesRemoveRemoteNote": MessageLookupByLibrary.simpleMessage(
       "Otherwise the subscription keeps this rule.",
     ),
-    "localRulesRemoveRemoteTitle": m23,
+    "localRulesRemoveRemoteTitle": m24,
     "localRulesRetry": MessageLookupByLibrary.simpleMessage("Retry"),
     "localRulesRouteDomain": MessageLookupByLibrary.simpleMessage(
       "Route This Domain",
@@ -850,17 +857,17 @@ class MessageLookup extends MessageLookupByLibrary {
     "localRulesRuleModeNote": MessageLookupByLibrary.simpleMessage(
       "Applies only in Rule mode and takes priority over subscription rules. Affects new connections from now on.",
     ),
-    "localRulesRulesCount": m24,
+    "localRulesRulesCount": m25,
     "localRulesSave": MessageLookupByLibrary.simpleMessage("Save"),
     "localRulesSuffixNote": MessageLookupByLibrary.simpleMessage(
       "example.com and all its subdomains (DOMAIN-SUFFIX)",
     ),
-    "localRulesSumAdd": m25,
-    "localRulesSumRemove": m26,
-    "localRulesSumSkip": m27,
-    "localRulesSumTemplateAlso": m28,
-    "localRulesSumTemplateOnly": m29,
-    "localRulesSumUpdate": m30,
+    "localRulesSumAdd": m26,
+    "localRulesSumRemove": m27,
+    "localRulesSumSkip": m28,
+    "localRulesSumTemplateAlso": m29,
+    "localRulesSumTemplateOnly": m30,
+    "localRulesSumUpdate": m31,
     "localRulesSyncEntry": MessageLookupByLibrary.simpleMessage(
       "Sync to Panel…",
     ),
@@ -878,8 +885,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "localRulesTemplateAdminNote": MessageLookupByLibrary.simpleMessage(
       "You’re an admin and this subscription is linked to this template: every subscription using it gets these rules.",
     ),
-    "localRulesTemplateAdminNoteSkipped": m31,
-    "localRulesTemplateNamed": m32,
+    "localRulesTemplateAdminNoteSkipped": m32,
+    "localRulesTemplateNamed": m33,
     "localRulesTemplateOnlyNote": MessageLookupByLibrary.simpleMessage(
       "Rules go into this template only: every subscription using it gets them",
     ),
@@ -967,11 +974,11 @@ class MessageLookup extends MessageLookupByLibrary {
     "minimizeOnExitDesc": MessageLookupByLibrary.simpleMessage(
       "Override default exit behavior",
     ),
-    "minutes": m33,
+    "minutes": m34,
     "mixedPort": MessageLookupByLibrary.simpleMessage("Mixed Port"),
     "mode": MessageLookupByLibrary.simpleMessage("Mode"),
     "monochromeScheme": MessageLookupByLibrary.simpleMessage("Monochrome"),
-    "months": m34,
+    "months": m35,
     "more": MessageLookupByLibrary.simpleMessage("More"),
     "moreIpInfo": MessageLookupByLibrary.simpleMessage("More IP Information"),
     "name": MessageLookupByLibrary.simpleMessage("Name"),
@@ -1068,8 +1075,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "nullProfileDesc": MessageLookupByLibrary.simpleMessage(
       "No profile. Please add one.",
     ),
-    "nullTip": m35,
-    "numberTip": m36,
+    "nullTip": m36,
+    "numberTip": m37,
     "oneColumn": MessageLookupByLibrary.simpleMessage("1 Column"),
     "onlinePanel": MessageLookupByLibrary.simpleMessage("Online Panel"),
     "onlyIcon": MessageLookupByLibrary.simpleMessage("Icon Only"),
@@ -1173,7 +1180,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "portConflictTip": MessageLookupByLibrary.simpleMessage(
       "Please enter a different port",
     ),
-    "portTip": m37,
+    "portTip": m38,
     "powerSwitch": MessageLookupByLibrary.simpleMessage("Power"),
     "preferH3Desc": MessageLookupByLibrary.simpleMessage(
       "Prioritize DoH HTTP/3",
@@ -1192,7 +1199,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "profileHasUpdate": MessageLookupByLibrary.simpleMessage(
       "Profile modified. Disable auto-update?",
     ),
-    "profileImportFailed": m38,
+    "profileImportFailed": m39,
     "profileNameNullValidationDesc": MessageLookupByLibrary.simpleMessage(
       "Please enter a profile name",
     ),
@@ -1351,7 +1358,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "selectAll": MessageLookupByLibrary.simpleMessage("Select All"),
     "selected": MessageLookupByLibrary.simpleMessage("Selected"),
-    "selectedCountTitle": m39,
+    "selectedCountTitle": m40,
     "serviceReady": MessageLookupByLibrary.simpleMessage("Service Ready"),
     "serviceRunning": MessageLookupByLibrary.simpleMessage("Service Running"),
     "settings": MessageLookupByLibrary.simpleMessage("Settings"),
@@ -1540,7 +1547,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "upload": MessageLookupByLibrary.simpleMessage("Upload"),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
     "urlDesc": MessageLookupByLibrary.simpleMessage("Get profile via URL"),
-    "urlTip": m40,
+    "urlTip": m41,
     "useGlobalScriptOverride": MessageLookupByLibrary.simpleMessage(
       "Use Global Script Override",
     ),
@@ -1579,6 +1586,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "writeToSystemDesc": MessageLookupByLibrary.simpleMessage(
       "Requires administrator privileges",
     ),
-    "years": m41,
+    "years": m42,
   };
 }
