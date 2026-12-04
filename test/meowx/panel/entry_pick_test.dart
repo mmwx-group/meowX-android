@@ -49,6 +49,27 @@ void main() {
       expect(sent.last, {'op': 'unpin', 'chainId': 7});
     });
 
+    test('IPv6 候选：照样能固定、能测、能解析；IPv6 关着时内核的拒绝原样回', () async {
+      expect(await core.pin(7, '2001:db8::11'), isNull);
+      expect(sent.last, {'op': 'pin', 'chainId': 7, 'ip': '2001:db8::11'});
+      reply = '{"error":"IPv6 已关闭，不能固定 IPv6 入口"}';
+      expect(await core.pin(7, '2001:db8::12'), 'IPv6 已关闭，不能固定 IPv6 入口');
+      reply = '{"results":[{"ip":"2001:db8::11","ms":9},{"ip":"203.0.113.11","ms":14}]}';
+      expect(await core.probe(7), {'2001:db8::11': 9, '203.0.113.11': 14});
+      final e = EntryOverride.fromJson({
+        ..._record,
+        'ips': ['2001:db8::11'],
+        'pinned': '2001:db8::11',
+        'candidates': [
+          {'ip': '2001:db8::11', 'name': '香港入口 A6', 'healthy': true, 'exitMs': 40},
+          {'ip': '203.0.113.11', 'healthy': true},
+        ],
+      });
+      expect(e.pinnedCandidate?.label, '香港入口 A6');
+      expect(e.followingLabels, ['香港入口 A6']);
+      expect(entryOverrideFor('hk-entry.example.com', [e], port: 50520), e);
+    });
+
     test('probe：IP → 毫秒，缺 ms 的是超时；内核报错抛出', () async {
       reply = '{"results":[{"ip":"203.0.113.11","ms":14},{"ip":"198.51.100.7"}]}';
       expect(await core.probe(7), {'203.0.113.11': 14, '198.51.100.7': null});

@@ -74,7 +74,7 @@ class CoreRealtime {
   Future<List<EntryOverride>> entries() async => parseEntryOverrides((await _call({'op': 'entries'}))['entries']);
 
   /// 管理员自选入口（规格 MeowX 仓库 Design/entry-pick.md §2）：把这台设备在链 [chainId] 上固定到入口 [ip]。
-  /// 内核只收这条链健康的候选（且暂只收 IPv4）。回错误文字，成功回 null。
+  /// 内核只收这条链健康的候选（IPv4 / IPv6 都可以；配置里 IPv6 关着时不收 IPv6）。回错误文字，成功回 null。
   Future<String?> pin(int chainId, String ip) async {
     final e = (await _call({'op': 'pin', 'chainId': chainId, 'ip': ip}))['error']?.toString() ?? '';
     return e.isEmpty ? null : e;
