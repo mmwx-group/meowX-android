@@ -294,13 +294,6 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> with TickerProviderSt
         onTap: () => _showViewOptions(anchor, twoPane),
       ),
     );
-    return DesktopPageToolbar(
-      action: layoutButton,
-      child: _content(context, twoPane, size, DesktopPageToolbar.visible(context) ? null : layoutButton),
-    );
-  }
-
-  Widget _content(BuildContext context, bool twoPane, NodeCardSize size, Widget? layoutButton) {
     final groups = ref.watch(currentGroupsStateProvider.select((s) => s.value));
     // 只关心有没有订阅：订阅整个 Profile 的话，点一次节点（selectedMap）、换一次组（currentGroupName）整页都要重建
     final hasProfile = ref.watch(currentProfileProvider.select((p) => p != null));
@@ -309,15 +302,13 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> with TickerProviderSt
     final pad = ref.watch(isWideLayoutProvider)
         ? widePagePadding()
         : EdgeInsets.fromLTRB(16, 0, 16, 12 + MediaQuery.paddingOf(context).bottom);
-    final side = EdgeInsets.only(left: pad.left, right: pad.right);
-    final listPad = pad;
-
-    final title = PageTitle(
+    final header = PageTitle(
       MeowTab.proxies.label,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (layoutButton != null) ...[layoutButton, const SizedBox(width: 8)],
+          layoutButton,
+          const SizedBox(width: 8),
           RoundGlassButton(
             icon: Icons.bolt_rounded,
             busy: _testingAll,
@@ -326,13 +317,33 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> with TickerProviderSt
           ),
         ],
       ),
-      subtitle: Text(
-        S.groupsAndNodes(groups.length, allLeafProxies(groups).length),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(fontSize: MeowFont.footnote, color: context.cs.onSurfaceVariant),
-      ),
     );
+    return DesktopPageToolbar.layout(
+      context,
+      header: header,
+      leftInset: pad.left,
+      body: (inlineHeader) {
+        final title = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (inlineHeader != null) ...[inlineHeader, const SizedBox(height: 2)],
+            Text(
+              S.groupsAndNodes(groups.length, allLeafProxies(groups).length),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: MeowFont.footnote, color: context.cs.onSurfaceVariant),
+            ),
+          ],
+        );
+        return _groupList(groups, hasProfile, layout, twoPane, size, pad, title);
+      },
+    );
+  }
+
+  Widget _groupList(List<Group> groups, bool hasProfile, ProxyLayout layout, bool twoPane,
+      NodeCardSize size, EdgeInsets pad, Widget title) {
+    final side = EdgeInsets.only(left: pad.left, right: pad.right);
+    final listPad = pad;
     if (!hasProfile || groups.isEmpty) {
       return ListView(
         padding: pad,

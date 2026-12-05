@@ -1,3 +1,4 @@
+import 'package:meowx/meowx/app/window_controls.dart';
 import 'package:meowx/meowx/state/closed_connections.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -109,6 +110,7 @@ Future<void> _pump(
   bool running = true,
   double textScale = 1.4,
   double bottomInset = 0,
+  bool desktopWindow = false,
   MeowTab tab = MeowTab.connections,
   List<Log>? logs,
   Future<List<TrackerInfo>> Function()? fetch,
@@ -138,7 +140,11 @@ Future<void> _pump(
             textScaler: TextScaler.linear(textScale),
             padding: EdgeInsets.only(bottom: bottomInset),
           ),
-          child: child!,
+          child: desktopWindow
+              ? DesktopWindowFrame(controls: const PreviewWindowControls(), child: Padding(
+                  padding: const EdgeInsets.only(left: 220), child: child!,
+                ))
+              : child!,
         ),
         // 给了 source = 不注入 fetch，页面走默认取数（经壳的 ConnStatsController）
         home: Scaffold(body: ConnectionsPage(fetch: source != null ? null : (fetch ?? () async => _conns))),
@@ -161,6 +167,18 @@ ScrollPosition _logScroll(WidgetTester tester) =>
     tester.state<ScrollableState>(find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable))).position;
 
 void main() {
+  testWidgets('桌面标题栏：动态标题、分段、搜索和操作与窗口按钮同行', (tester) async {
+    await _pump(tester, size: const Size(1000, 700), wide: true, twoPane: true, desktopWindow: true);
+    final controls = tester.getRect(find.byType(PreviewWindowControls));
+    for (final finder in [find.text('动态'), find.text('日志'), find.byType(TextField), find.byTooltip('本机事件')]) {
+      expect(tester.getCenter(finder).dy, closeTo(controls.center.dy, 1));
+      expect(tester.getTopRight(finder).dx, lessThan(controls.left));
+    }
+    await tester.tap(find.text('日志'));
+    await tester.pump();
+    expect(find.text('搜索日志'), findsOneWidget);
+  });
+
   testWidgets('活动页从内核事件显示新连接并及时移除短连接', (tester) async {
     final source = _HistorySource();
     await _pump(tester, size: const Size(390, 844), wide: false, twoPane: false, source: source);

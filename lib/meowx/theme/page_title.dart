@@ -6,44 +6,36 @@ import 'm3.dart';
 import 'tokens.dart';
 import 'widgets.dart';
 
-/// 页内标题：26pt bold，作为内容首行随滚动走；右侧可放圆形按钮。
-/// Windows / Linux 上也可以拖动页面标题来移动窗口。
+/// 主页面标题及同一行的页面操作。
 class PageTitle extends StatelessWidget {
-  const PageTitle(this.title, {super.key, this.trailing, this.subtitle});
+  const PageTitle(this.title, {super.key, this.trailing});
 
   final String title;
   final Widget? trailing;
-  final Widget? subtitle;
 
   @override
   Widget build(BuildContext context) {
-    final mm = context.mm;
-    return WindowDragArea(
-      child: Padding(
-        padding: const EdgeInsets.only(top: 6),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 30,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -0.2,
-                      color: mm.t1,
-                      height: 1.15,
-                    ),
-                  ),
-                ),
-                ?trailing,
-              ],
+    final desktop = DesktopPageToolbar.visible(context);
+    return Padding(
+      padding: EdgeInsets.only(top: desktop ? 0 : 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              maxLines: desktop ? 1 : null,
+              overflow: desktop ? TextOverflow.ellipsis : null,
+              style: TextStyle(
+                fontSize: 30,
+                fontWeight: FontWeight.w900,
+                letterSpacing: -0.2,
+                color: context.mm.t1,
+                height: 1.15,
+              ),
             ),
-            if (subtitle != null) ...[const SizedBox(height: 2), subtitle!],
-          ],
-        ),
+          ),
+          ?trailing,
+        ],
       ),
     );
   }

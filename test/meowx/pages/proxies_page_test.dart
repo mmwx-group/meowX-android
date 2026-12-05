@@ -219,7 +219,7 @@ int _gridColumns(WidgetTester tester) {
 }
 
 void main() {
-  testWidgets('桌面节点视图按钮紧邻窗口按钮，点击打开当前布局的选项', (tester) async {
+  testWidgets('桌面标题栏：节点标题、视图、测速和窗口按钮同行', (tester) async {
     await _pump(
       tester,
       size: const Size(1100, 690),
@@ -232,7 +232,14 @@ void main() {
     final layout = find.byTooltip('节点视图');
     final bounds = tester.getRect(find.byType(PreviewWindowControls));
     expect(tester.getCenter(layout).dy, closeTo(bounds.center.dy, 0.1));
-    expect(bounds.left - tester.getRect(layout).right, closeTo(4, 0.1));
+    final title = find.text('节点');
+    final testAll = find.byTooltip('全部测速');
+    expect(tester.getCenter(title).dy, closeTo(bounds.center.dy, 0.1));
+    expect(tester.getCenter(testAll).dy, closeTo(bounds.center.dy, 0.1));
+    expect(tester.getTopRight(title).dx, lessThanOrEqualTo(tester.getTopLeft(layout).dx));
+    expect(tester.getTopRight(layout).dx, lessThan(tester.getTopLeft(testAll).dx));
+    expect(bounds.left - tester.getTopRight(testAll).dx, closeTo(4, 0.1));
+    expect(tester.getTopLeft(find.text('4 个代理组 · 13 个节点')).dy, greaterThanOrEqualTo(bounds.bottom));
     await tester.tap(layout);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));

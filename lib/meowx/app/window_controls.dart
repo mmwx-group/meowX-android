@@ -1,4 +1,5 @@
 import 'dart:io' show Platform;
+import 'dart:math' as math;
 
 import 'package:meowx/common/common.dart';
 import 'package:flutter/material.dart';
@@ -32,6 +33,10 @@ const _buttonWidth = 40.0;
 const _controlsWidth = 4 * _buttonWidth;
 const _rightInset = 4.0;
 
+// 48 高的页面操作和窗口按钮共用中线，大字号时整行一起增高。
+double _toolbarHeight(BuildContext context) =>
+    math.max(48, MediaQuery.textScalerOf(context).scale(30) * 1.15);
+
 /// 窗口按钮始终在 Navigator 上层，页面操作留在路由内，气泡可以用自己的按钮作锚点。
 class DesktopWindowFrame extends StatelessWidget {
   const DesktopWindowFrame({super.key, required this.controls, required this.child});
@@ -53,7 +58,7 @@ class DesktopWindowFrame extends StatelessWidget {
               top: 0,
               right: _rightInset,
               width: _controlsWidth,
-              height: _buttonWidth,
+              height: _toolbarHeight(context),
               child: controls,
             ),
           ],
@@ -65,13 +70,24 @@ class DesktopWindowFrame extends StatelessWidget {
 
 /// 窗口栏有独立的点击区域。滚动内容从栏的下方开始，右端留给固定的窗口按钮。
 class DesktopPageToolbar extends StatelessWidget {
-  const DesktopPageToolbar({super.key, required this.child, this.action});
+  const DesktopPageToolbar({super.key, required this.child, this.header, this.leftInset = 0});
 
   final Widget child;
-  final Widget? action;
+  final Widget? header;
+  final double leftInset;
 
   static bool visible(BuildContext context) =>
       context.findAncestorWidgetOfExactType<DesktopWindowFrame>() != null;
+
+  /// 桌面把整行页头固定在正文上方；手机和平板将页头交给原有的页面布局。
+  static Widget layout(BuildContext context, {
+    required Widget header,
+    required double leftInset,
+    required Widget Function(Widget? inlineHeader) body,
+  }) {
+    if (!visible(context)) return body(header);
+    return DesktopPageToolbar(header: header, leftInset: leftInset, child: body(null));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -80,13 +96,12 @@ class DesktopPageToolbar extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SizedBox(
-          height: _buttonWidth,
-          child: Row(
-            children: [
-              const Expanded(child: WindowDragArea(child: SizedBox.expand())),
-              if (action != null) SizedBox.square(dimension: _buttonWidth, child: action),
-              const SizedBox(width: _controlsWidth + _rightInset + 4),
-            ],
+          height: _toolbarHeight(context),
+          child: WindowDragArea(
+            child: Padding(
+              padding: EdgeInsets.only(left: leftInset, right: _controlsWidth + _rightInset + 4),
+              child: Align(alignment: Alignment.centerLeft, child: header),
+            ),
           ),
         ),
         Expanded(child: child),

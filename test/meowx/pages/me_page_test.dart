@@ -1,3 +1,4 @@
+import 'package:meowx/meowx/app/window_controls.dart';
 import 'package:meowx/common/common.dart';
 import 'package:meowx/enum/enum.dart';
 import 'package:meowx/meowx/pages/me/account_card.dart';
@@ -201,6 +202,7 @@ Future<void> _pump(
   required List<Override> overrides,
   double textScale = 1.4,
   double bottomInset = 0,
+  bool desktopWindow = false,
   bool disableAnimations = false,
 }) async {
   tester.view.physicalSize = size;
@@ -228,7 +230,11 @@ Future<void> _pump(
             padding: EdgeInsets.only(bottom: bottomInset),
             disableAnimations: disableAnimations,
           ),
-          child: child!,
+          child: desktopWindow
+              ? DesktopWindowFrame(controls: const PreviewWindowControls(), child: Padding(
+                  padding: const EdgeInsets.only(left: 220), child: child!,
+                ))
+              : child!,
         ),
         home: Scaffold(body: child),
       ),
@@ -260,6 +266,18 @@ ProviderContainer _container(WidgetTester tester, Type type) => ProviderScope.co
 void main() {
   setUpAll(() {
     globalState.packageInfo = PackageInfo(appName: 'MeowX', packageName: 'com.miaomiaowux.app', version: '0.2.0', buildNumber: '1');
+  });
+
+  testWidgets('桌面标题栏：我的标题和高级设置与窗口按钮同行', (tester) async {
+    await _pump(tester, const MePage(), size: const Size(1100, 720),
+        overrides: _overrides(wide: true, twoPane: true), desktopWindow: true);
+    final controls = tester.getRect(find.byType(PreviewWindowControls));
+    final title = find.text('我的');
+    final advanced = find.text('高级设置');
+    expect(tester.getCenter(title).dy, closeTo(controls.center.dy, 0.1));
+    expect(tester.getCenter(advanced).dy, closeTo(controls.center.dy, 1));
+    expect(tester.getTopRight(title).dx, lessThanOrEqualTo(tester.getTopLeft(advanced).dx));
+    expect(tester.getTopRight(advanced).dx, lessThan(controls.left));
   });
 
   testWidgets('手机 · 未登录、没有订阅：窄屏 1.4 倍字号不溢出；账户 / 订阅 / 全部设置入口都在', (tester) async {

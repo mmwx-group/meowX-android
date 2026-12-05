@@ -274,7 +274,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});   // 宽屏的「网络测速」卡读测速记录
   });
 
-  testWidgets('桌面窗口缩小再滚动：窗口按钮与首页电源键各自响应点击', (tester) async {
+  testWidgets('桌面标题栏：首页标题、刷新、布局和窗口按钮同行，滚动后各自响应点击', (tester) async {
     const channel = MethodChannel('window_manager');
     final calls = <String>[];
     final messenger = tester.binding.defaultBinaryMessenger;
@@ -304,6 +304,13 @@ void main() {
     final bounds = tester.getRect(header);
     final layout = find.byTooltip('首页卡片');
     final layoutBounds = tester.getRect(layout);
+    final title = find.text('首页');
+    final refresh = find.byTooltip('重新查询出口 IP');
+    final titleBounds = tester.getRect(title);
+    expect(titleBounds.center.dy, closeTo(bounds.center.dy, 0.1));
+    expect(tester.getCenter(refresh).dy, closeTo(bounds.center.dy, 0.1));
+    expect(titleBounds.right, lessThanOrEqualTo(tester.getTopLeft(refresh).dx));
+    expect(tester.getTopRight(refresh).dx, lessThan(tester.getTopLeft(layout).dx));
     expect(layoutBounds.center.dy, closeTo(bounds.center.dy, 0.1));
     expect(bounds.left - layoutBounds.right, closeTo(4, 0.1));
     expect(tester.getRect(viewport).top, greaterThanOrEqualTo(bounds.bottom));
@@ -315,6 +322,7 @@ void main() {
     expect(scroll.pixels, greaterThan(0));
     expect(tester.getRect(header), bounds);
     expect(tester.getRect(layout), layoutBounds);
+    expect(tester.getRect(title), titleBounds);
     expect(tester.getRect(powerButton).top, closeTo(bounds.bottom, 0.1));
     await tester.tap(powerButton);
     await tester.pump();

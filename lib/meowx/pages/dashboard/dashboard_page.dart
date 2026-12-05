@@ -49,16 +49,7 @@ class DashboardPage extends ConsumerWidget {
         onPressed: () => _showCardSettings(anchor),
       ),
     );
-    final desktop = DesktopPageToolbar.visible(context);
-    return DesktopPageToolbar(
-      action: layoutButton,
-      child: _content(context, ref, desktop ? null : layoutButton),
-    );
-  }
-
-  Widget _content(BuildContext context, WidgetRef ref, Widget? layoutButton) {
     final wide = ref.watch(isWideLayoutProvider);
-    final twoPane = wide && ref.watch(isTwoPaneProvider);
     final hidden = ref.watch(meowSettingProvider.select((s) => s.homeHiddenCards));
     final ui = ref.watch(meowUiPrefsProvider);
     bool shows(HomeCard c) => (c == HomeCard.chart && isDesktopUi) || !hidden.contains(c.name);
@@ -68,11 +59,25 @@ class DashboardPage extends ConsumerWidget {
       children: [
         if (shows(HomeCard.ip) && !ui.hiddenBlocks.contains(HomeBlockId.exitIp)) ...[
           const _RefreshIpButton(),
-          if (layoutButton != null) const SizedBox(width: 8),
+          const SizedBox(width: 8),
         ],
-        ?layoutButton,
+        layoutButton,
       ],
     );
+    final header = wide || DesktopPageToolbar.visible(context)
+        ? PageTitle(S.home, trailing: actions)
+        : _BrandBar(actions: actions);
+    return DesktopPageToolbar.layout(
+      context,
+      header: header,
+      leftInset: wide ? widePagePadding().left : _pad,
+      body: (title) => _cards(ref, context, wide, ui, shows, title),
+    );
+  }
+
+  Widget _cards(WidgetRef ref, BuildContext context, bool wide, MeowUiPrefs ui,
+      bool Function(HomeCard) shows, Widget? inlineHeader) {
+    final twoPane = wide && ref.watch(isTwoPaneProvider);
     final up = shows(HomeCard.upload), down = shows(HomeCard.download), chart = shows(HomeCard.chart);
     final showApps = _hasAppsCard && shows(HomeCard.apps);
     final takeover = isDesktopUi ? const HomeTakeoverCard() : null;
@@ -148,7 +153,7 @@ class DashboardPage extends ConsumerWidget {
 
     if (!wide) {
       // 手机端：默认严格保留经典单列顺序；开启双列或设置半宽卡片时，自动配对并排并等高自适应
-      final rows = <Widget>[_BrandBar(actions: actions)];
+      final rows = <Widget>[?inlineHeader];
       final activeIds = [
         for (final id in ui.blockOrder)
           if (id == HomeBlockId.hero || !ui.hiddenBlocks.contains(id)) id,
@@ -220,14 +225,13 @@ class DashboardPage extends ConsumerWidget {
     final metrics = buildBlock(HomeBlockId.metrics, compact: false);
     final exitIp = buildBlock(HomeBlockId.exitIp, compact: false);
 
-    final title = PageTitle(S.home, trailing: actions);
     final pad = widePagePadding();
     if (!twoPane) {
       return PageWidth(
         child: ListView(
           padding: pad,
           children: _spaced([
-            title,
+            inlineHeader,
             hero,
             takeover,
             speed,
@@ -254,8 +258,7 @@ class DashboardPage extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  title,
-                  const SizedBox(height: _gap),
+                  if (inlineHeader != null) ...[inlineHeader, const SizedBox(height: _gap)],
                   Expanded(
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
