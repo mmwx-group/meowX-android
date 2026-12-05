@@ -54,13 +54,10 @@ class DashboardPage extends ConsumerWidget {
     final ui = ref.watch(meowUiPrefsProvider);
     bool shows(HomeCard c) => (c == HomeCard.chart && isDesktopUi) || !hidden.contains(c.name);
 
-    final actions = Row(
-      mainAxisSize: MainAxisSize.min,
+    final actions = PageTitleIconActions(
       children: [
-        if (shows(HomeCard.ip) && !ui.hiddenBlocks.contains(HomeBlockId.exitIp)) ...[
+        if (shows(HomeCard.ip) && !ui.hiddenBlocks.contains(HomeBlockId.exitIp))
           const _RefreshIpButton(),
-          const SizedBox(width: 8),
-        ],
         layoutButton,
       ],
     );

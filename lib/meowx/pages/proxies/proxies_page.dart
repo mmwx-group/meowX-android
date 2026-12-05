@@ -304,11 +304,9 @@ class _ProxiesPageState extends ConsumerState<ProxiesPage> with TickerProviderSt
         : EdgeInsets.fromLTRB(16, 0, 16, 12 + MediaQuery.paddingOf(context).bottom);
     final header = PageTitle(
       MeowTab.proxies.label,
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
+      trailing: PageTitleIconActions(
         children: [
           layoutButton,
-          const SizedBox(width: 8),
           RoundGlassButton(
             icon: Icons.bolt_rounded,
             busy: _testingAll,

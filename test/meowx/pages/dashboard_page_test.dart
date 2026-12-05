@@ -312,7 +312,13 @@ void main() {
     expect(titleBounds.right, lessThanOrEqualTo(tester.getTopLeft(refresh).dx));
     expect(tester.getTopRight(refresh).dx, lessThan(tester.getTopLeft(layout).dx));
     expect(layoutBounds.center.dy, closeTo(bounds.center.dy, 0.1));
-    expect(bounds.left - layoutBounds.right, closeTo(4, 0.1));
+    for (final button in [refresh, layout]) {
+      final face = tester.getRect(button);
+      expect(face.size, const Size.square(36));
+      expect(face.top - bounds.top, greaterThanOrEqualTo(6));
+      expect(bounds.bottom - face.bottom, greaterThanOrEqualTo(6));
+    }
+    expect(bounds.left - layoutBounds.right, closeTo(10, 0.1));
     expect(tester.getRect(viewport).top, greaterThanOrEqualTo(bounds.bottom));
 
     // 把电源键滚到列表顶边，复现它最靠近最小化 / 最大化按钮的位置。
@@ -332,7 +338,8 @@ void main() {
     await tester.pump();
     expect(calls.where((method) => method == 'minimize'), hasLength(1));
     expect(power.toggles, 1);
-    await tester.tap(layout);
+    // 圆钮上方的留白也在原来的 48 高点击区域内。
+    await tester.tapAt(layoutBounds.topCenter - const Offset(0, 4));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('自定义主页卡片'), findsOneWidget);

@@ -238,7 +238,9 @@ void main() {
     expect(tester.getCenter(testAll).dy, closeTo(bounds.center.dy, 0.1));
     expect(tester.getTopRight(title).dx, lessThanOrEqualTo(tester.getTopLeft(layout).dx));
     expect(tester.getTopRight(layout).dx, lessThan(tester.getTopLeft(testAll).dx));
-    expect(bounds.left - tester.getTopRight(testAll).dx, closeTo(4, 0.1));
+    expect(tester.getRect(layout).size, const Size.square(36));
+    expect(tester.getRect(testAll).size, const Size.square(36));
+    expect(bounds.left - tester.getTopRight(testAll).dx, closeTo(10, 0.1));
     expect(tester.getTopLeft(find.text('4 个代理组 · 13 个节点')).dy, greaterThanOrEqualTo(bounds.bottom));
     await tester.tap(layout);
     await tester.pump();

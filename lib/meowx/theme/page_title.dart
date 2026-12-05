@@ -41,6 +41,28 @@ class PageTitle extends StatelessWidget {
   }
 }
 
+/// 桌面标题栏中，48 的点击区域内居中绘制 36 的圆钮。
+class PageTitleIconActions extends StatelessWidget {
+  const PageTitleIconActions({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final desktop = DesktopPageToolbar.visible(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: desktop ? 0 : 8,
+      children: desktop
+          ? [
+              for (final button in children)
+                Transform.scale(scale: 36 / 48, transformHitTests: false, child: button),
+            ]
+          : children,
+    );
+  }
+}
+
 /// 标题右侧的圆形按钮（48）：液态玻璃主题下使用与 Dock 同款的光学折射玻璃圆钮，其余主题用 M3 实色圆钮。
 class RoundGlassButton extends StatelessWidget {
   const RoundGlassButton({
