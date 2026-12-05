@@ -285,9 +285,10 @@ class DialerCatalog {
         throw DialerIssue('「${r.name}」与目标订阅的内部名称冲突');
       }
       visiting.add(r);
-      var depth = 0;
+      var depth = r.group ? 0 : 1;
       String member(Object v) {
         if (v is String) return v;
+        // Rust counts outbound proxies, including the exit. Selecting a group adds no hop.
         final child = v as DialerTarget, name = visit(child);
         final path = (hops[child] ?? 0) + (r.group ? 0 : 1);
         if (path > depth) depth = path;
@@ -355,7 +356,7 @@ class DialerCatalog {
         if (r == exit) via = target;
       }
       if (home.rust && depth > 16) {
-        throw const DialerIssue('链路超过内核支持的 16 级前置代理');
+        throw const DialerIssue('链路超过内核支持的 16 个代理节点（含出口）');
       }
       hops[r] = depth;
       visiting.removeLast();

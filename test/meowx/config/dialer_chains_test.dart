@@ -29,6 +29,27 @@ void main() {
       second = target('home', '出口2'),
       overseas = target('away', '入口'),
       g = target('away', '组', group: true);
+  test('Rust 的 16 跳含出口节点，代理组不占跳数', () {
+    final source = DialerProfile('away', '来源', {
+      'proxies': [
+        for (var i = 0; i < 16; i++)
+          node('前置$i', via: i == 15 ? null : '前置${i + 1}'),
+      ],
+      'proxy-groups': [
+        selector('15 个前置', ['前置1']),
+        selector('16 个前置', ['前置0']),
+      ],
+    });
+    final home = DialerProfile('home', '本地', {
+      'proxies': [node('出口')],
+    }, rust: true);
+    final catalog = DialerCatalog([home, source]);
+    expect(catalog.preview(exit, source.named['15 个前置']!.key).via, isNotNull);
+    expect(
+      () => catalog.preview(exit, source.named['16 个前置']!.key),
+      throwsA(isA<DialerIssue>()),
+    );
+  });
   for (final rust in [false, true]) {
     test('$rust 跨订阅嵌套组、同名节点、复用和原始配置', () {
       final raw = <String, dynamic>{
