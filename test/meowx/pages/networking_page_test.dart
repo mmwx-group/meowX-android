@@ -84,6 +84,11 @@ class _FakeMesh extends MeshController {
     return null;
   }
 
+  @override
+  Future<void> setAcceptInbound(bool on) async {
+    ref.read(meowSettingProvider.notifier).updateState((s) => s.copyWith(mesh: s.mesh.copyWith(acceptInbound: on)));
+  }
+
   /// 只做规范化与存设置（真的那份开着时还要重新应用配置）
   @override
   Future<String?> setCustomHostname(String input) async {
@@ -110,6 +115,7 @@ Future<void> _pump(
   bool running = false,
   List<NetworkingMode>? calls,
   Size size = const Size(412, 892),
+  bool acceptInboundSupported = false,
   void Function(_FakeMesh)? fake,
 }) async {
   tester.view.physicalSize = size;
@@ -126,6 +132,7 @@ Future<void> _pump(
           fake?.call(f);
           return f;
         }),
+        meshAcceptInboundSupportedProvider.overrideWithValue(acceptInboundSupported),
         meshAutoHostnameProvider.overrideWith((ref) async => 'sm-s9180'),
       ],
       child: MaterialApp(home: Scaffold(body: child)),
@@ -648,6 +655,51 @@ void main() {
       await tester.tap(label);
       await tester.pump();
       expect(container.read(meowSettingProvider).mesh.whitelistViaMesh, isFalse);
+    });
+
+    testWidgets('「允许喵窝里的设备访问这台电脑」：桌面（Windows / Linux）显示、缺省关，拨了写进设置', (tester) async {
+      await _pump(
+        tester,
+        const NetworkingPage(),
+        size: const Size(1100, 2000),
+        meow: meshOn,
+        mesh: const MeshState(availability: MeshAvailability.available, devices: _devices, stateNodeId: 7),
+        running: true,
+        acceptInboundSupported: true,
+      );
+      final label = find.text('允许喵窝里的设备访问这台电脑（远程桌面、SSH、文件共享…）');
+      expect(label, findsOneWidget);
+      expect(find.textContaining('只对本机开放的服务（127.0.0.1）不受影响'), findsOneWidget);
+      // UDP 也转，说明里没有「只转发 TCP」
+      expect(find.textContaining('只转发 TCP'), findsNothing);
+      // 别的设备该连的地址：同一页的「本机地址」一行（不另外重复显示）
+      expect(find.widgetWithText(MeRow, '本机地址'), findsOneWidget);
+      final container = ProviderScope.containerOf(tester.element(label));
+      expect(container.read(meowSettingProvider).mesh.acceptInbound, isFalse);
+      await tester.tap(label);
+      await tester.pump();
+      expect(container.read(meowSettingProvider).mesh.acceptInbound, isTrue);
+      await tester.tap(label);
+      await tester.pump();
+      expect(container.read(meowSettingProvider).mesh.acceptInbound, isFalse);
+    });
+
+    testWidgets('「允许喵窝里的设备访问这台电脑」：安卓不显示', (tester) async {
+      await _pump(tester, const NetworkingPage(), size: const Size(412, 2000), meow: meshOn);
+      // 喵窝那几节在：只是没有这个开关
+      expect(find.widgetWithText(MeRow, '状态'), findsOneWidget);
+      expect(find.textContaining('访问这台电脑'), findsNothing);
+    });
+
+    testWidgets('「允许喵窝里的设备访问这台电脑」：桌面上没选喵窝时不显示（跟着喵窝那几节走）', (tester) async {
+      await _pump(
+        tester,
+        const NetworkingPage(),
+        size: const Size(1100, 2000),
+        meow: const MeowSettings(account: _admin, mesh: MeowMesh(panelReason: '')),
+        acceptInboundSupported: true,
+      );
+      expect(find.textContaining('访问这台电脑'), findsNothing);
     });
 
     testWidgets('「白名单节点经喵窝连线」：喵窝没开也显示（名单账号）；not_admin / 没问过 / 没登录不显示', (tester) async {
