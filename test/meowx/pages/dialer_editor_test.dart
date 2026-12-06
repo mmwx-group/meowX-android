@@ -23,7 +23,7 @@ void main() {
       final exit = target('local', '出口');
       final candidate = target('other', '香港前置'),
           remoteGroup = target('other', '自动入口', group: true);
-      final catalog = () => DialerCatalog([
+      DialerCatalog catalog() => DialerCatalog([
         DialerProfile(
           'local',
           '日用订阅',

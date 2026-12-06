@@ -97,7 +97,7 @@ final coreStateProvider = AutoDisposeProvider<CoreState>.internal(
 @Deprecated('Will be removed in 3.0. Use Ref instead')
 // ignore: unused_element
 typedef CoreStateRef = AutoDisposeProviderRef<CoreState>;
-String _$updateParamsHash() => r'165e50fef37c0719968bc109abd41412405759f6';
+String _$updateParamsHash() => r'36f662d7c299085d009136fb5e65e34b2065f569';
 
 /// See also [updateParams].
 @ProviderFor(updateParams)
@@ -1454,7 +1454,7 @@ class _GetProxyNameProviderElement extends AutoDisposeProviderElement<String?>
 }
 
 String _$getSelectedProxyNameHash() =>
-    r'09dce460ed393605ce2d4ad9f975a19b366e8818';
+    r'4ed671cbb57bcdb6b327d66e4f053fcdc14d7f47';
 
 /// See also [getSelectedProxyName].
 @ProviderFor(getSelectedProxyName)
