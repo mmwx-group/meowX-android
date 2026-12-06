@@ -31,9 +31,9 @@ env:
   RELEASE_CERT_SHA256: '5469c5e31d40798421f7f14d823246d178631ff0de989ad1260cf2c50e338353'
   GRADLE_OPTS: -Dorg.gradle.vfs.watch=false
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-  RELEASE_DRAFT_ID: '471218346'
-  RELEASE_SOURCE_SHA: b43d965fd6b370f33b5a0eb68d192f606e823946
-  RELEASE_TAG: v0.6.10
+  RELEASE_DRAFT_ID: '471226018'
+  RELEASE_SOURCE_SHA: 0aac2529b387cb48a1f109e9b7a435c820a95188
+  RELEASE_TAG: v0.7.0
 
 jobs:
   android:
@@ -439,7 +439,7 @@ jobs:
     runs-on: [self-hosted, Linux, X64, lax]
     timeout-minutes: 30
     permissions:
-      contents: read
+      contents: write
     steps:
       - name: Checkout (packaging scripts)
         uses: actions/checkout@v6
