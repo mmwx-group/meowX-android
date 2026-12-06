@@ -33,7 +33,10 @@ Future<List<String>> updateRemoteProviders(WidgetRef ref, String type) async {
       if (message.isNotEmpty) failed.add('$name: $message');
       notifier.setProvider(await clashCore.getExternalProvider(id));
     }));
-    if (type == 'Proxy') globalState.appController.updateGroupsDebounce();
+    if (type == 'Proxy') {
+      if (ref.read(currentProfileProvider)?.dialerOverrides.isNotEmpty == true) globalState.appController.applyProfileDebounce(silence:true);
+      globalState.appController.updateGroupsDebounce();
+    }
   } finally {
     busy.state = false;
   }

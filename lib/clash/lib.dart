@@ -167,11 +167,30 @@ class ClashLibHandler {
     if (_rust.value('getIsInit') == true) return;
     _rust.value('initClash', InitParams(homeDir: await appPath.homeDirPath, version: await system.version).toJson());
   }
-  Future<Map<String, dynamic>> getConfig(String id, {String? ageSecretKey}) async {
+  Future<Map<String, dynamic>> getConfig(
+    String id, {
+    String? ageSecretKey,
+  }) async => readConfigPath(
+    await appPath.getProfilePath(id),
+    ageSecretKey: ageSecretKey,
+  );
+
+  Future<Map<String, dynamic>> readConfigPath(
+    String path, {
+    String? ageSecretKey,
+    String? providerName,
+    Map<String, dynamic>? provider,
+  }) async {
     await ensureInit();
-    final file = await appPath.getProfilePath(id);
-    return Map<String, dynamic>.from(_rust.value('getConfig', {'path': file, 'age-secret-key': ageSecretKey ?? ''}) as Map);
+    final params = {
+      'path': path,
+      'age-secret-key': ageSecretKey ?? '',
+      'provider': ?provider,
+      'provider-name': ?providerName,
+    };
+    return Map<String, dynamic>.from(_rust.value('getConfig', params) as Map);
   }
+
   Future<String> quickStart(InitParams init, SetupParams setup, CoreState state) async {
     _rust.value('initClash', init.toJson());
     setState(state);
