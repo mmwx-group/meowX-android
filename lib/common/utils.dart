@@ -945,7 +945,7 @@ class Utils {
   }
 
   String get logFile {
-    return '${appName}_${DateTime.now().show}.log';
+    return '${appName}_${DateTime.now().toUtc().toIso8601String().replaceAll(':', '-')}.log';
   }
 
   Future<String?> getLocalIpAddress() async {

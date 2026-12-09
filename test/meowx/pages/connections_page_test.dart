@@ -177,6 +177,15 @@ void main() {
     await tester.tap(find.text('日志'));
     await tester.pump();
     expect(find.text('搜索日志'), findsOneWidget);
+    expect(find.text('导出日志').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('窄屏大字模式可以从日志页导出', (tester) async {
+    await _pump(tester, size: const Size(360, 780), wide: false, twoPane: false, running: false);
+    await tester.tap(find.text('日志'));
+    await tester.pump();
+    expect(find.text('导出日志').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('活动页从内核事件显示新连接并及时移除短连接', (tester) async {

@@ -36,6 +36,7 @@ void main() {
   });
 
   test('日志分类：按 mihomo 连接日志的目标与 using 认，DNS 模块的日志算 DNS', () {
+    expect(logKinds('[TCP] 127.0.0.1:1 --> example.cn:443 match MATCH using 手动 选择[DIRECT] · HTTP #42'), {ActivityKind.direct});
     expect(logKinds('[TCP] 10.0.0.2:51234 --> www.youtube.com:443 match GeoSite(youtube) using 节点选择[香港 01]'), {ActivityKind.proxy});
     expect(logKinds('[TCP] 10.0.0.2:51234 --> api.example.cn:443 match GeoSite(cn) using DIRECT'), {ActivityKind.direct});
     expect(logKinds('[TCP] 10.0.0.2:51234 --> mtalk.google.com:5228 match Match using DIRECT'), {ActivityKind.push, ActivityKind.direct});

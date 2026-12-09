@@ -117,8 +117,9 @@ extension TrackerInfoExt on TrackerInfo {
   }
 }
 
-String _logDateTime(dynamic _) {
-  return DateTime.now().showFull;
+String _logDateTime(dynamic value) {
+  final timestamp = value is String ? DateTime.tryParse(value) : null;
+  return (timestamp ?? DateTime.now()).toLocal().toString();
 }
 
 // String _logId(_) {

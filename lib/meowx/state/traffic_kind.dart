@@ -79,7 +79,7 @@ Set<ActivityKind> connectionKinds(TrackerInfo c) {
 }
 
 final _logTarget = RegExp(r'-->\s*(\S+?):(\d+)\b');
-final _logUsing = RegExp(r'\busing\s+(\S+)');
+final _logUsing = RegExp(r'\busing\s+(?:[^\r\n]*?\[([^\]\r\n]+)\]|(\S+))');
 
 /// 一行内核日志属于哪些类。mihomo 的连接日志形如
 /// `[TCP] 10.0.0.2:51234 --> example.com:443 match DomainSuffix(example.com) using 节点选择[香港 01]`：
@@ -95,10 +95,10 @@ Set<ActivityKind> logKinds(String payload) {
     if (isDnsTarget(host: host, port: port)) kinds.add(ActivityKind.dns);
   }
   if (payload.contains('[DNS]')) kinds.add(ActivityKind.dns);
-  final using = _logUsing.firstMatch(payload)?.group(1);
+  final using = _logUsing.firstMatch(payload);
   if (using != null) {
     // 「组[叶子]」取方括号里的叶子
-    final leaf = using.contains('[') && using.endsWith(']') ? using.substring(using.indexOf('[') + 1, using.length - 1) : using;
+    final leaf = using[1] ?? using[2]!;
     if (leaf == 'DIRECT') {
       kinds.add(ActivityKind.direct);
     } else if (!leaf.startsWith('REJECT')) {

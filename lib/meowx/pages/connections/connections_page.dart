@@ -1752,6 +1752,20 @@ class _LogListState extends ConsumerState<_LogList> {
     _sticking = false;
   }
 
+  bool _exporting = false;
+
+  Future<void> _exportLogs() async {
+    if (_exporting) return;
+    setState(() => _exporting = true);
+    try {
+      if (await globalState.appController.exportLogs()) globalState.showNotifier('诊断日志已保存');
+    } catch (e) {
+      globalState.showNotifier('导出日志失败：$e');
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
   static final _time = RegExp(r'\d{2}:\d{2}:\d{2}');
 
   @override
@@ -1778,10 +1792,12 @@ class _LogListState extends ConsumerState<_LogList> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
+        Wrap(
+          spacing: 6,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            for (final (i, s) in LogSource.values.indexed) ...[
-              if (i > 0) const SizedBox(width: 6),
+            for (final s in LogSource.values)
               M3FilterChip(
                 label: s.label,
                 selected: s == source,
@@ -1793,7 +1809,11 @@ class _LogListState extends ConsumerState<_LogList> {
                         _follow = true;
                       }),
               ),
-            ],
+            TextButton.icon(
+              onPressed: _exporting ? null : _exportLogs,
+              icon: const Icon(Icons.save_alt_rounded, size: 18),
+              label: Text(_exporting ? '正在导出…' : '导出日志'),
+            ),
           ],
         ),
         const SizedBox(height: 10),

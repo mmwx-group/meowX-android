@@ -16,7 +16,6 @@ import 'package:meowx/meowx/theme/common_dialog.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart';
 import 'package:synchronized/synchronized.dart';
@@ -31,6 +30,7 @@ import 'meowx/app/strings.dart';
 import 'meowx/config/dialer_profiles.dart';
 import 'meowx/config/direct_profile.dart';
 import 'meowx/panel/account.dart';
+import 'meowx/state/diagnostic_log.dart';
 import 'meowx/state/node_identity.dart';
 import 'meowx/state/selection_sync.dart';
 import 'meowx/update/update_dialog.dart';
@@ -739,7 +739,6 @@ class AppController {
           globalState.showNotifier(err.toString());
         }
       }
-      _ref.read(logsProvider.notifier).value = FixedList(maxLength);
       _ref.read(requestsProvider.notifier).value = FixedList(maxLength);
       clashMessage.clearPendingRequests();   // MeowX：还没解码的 request 消息一并清掉
       globalState.computeHeightMapCache = {};
@@ -1903,13 +1902,27 @@ class AppController {
   }
 
   Future<bool> exportLogs() async {
-    final logsRaw = _ref.read(logsProvider).list.map((item) => item.toString());
-    final data = await Isolate.run<List<int>>(() async {
-      final logsRawString = logsRaw.join('\n');
-      return utf8.encode(logsRawString);
-    });
-    return await picker.saveFile(utils.logFile, Uint8List.fromList(data)) !=
-        null;
+    final logs = _ref.read(logsProvider).list;
+    final level = _ref.read(patchClashConfigProvider).logLevel;
+    final info = globalState.packageInfo;
+    final now = DateTime.now();
+    List<Map>? events;
+    try {
+      final raw = await Future.sync(() => clashCore.clashInterface.getCoreStatus(events: true))
+          .timeout(const Duration(seconds: 3));
+      events = (jsonDecode(raw)['events'] as List).whereType<Map>().toList();
+    } catch (_) {
+      // An offline or restarting core must not prevent saving the UI snapshot.
+    }
+    final bytes = diagnosticLogReport(
+      logs: logs,
+      events: events,
+      platform: Platform.operatingSystem,
+      version: '${info.version}+${info.buildNumber}',
+      exportedAt: now,
+      level: level,
+    );
+    return await picker.saveFile(utils.logFile, bytes, allowedExtensions: const ['log']) != null;
   }
 
   Future<List<int>> backupData() async {
