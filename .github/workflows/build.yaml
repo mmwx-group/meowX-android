@@ -393,6 +393,15 @@ jobs:
         with:
           fetch-depth: 1
 
+      # 自托管机的工作目录会留到下一次：以前的运行开过 sparse checkout 的话，这次签出也只有一部分文件
+      # （0.7.1 在 lax-mmwx-group-3 上就因为没有 pubspec.yaml 报「Expected to find project root」）
+      - name: Ensure the complete checkout is present
+        shell: bash
+        run: |
+          git sparse-checkout disable
+          git reset --hard HEAD
+          test -f pubspec.yaml
+
       - name: Resolve core commit
         id: core
         shell: bash
