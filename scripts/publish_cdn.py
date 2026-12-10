@@ -128,6 +128,12 @@ def merge(doc: dict, entries: list[dict], build: str, now: str) -> dict:
         prev = platforms.get(key) or {}
         if prev.get('version') and version_key(p['version']) < version_key(prev['version']):
             sys.exit(f"{key}：线上已是 {prev['version']}，不发更旧的 {p['version']}")
+        # CDN 上的包按文件名缓存一年（immutable）：同版本同名而内容不同（比如拿分支上试跑的运行来发）会让各地缓存不一致，要升版本号
+        if prev.get('version') == p['version']:
+            online = {f['name']: f.get('sha256') for f in prev.get('files', [])}
+            changed = [f['name'] for f in p['files'] if online.get(f['name']) not in (None, f['sha256'])]
+            if changed:
+                sys.exit(f"{key}：线上 {p['version']} 已有同名而内容不同的包（{'、'.join(changed)}），改了内容要升版本号")
         if build:
             p['build'] = build
         p['files'].sort(key=lambda f: (KIND_ORDER.get(f['kind'], 9), f['arch']))
