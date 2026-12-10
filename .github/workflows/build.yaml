@@ -402,12 +402,17 @@ jobs:
           fetch-depth: 1
 
       # 自托管机的工作目录会留到下一次：以前的运行开过 sparse checkout 的话，这次签出也只有一部分文件
-      # （0.7.1 在 lax-mmwx-group-3 上就因为没有 pubspec.yaml 报「Expected to find project root」）
+      # （0.7.1 在 lax-mmwx-group-3 上就因为没有 pubspec.yaml 报「Expected to find project root」）。
+      # 容器里的 git 2.34 遇到 extensions.worktreeConfig 开着、却没有 config.worktree 时，sparse-checkout disable 返回 0 但什么都不改，
+      # reset --hard 也保留 index 里的 skip-worktree 标记：所以直接清掉 sparse 设定和 index，再按 HEAD 重建
       - name: Ensure the complete checkout is present
         shell: bash
         run: |
-          git sparse-checkout disable
-          git reset --hard HEAD
+          git config --local --unset-all core.sparseCheckout || true
+          git config --local --unset-all core.sparseCheckoutCone || true
+          git config --local --unset-all extensions.worktreeConfig || true
+          rm -f .git/info/sparse-checkout .git/config.worktree .git/index
+          git reset -q --hard HEAD
           test -f pubspec.yaml
 
       - name: Resolve core commit
