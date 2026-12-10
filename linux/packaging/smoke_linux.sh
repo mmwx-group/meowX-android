@@ -37,7 +37,8 @@ if [[ "${2:-}" == "--display" ]]; then
   xdotool mousemove 841 527 click 1
   sleep 5
   import -window root "$OUT/$TAG-link.png"
-  grep -q "onAppLink: clash://install-config" "$OUT/$TAG-run.log" \
+  # 日志只记深链的 scheme（网址里可能带订阅令牌，诊断日志会被导出），完整网址是否转到看 $TAG-link.png 的「添加」对话框
+  grep -q "onAppLink: clash" "$OUT/$TAG-run.log" \
     || fail "开着的 MeowX 没收到深链" "$OUT/$TAG-run.log" "$OUT/$TAG-forward.log"
   kill "$pid"
   wait "$pid" 2>/dev/null || true
@@ -54,7 +55,7 @@ if [[ "${2:-}" == "--display" ]]; then
     sleep 5
   fi
   import -window root "$OUT/$TAG-cold.png"
-  grep -q "launchLink: miaomiaowu://login" "$OUT/$TAG-cold.log" \
+  grep -q "launchLink: miaomiaowu" "$OUT/$TAG-cold.log" \
     || fail "深链拉起的 MeowX 没拿到网址" "$OUT/$TAG-cold.log"
   pkill -f -i meowx || true
   sleep 2
