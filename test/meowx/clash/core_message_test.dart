@@ -11,10 +11,14 @@ import 'package:flutter_test/flutter_test.dart';
 class _Handler extends ClashHandlerInterface {
   final sent = <Map<String, dynamic>>[];
 
+  @override
+  bool get waitsForNativeLifecycle => true;
+
   String get lastId => sent.last['id'] as String;
 
   @override
-  void sendMessage(String message) => sent.add(json.decode(message) as Map<String, dynamic>);
+  Future<void> sendMessage(String message) async =>
+      sent.add(json.decode(message) as Map<String, dynamic>);
 
   @override
   FutureOr<void> reStart() {}
@@ -44,6 +48,26 @@ Map<String, dynamic> _connJson(int i) => {
 };
 
 void main() {
+  testWidgets('桌面启动等待真实回包，延迟拒绝后仍可重试', (tester) async {
+    final h = _Handler();
+    final failed = expectLater(h.startListener(), throwsStateError);
+    await tester.pump(const Duration(minutes: 2));
+    expect(h.callbackCompleterMap, hasLength(1));
+    h.handleMessage(
+      jsonEncode({
+        'id': h.lastId,
+        'method': 'startListener',
+        'data': '已取消管理员授权',
+        'code': -1,
+      }),
+    );
+    await failed;
+    expect(h.callbackCompleterMap, isEmpty);
+    final retry = h.startListener();
+    h.handleMessage(_reply(h.lastId, 'startListener', true));
+    expect(await retry, isTrue);
+  });
+
   // safeFuture 的超时与清理定时器在 testWidgets 的假时钟里走，用例末尾把它们推完
   testWidgets('回包到了就把 completer 从表里拿掉，不再留到 30s 后的清理定时器', (tester) async {
     final h = _Handler();

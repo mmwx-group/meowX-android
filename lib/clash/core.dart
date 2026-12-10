@@ -364,7 +364,9 @@ class ClashCore {
   }
 
   Future<void> startListener() async {
-    await clashInterface.startListener();
+    if (!await clashInterface.startListener()) {
+      throw StateError('内核未能启动监听');
+    }
   }
 
   Future<void> stopListener() async {

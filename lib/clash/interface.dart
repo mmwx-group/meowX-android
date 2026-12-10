@@ -187,7 +187,10 @@ abstract class ClashHandlerInterface with ClashInterface {
           completer?.complete(result.data);
           return;
       }
-    } catch (e) {
+    } catch (e, stack) {
+      if (completer != null && !completer.isCompleted) {
+        completer.completeError(e, stack);
+      }
       commonPrint.log('${result.id} error $e');
     }
   }
@@ -213,7 +216,9 @@ abstract class ClashHandlerInterface with ClashInterface {
     return true;
   }
 
-  void sendMessage(String message);
+  Future<void> sendMessage(String message);
+
+  bool get waitsForNativeLifecycle => false;
 
   FutureOr<void> reStart();
 
@@ -223,6 +228,7 @@ abstract class ClashHandlerInterface with ClashInterface {
     required ActionMethod method,
     dynamic data,
     Duration? timeout,
+    bool lifecycle = false,
     FutureOr<T> Function()? onTimeout,
     T? defaultValue,
   }) async {
@@ -243,7 +249,16 @@ abstract class ClashHandlerInterface with ClashInterface {
       }
     }
 
-    sendMessage(json.encode(Action(id: id, method: method, data: data)));
+    final request = json.encode(Action(id: id, method: method, data: data));
+    unawaited(
+      sendMessage(request).catchError((Object e, StackTrace stack) {
+        callbackCompleterMap.remove(id)?.completeError(e, stack);
+      }),
+    );
+
+    // A desktop FFI call can still install routes after a Dart timer expires.
+    // Keep lifecycle operations serialized until their native reply arrives.
+    if (lifecycle && waitsForNativeLifecycle) return completer.future;
 
     return completer.safeFuture(
       timeout: timeout,
@@ -325,6 +340,7 @@ abstract class ClashHandlerInterface with ClashInterface {
   Future<String> updateConfig(UpdateParams updateParams) async {
     return await invoke<String>(
       method: ActionMethod.updateConfig,
+      lifecycle: true,
       data: json.encode(updateParams),
       timeout: const Duration(seconds: 60),
     );
@@ -357,6 +373,7 @@ abstract class ClashHandlerInterface with ClashInterface {
     final data = await Isolate.run(() => json.encode(setupParams));
     return await invoke<String>(
       method: ActionMethod.setupConfig,
+      lifecycle: true,
       data: data,
       timeout: const Duration(seconds: 60),
     );
@@ -483,14 +500,16 @@ abstract class ClashHandlerInterface with ClashInterface {
 
   @override
   Future<bool> startListener() {
-    // 桌面端开 TUN 要等组件以管理员身份起来（内核最多等 50 秒，见 desktop.rs 的 broker）：多等一会儿拿到真实结果，
-    // 缺省的 30 秒一到会当成成功——显示已连接、设上系统代理，实际没有在监听
-    return invoke<bool>(method: ActionMethod.startListener, timeout: const Duration(seconds: 60));
+    return invoke<bool>(
+      method: ActionMethod.startListener,
+      lifecycle: true,
+      timeout: const Duration(seconds: 60),
+    );
   }
 
   @override
   stopListener() {
-    return invoke<bool>(method: ActionMethod.stopListener);
+    return invoke<bool>(method: ActionMethod.stopListener, lifecycle: true);
   }
 
   @override

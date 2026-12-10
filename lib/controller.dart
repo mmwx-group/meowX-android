@@ -339,10 +339,13 @@ class AppController {
     );
     final message = await clashCore.setupConfig(params);
     if (message.isNotEmpty) {
+      if (system.isWindows || system.isLinux) await refreshDesktopRuntime();
       commonPrint.log('[Core] Setup config failed: $message');
       throw message;
     }
-    if (system.isDesktop) {
+    if (system.isWindows || system.isLinux) {
+      await refreshDesktopRuntime();
+    } else if (system.isDesktop) {
       final prefs = await preferences.sharedPreferencesCompleter.future;
       _ref.read(realTunEnableProvider.notifier).value = realTunEnable;
       await prefs?.setBool('is_tun_running', realTunEnable);
@@ -398,7 +401,28 @@ class AppController {
     return true;
   }
 
+  Future<void> refreshDesktopRuntime() async {
+    final runtime = clashService!.desktopRuntime;
+    final wasRunning =
+        globalState.startTime != null || _ref.read(runTimeProvider) != null;
+    globalState.startTime = runtime.start;
+    _ref.read(realTunEnableProvider.notifier).value = runtime.tun;
+    if (wasRunning && runtime.start == null) {
+      _ref.read(runTimeProvider.notifier).value = null;
+      globalState.stopUpdateTasks();
+    }
+    final prefs = await preferences.sharedPreferencesCompleter.future;
+    await prefs?.setBool('is_vpn_running', runtime.start != null);
+    await prefs?.setBool('is_tun_running', runtime.tun);
+  }
+
   Future<void> updateTraffic() async {
+    if ((system.isWindows || system.isLinux) &&
+        globalState.isStart &&
+        clashService!.desktopRuntime.start == null) {
+      await refreshDesktopRuntime();
+      return;
+    }
     final shouldUpdateDashboard = await _shouldUpdateDashboardTick();
     final networkSpeedNotification =
         system.isAndroid &&
@@ -631,12 +655,17 @@ class AppController {
     final message = await clashCore.updateConfig(
       updateParams.copyWith.tun(enable: realTunEnable),
     );
-    if (message.isNotEmpty) throw message;
+    if (message.isNotEmpty) {
+      if (system.isWindows || system.isLinux) await refreshDesktopRuntime();
+      throw message;
+    }
 
     if (system.isAndroid) {
       await globalState.refreshRustTunConfig(_ref.read(patchClashConfigProvider));
     }
-    if (system.isDesktop) {
+    if (system.isWindows || system.isLinux) {
+      await refreshDesktopRuntime();
+    } else if (system.isDesktop) {
       final prefs = await preferences.sharedPreferencesCompleter.future;
       _ref.read(realTunEnableProvider.notifier).value = realTunEnable;
       await prefs?.setBool('is_tun_running', realTunEnable);

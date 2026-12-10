@@ -338,7 +338,6 @@ class GlobalState {
     UpdateTasks? tasks,
     bool includeVpnService = true,
   ]) async {
-    startTime ??= DateTime.now();
     try {
       if (system.isAndroid && isService) {
         await clashLibHandler?.startListener();
@@ -348,7 +347,16 @@ class GlobalState {
     } catch (_) {
       // 没起来（比如虚拟网卡建不起来）：不算在运行，下次点启动照常从头开始
       startTime = null;
+      if (system.isWindows || system.isLinux) {
+        await appController.refreshDesktopRuntime();
+      }
       rethrow;
+    }
+    if (system.isWindows || system.isLinux) {
+      await appController.refreshDesktopRuntime();
+      if (startTime == null) throw StateError('内核监听已停止');
+    } else {
+      startTime ??= DateTime.now();
     }
     if (includeVpnService) {
       await service?.startVpn();
@@ -366,7 +374,9 @@ class GlobalState {
   }
 
   Future updateStartTime() async {
-    startTime = await clashLib?.getRunTime();
+    startTime = system.isWindows || system.isLinux
+        ? clashService!.desktopRuntime.start
+        : await clashLib?.getRunTime();
   }
 
   void updateWakelockState(bool enabled) {

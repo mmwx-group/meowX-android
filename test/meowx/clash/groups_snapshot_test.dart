@@ -55,7 +55,8 @@ class _FakeCore extends ClashHandlerInterface {
   final sent = <Map<String, dynamic>>[];
 
   @override
-  void sendMessage(String message) => sent.add(json.decode(message) as Map<String, dynamic>);
+  Future<void> sendMessage(String message) async =>
+      sent.add(json.decode(message) as Map<String, dynamic>);
 
   @override
   Future<bool> preload() async => true;
