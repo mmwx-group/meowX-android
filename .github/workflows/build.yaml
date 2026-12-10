@@ -1,8 +1,11 @@
 name: build
 
 # MeowX Rust 内核版的安装包：Android（arm64）、Windows（x64 安装包 + 便携版）、Linux（deb + AppImage，amd64 / arm64）。
-# 打 tag（v*）或手动触发（workflow_dispatch 要求本文件在默认分支上）。产物只上传为 Actions artifacts，
-# 推 CDN（dl.miaomiaowux.com/meowx/{android,windows,linux}-rust/，latest.json 的同名条目）在本机做：scripts/publish_cdn.py --run <运行 id>。
+# 打 tag（v*）或手动触发（workflow_dispatch 要求本文件在默认分支上）。各端打包机打完直接把包传到 R2 的暂存目录
+# meowx/_staging/<运行 id>/（scripts/stage_r2.py；不用 Actions artifacts：组织的 artifacts 空间会满，0.7.1 就卡在上传），
+# 要仓库 secrets R2_ACCOUNT_ID / R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY（可选 variables.R2_BUCKET，默认 mmwx-dl）。
+# 正式上线（传到 dl.miaomiaowux.com/meowx/{android,windows,linux}-rust/、改 latest.json 的同名条目）在本机做：
+# scripts/publish_cdn.py --run <运行 id>，它要求这次运行的任务（含冒烟）都成功，发完删掉这份暂存。
 #
 # 和 Go 内核版（meowC）是两个独立的应用：包名 / 安装身份不同，文件名以 MeowX-Rust- 开头。
 # lib/models/generated/meow.{freezed,g}.dart 不进仓库（见 .gitignore），每端 flutter pub get 后用 build_runner 生成。
@@ -142,13 +145,13 @@ jobs:
           cp "$apk" "dist/MeowX-Rust-$ver-android-arm64-v8a.apk"
           ls -la dist
 
-      - name: Upload
-        uses: actions/upload-artifact@v7
-        with:
-          name: MeowX-Rust-android-arm64-v8a
-          path: ./dist/*
-          archive: false
-          overwrite: true
+      - name: Stage to R2
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+        run: python3 scripts/stage_r2.py put dist/*
 
   windows:
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'windows' }}
@@ -244,15 +247,18 @@ jobs:
           Compress-Archive -Path $stage -DestinationPath "dist/MeowX-Rust-$ver-windows-$env:ARCH-portable.zip" -Force
           Get-ChildItem dist
 
-      - name: Upload
-        uses: actions/upload-artifact@v7
-        with:
-          name: MeowX-Rust-windows-${{ env.ARCH }}
-          path: ./dist/*
-          overwrite: true
+      # 测试机上用 runner .path 里的 Python（标准库就够），不另装上传工具
+      - name: Stage to R2
+        shell: powershell
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+        run: python scripts/stage_r2.py put 'dist/*'
 
   # Linux：deb + AppImage，amd64 / arm64。按 Ubuntu 22.04（glibc 2.35）编：装得上 Ubuntu 22.04+ / Debian 12+。
-  # 出包后在干净容器里装一遍、起一次（冒烟结果单独上传，名字不以 MeowX- 开头，不进 CDN）。
+  # 出包后在干净容器里装一遍、起一次（冒烟结果传到暂存目录的 smoke/ 下，不进正式 CDN）。
   # arm64 在 GitHub 托管机上；amd64 在组织的自托管机 LAX（标签 lax，Debian 13，见 linux-amd64）。
   linux:
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'linux' }}
@@ -330,12 +336,13 @@ jobs:
           bash linux/packaging/package_linux.sh ${ARCH}
           ls -la dist
 
-      - name: Upload
-        uses: actions/upload-artifact@v7
-        with:
-          name: MeowX-Rust-linux-${{ env.ARCH }}
-          path: ./dist/*
-          overwrite: true
+      - name: Stage to R2
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+        run: python3 scripts/stage_r2.py put dist/*
 
       # 干净系统里只靠 deb 声明的依赖装一遍、在虚拟显示里起一次，并验深链，见 linux/packaging/smoke_linux.sh
       - name: Smoke Test
@@ -348,13 +355,14 @@ jobs:
           done
           ls -la smoke
 
-      - name: Upload Smoke Result
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: smoke-linux-${{ env.ARCH }}
-          path: ./smoke/*
-          if-no-files-found: ignore
+      - name: Stage Smoke Result
+        if: always() && hashFiles('smoke/*') != ''
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+        run: python3 scripts/stage_r2.py put --sub smoke smoke/*
 
   # Linux amd64：组织的自托管机 LAX（Debian 13 x86_64，8 核 / 7GB / 磁盘紧，别的仓库也在用）。
   # 主机是 glibc 2.41，直接编出来的 22.04 打不开，所以在 ubuntu:22.04 容器里编。容器里是 root，而工作区、_temp、
@@ -385,7 +393,7 @@ jobs:
           apt-get update
           apt-get install -y --no-install-recommends git openssh-client ca-certificates curl unzip xz-utils zip file \
             build-essential clang cmake ninja-build pkg-config libgtk-3-dev libayatana-appindicator3-dev \
-            libkeybinder-3.0-dev libfuse2 libstdc++-12-dev libclang-dev
+            libkeybinder-3.0-dev libfuse2 libstdc++-12-dev libclang-dev python3
           git config --global --add safe.directory '*'
 
       - name: Checkout
@@ -441,12 +449,14 @@ jobs:
           bash linux/packaging/package_linux.sh ${ARCH}
           ls -la dist
 
-      - name: Upload
-        uses: actions/upload-artifact@v7
-        with:
-          name: MeowX-Rust-linux-${{ env.ARCH }}
-          path: ./dist/*
-          overwrite: true
+      - name: Stage to R2
+        shell: bash
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+        run: python3 scripts/stage_r2.py put dist/*
 
       # 磁盘紧：清掉编译产物；工作区与 _temp 交还主机上 runner 的用户（容器里建的文件属于 root，下一次 checkout 清不掉）
       - name: Clean up
@@ -468,17 +478,21 @@ jobs:
         uses: actions/checkout@v6
         with:
           fetch-depth: 1
-          sparse-checkout: linux/packaging
+          sparse-checkout: |
+            linux/packaging
+            scripts
 
-      - name: Download package
-        uses: actions/download-artifact@v7
-        with:
-          name: MeowX-Rust-linux-amd64
-          path: dist
+      - name: Fetch package from R2 staging
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+        run: python3 scripts/stage_r2.py get dist --match linux-amd64
 
       - name: Smoke Test
         run: |
-          # 产物经 upload / download-artifact 走一遍会丢掉可执行位
+          # 从 R2 取回的文件没有可执行位
           chmod +x dist/*.AppImage
           mkdir -p smoke
           for image in ubuntu:22.04 ubuntu:24.04; do
@@ -488,10 +502,11 @@ jobs:
           done
           ls -la smoke
 
-      - name: Upload Smoke Result
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: smoke-linux-amd64
-          path: ./smoke/*
-          if-no-files-found: ignore
+      - name: Stage Smoke Result
+        if: always() && hashFiles('smoke/*') != ''
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+        run: python3 scripts/stage_r2.py put --sub smoke smoke/*

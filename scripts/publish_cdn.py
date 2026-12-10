@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """把 MeowX Rust 内核版的安装包推到 Cloudflare R2（dl.miaomiaowux.com/meowx/），并更新 latest.json。
 
-包来自 GitHub Actions（.github/workflows/build.yaml）一次运行的 artifacts，文件名形如
+包来自 GitHub Actions（.github/workflows/build.yaml）一次运行：各端打包机打完直接传到 R2 的暂存目录
+meowx/_staging/<运行 id>/（scripts/stage_r2.py，不经 Actions artifacts），文件名形如
   MeowX-Rust-0.6.2-android-arm64-v8a.apk
   MeowX-Rust-0.6.2-windows-amd64-setup.exe / -windows-amd64-portable.zip
   MeowX-Rust-0.6.2-linux-amd64.deb / -linux-arm64.AppImage
@@ -15,8 +16,9 @@ rclone 不能条件写，所以写清单前重读一次、写完再读回来核�
 
 依赖：rclone（远端与桶名见 ~/.config/meowx/publish.env 的 R2_REMOTE / R2_BUCKET）、gh。
 用法：
-  python3 scripts/publish_cdn.py --run 45876201663            # 从这次运行下载产物并发布
+  python3 scripts/publish_cdn.py --run 45876201663            # 取这次运行暂存的包并发布，成功后删掉这份暂存
   python3 scripts/publish_cdn.py --dist dist/release --dry-run  # 用本地目录里的包，只打印不上传
+--run 要求这次运行的任务都成功（冒烟没过就不发）；包取到本机的临时目录，最后打印出来，发 GitHub Release 用。
 """
 
 from __future__ import annotations
@@ -30,11 +32,11 @@ import re
 import subprocess
 import sys
 import tempfile
-import zipfile
 from pathlib import Path
 
 PUBLIC_BASE = 'https://dl.miaomiaowux.com'
 PREFIX = 'meowx'
+STAGING = '_staging'  # build.yaml 各端暂存包的位置：meowx/_staging/<运行 id>/（见 scripts/stage_r2.py）
 REPO = 'mmwx-group/meowX-android'
 _NAME = re.compile(r'^MeowX-Rust-(?P<version>[0-9][^-]*)-(?P<platform>android|windows|linux)-(?P<rest>.+)$')
 # 下载页按这个顺序排按钮：安装版在前
@@ -96,30 +98,20 @@ def build_number() -> str:
     return m.group(1) if m else ''
 
 
-def download(run: str, work: Path) -> list[Path]:
-    """取这次运行的 MeowX-Rust-* 产物。安卓 APK 是不打包上传的（archive: false，产物名就是文件名），
-    gh run download 会把它当 zip 解开（APK 本身是 zip），所以经 API 逐个取：单文件产物原样保存，打包的才解压。"""
-    listing = subprocess.run(['gh', 'api', f'repos/{REPO}/actions/runs/{run}/artifacts', '--paginate',
-                              '--jq', '.artifacts[] | select(.expired | not) | "\\(.id) \\(.name)"'],
-                             check=True, text=True, capture_output=True).stdout.split('\n')
-    files = []
-    for line in filter(None, listing):
-        aid, name = line.split(' ', 1)
-        if not name.startswith('MeowX-Rust-'):
-            continue
-        raw = subprocess.run(['gh', 'api', f'repos/{REPO}/actions/artifacts/{aid}/zip'], check=True, capture_output=True).stdout
-        if classify(name):
-            out = work / name
-            out.write_bytes(raw)
-            files.append(out)
-        else:
-            d = work / name
-            d.mkdir()
-            zipped = work / f'{name}.zip'
-            zipped.write_bytes(raw)
-            with zipfile.ZipFile(zipped) as z:
-                z.extractall(d)
-            files += [p for p in d.rglob('*') if p.is_file()]
+def download(run: str, staging: str, work: Path) -> list[Path]:
+    """取这次运行暂存在 R2 的包（build.yaml 各端用 scripts/stage_r2.py 传的）。运行没结束或有任务失败（含冒烟）就不发。"""
+    info = json.loads(subprocess.run(['gh', 'run', 'view', run, '-R', REPO, '--json', 'status,jobs'],
+                                     check=True, text=True, capture_output=True).stdout)
+    if info['status'] != 'completed':
+        sys.exit(f'运行 {run} 还没结束（{info["status"]}）')
+    bad = [f"{j['name']}（{j['conclusion']}）" for j in info['jobs'] if j['conclusion'] not in ('success', 'skipped')]
+    if bad:
+        sys.exit(f"运行 {run} 有任务没成功：{'、'.join(bad)}")
+    # 只取暂存目录顶层的包，smoke/ 下的冒烟结果不要
+    rclone('copy', staging, str(work), '--max-depth', '1')
+    files = [p for p in work.iterdir() if p.is_file()]
+    if not files:
+        sys.exit(f'{staging} 下没有包（这次运行没有任务传上来？）')
     return files
 
 
@@ -147,7 +139,7 @@ def merge(doc: dict, entries: list[dict], build: str, now: str) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser()
     src = ap.add_mutually_exclusive_group(required=True)
-    src.add_argument('--run', help='GitHub Actions 运行 id（build.yaml），从它下载产物')
+    src.add_argument('--run', help='GitHub Actions 运行 id（build.yaml），取它暂存在 R2 的包')
     src.add_argument('--dist', help='本地已有的包目录')
     ap.add_argument('--dry-run', action='store_true')
     args = ap.parse_args()
@@ -161,7 +153,7 @@ def main() -> None:
 
     work = Path(tempfile.mkdtemp(prefix='meowx-rust-cdn-'))
     if args.run:
-        files = download(args.run, work)
+        files = download(args.run, f'{root}/{STAGING}/{args.run}', work)
     else:
         files = [p for p in Path(args.dist).iterdir() if p.is_file()]
 
@@ -230,6 +222,12 @@ def main() -> None:
     if changed:
         fail = True
         print(f"  ✗ 这些平台的条目和写入的不一致（可能有并发发版）：{'、'.join(changed)}")
+    if args.run and not fail:
+        # 发成功了：删掉这次的暂存，顺手清掉两周前没发出去的（手动触发只编不发的、冒烟没过的）
+        rclone('delete', f'{root}/{STAGING}/{args.run}')
+        rclone('delete', f'{root}/{STAGING}', '--min-age', '14d')
+    if args.run:
+        print(f'包在 {work}（发 GitHub Release 用：gh release create … {work}/MeowX-Rust-*）')
     sys.exit(1 if fail else 0)
 
 
