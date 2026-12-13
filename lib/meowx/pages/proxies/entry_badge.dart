@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../panel/realtime.dart';
 import '../../state/realtime_sync.dart';
+import '../../theme/badges.dart';
 import '../../theme/popover.dart';
 import '../../theme/tokens.dart';
 import 'entry_pick.dart';
@@ -12,10 +13,14 @@ import 'entry_pick.dart';
 /// 管理员（记录带候选入口）点开是选择列表（[EntryPickPanel]，规格 MeowX 仓库 Design/entry-pick.md §3）；这台设备在这条链上固定了入口时
 /// 小标换成图钉（同一条链上的节点都换）。
 class EntryOverrideBadge extends ConsumerWidget {
-  const EntryOverrideBadge(this.nodeName, {super.key, this.size = 14});
+  const EntryOverrideBadge(this.nodeName, {super.key, this.size = 14, this.fill, this.hit = 22});
 
   final String nodeName;
   final double size;
+
+  /// 非 null = 节点格里带胶囊底的那颗（见 [BadgeShell]）
+  final Color? fill;
+  final double hit;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -36,8 +41,9 @@ class EntryOverrideBadge extends ConsumerWidget {
                   builder: (_) => EntryPickPanel(chainId: entry.chainId, title: nodeName),
                 )
               : showAnchoredPopover(ctx, width: 260, builder: (_) => _EntryOverrideDetail(entry: entry)),
-          child: Padding(
-            padding: const EdgeInsets.all(2),
+          child: BadgeShell(
+            fill: fill,
+            hit: hit,
             child: Icon(
               pinned == null ? Icons.alt_route_rounded : Icons.push_pin_rounded,
               size: size,

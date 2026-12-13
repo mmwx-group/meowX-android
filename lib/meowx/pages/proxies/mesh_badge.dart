@@ -7,6 +7,7 @@ import '../../state/mesh.dart';
 import '../../state/mesh_paths.dart';
 import '../../state/meow_settings.dart';
 import '../../state/status.dart';
+import '../../theme/badges.dart';
 import '../../theme/m3.dart';
 import '../../theme/meow_dialog.dart';
 import '../../theme/mesh_glyph.dart';
@@ -16,10 +17,14 @@ import '../../theme/tokens.dart';
 /// 点开是链路气泡（到哪台服务器、现在走直连 / 经哪台设备中继 / 经哪台中继服务器，见 [MeshViaDetail]）。
 /// 不是这种节点时什么都不画、不占位。
 class MeshViaBadge extends ConsumerWidget {
-  const MeshViaBadge(this.nodeName, {super.key, this.size = 14});
+  const MeshViaBadge(this.nodeName, {super.key, this.size = 14, this.fill, this.hit = 22});
 
   final String nodeName;
   final double size;
+
+  /// 非 null = 节点格里带胶囊底的那颗（见 [BadgeShell]）
+  final Color? fill;
+  final double hit;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -32,10 +37,7 @@ class MeshViaBadge extends ConsumerWidget {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => showMeowPopover<void>(ctx, title: nodeName, width: 300, builder: (_) => MeshViaDetail(nodeName: nodeName)),
-          child: Padding(
-            padding: const EdgeInsets.all(2),
-            child: MeshGlyph(size: size, color: mm.accent),
-          ),
+          child: BadgeShell(fill: fill, hit: hit, child: MeshGlyph(size: size, color: mm.accent)),
         ),
       ),
     );
