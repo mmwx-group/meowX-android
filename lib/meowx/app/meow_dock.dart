@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 import '../glass/liquid_glass.dart';
 import '../state/ui_prefs.dart';
 import 'glass_host.dart';
+import '../theme/haptics.dart';
 import '../theme/tokens.dart';
 import '../theme/widgets.dart';
 
@@ -372,11 +373,13 @@ class NavigationDock extends StatelessWidget {
     super.key,
     required this.destinations,
     required this.selectedIndex,
+    required this.enableHaptics,
     required this.onSelected,
   });
 
   final List<NavigationDockDestination> destinations;
   final int selectedIndex;
+  final bool enableHaptics;
   final ValueChanged<int> onSelected;
 
   static double heightOf(BuildContext context) {
@@ -421,6 +424,7 @@ class NavigationDock extends StatelessWidget {
                     child: FloatingNavigationBar(
                       destinations: destinations,
                       selectedIndex: selectedIndex,
+                      enableHaptics: enableHaptics,
                       onSelected: onSelected,
                     ),
                   ),
@@ -567,11 +571,13 @@ class FloatingNavigationBar extends StatefulWidget {
     super.key,
     required this.destinations,
     required this.selectedIndex,
+    required this.enableHaptics,
     required this.onSelected,
   });
 
   final List<NavigationDockDestination> destinations;
   final int selectedIndex;
+  final bool enableHaptics;
   final ValueChanged<int> onSelected;
 
   @override
@@ -870,6 +876,15 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
     _lens.springTo(index.toDouble(), _travelSpring);
   }
 
+  void _selectionFeedback() {
+    if (widget.enableHaptics) MeowHaptics.select();
+  }
+
+  void _select(int index) {
+    _selectionFeedback();
+    widget.onSelected(index);
+  }
+
   void _slide(Offset localPosition) {
     if (_pressedIndex == null) {
       return;
@@ -891,7 +906,7 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
     _lens.springTo(position, _followSpring);
     final index = _indexAt(position);
     if (index != _pressedIndex) {
-      HapticFeedback.selectionClick();
+      _selectionFeedback();
       _pressedIndex = index;
     }
   }
@@ -916,7 +931,7 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
         .clamp(pressed - 1, pressed + 1)
         .clamp(0, _lastIndex);
     if (index != pressed) {
-      HapticFeedback.selectionClick();
+      _selectionFeedback();
       _pressedIndex = index;
     }
   }
@@ -932,7 +947,7 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
     _lens.springTo((commit ? index : _selectedIndex).toDouble(), _travelSpring);
     _dropLift();
     if (commit && index != widget.selectedIndex) {
-      widget.onSelected(index);
+      _select(index);
     }
   }
 
@@ -1025,7 +1040,7 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
                                 labelHeight: lineHeight,
                                 labelOverflows:
                                     labels[index].width * labelScale > room,
-                                onActivate: () => widget.onSelected(index),
+                                onActivate: () => _select(index),
                               ),
                             ),
                         ],
