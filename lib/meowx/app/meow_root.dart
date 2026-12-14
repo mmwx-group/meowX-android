@@ -8,7 +8,6 @@ import 'package:meowx/providers/providers.dart';
 import 'package:meowx/state.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/direct_profile.dart';
@@ -385,10 +384,8 @@ class _MeowRootState extends ConsumerState<MeowRoot> {
                     for (final t in MeowTab.values) NavigationDockDestination(glyph: t.glyph, label: t.label),
                   ],
                   selectedIndex: tab.index,
-                  onSelected: (i) {
-                    HapticFeedback.selectionClick();
-                    _select(MeowTab.values[i]);
-                  },
+                  enableHaptics: ref.watch(appSettingProvider.select((s) => s.enableNavBarHapticFeedback)),
+                  onSelected: (i) => _select(MeowTab.values[i]),
                 ),
       ),
     ),
