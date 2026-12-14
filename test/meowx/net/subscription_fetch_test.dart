@@ -166,6 +166,40 @@ void main() {
       expect(logs.join('\n'), isNot(contains('SECRETTOKEN')));
     });
 
+    test('经代理等满读取超时仍会尝试直连', () async {
+      var t = DateTime(2026);
+      final f = fetcher((route, _) async {
+        if (route == SubFetchRoute.viaCore) {
+          t = t.add(SubscriptionHttp.receiveTimeout);
+          throw DioException.receiveTimeout(requestOptions: ro(), timeout: SubscriptionHttp.receiveTimeout);
+        }
+        return ok('proxies: []');
+      }, now: () => t);
+      final res = await f.fetch(uri, coreRunning: true);
+      expect(res.data, 'proxies: []');
+      expect(calls, ['viaCore', 'direct']);
+      expect(timeouts, const [Duration(seconds: 12), Duration(seconds: 10)]);
+    });
+
+    test('经代理读超时后不重置连接预算，直连和换 DNS 共用余额', () async {
+      var t = DateTime(2026);
+      final f = fetcher(
+        (route, _) async {
+          if (route == SubFetchRoute.viaCore) {
+            t = t.add(SubscriptionHttp.receiveTimeout);
+            throw DioException.receiveTimeout(requestOptions: ro(), timeout: SubscriptionHttp.receiveTimeout);
+          }
+          t = t.add(timeouts.last);
+          throw DioException.connectionTimeout(requestOptions: ro(), timeout: timeouts.last);
+        },
+        doh: [ip('203.0.113.1'), ip('203.0.113.2')],
+        now: () => t,
+      );
+      await expectLater(f.fetch(uri, coreRunning: true), throwsA(isA<SubscriptionFetchException>()));
+      expect(calls, ['viaCore', 'direct', 'resolvedIp:203.0.113.1']);
+      expect(timeouts, const [Duration(seconds: 12), Duration(seconds: 10), Duration(seconds: 3)]);
+    });
+
     test('第一条拿到 404：不换路，原样抛出', () async {
       await expectLater(
         fetcher((_, _) async => throw status(404)).fetch(uri, coreRunning: true),
