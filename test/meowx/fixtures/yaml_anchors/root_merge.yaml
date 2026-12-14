@@ -1,0 +1,6 @@
+node: &node {name: 台湾, type: socks5, server: tw.example.org, port: 1080}
+defaults: &defaults
+  proxies:
+    - {<<: *node}
+  rules: [ "MATCH,DIRECT" ]
+<<: *defaults

@@ -22,13 +22,13 @@ import 'package:synchronized/synchronized.dart';
 import 'package:tray_manager/tray_manager.dart';
 
 import 'package:wakelock_plus/wakelock_plus.dart';
-import 'package:yaml/yaml.dart';
 
 import 'common/archive.dart' show restoreBackupFiles;
 import 'common/common.dart';
 import 'meowx/app/strings.dart';
 import 'meowx/config/dialer_profiles.dart';
 import 'meowx/config/direct_profile.dart';
+import 'meowx/config/subscription_yaml.dart';
 import 'meowx/panel/account.dart';
 import 'meowx/state/diagnostic_log.dart';
 import 'meowx/state/node_identity.dart';
@@ -2346,7 +2346,7 @@ class AppController {
       }
 
       // Try to extract from first proxy name
-      final yamlMap = loadYaml(yamlContent);
+      final yamlMap = loadSubscriptionYaml(yamlContent);
       if (yamlMap is Map && yamlMap['proxies'] is List) {
         final proxies = yamlMap['proxies'] as List;
         if (proxies.isNotEmpty && proxies[0] is Map) {

@@ -201,6 +201,19 @@ void main() {
 
   // 订阅文件换了内容时（Profile.saveFile）：先按旧内容补记标识，再按新内容认。以前那套比对新旧 proxies 的用例在新机制下的结果
   group('订阅更新后认回改了名的节点', () {
+    test('模板里的地址和凭据也参与识别，同入口节点改名后仍选中原来的那个', () {
+      const before = '''
+base: &base {type: trojan, server: hk.example, port: 443}
+first: &first {<<: *base, password: first}
+second: &second {<<: *base, password: second}
+proxies:
+  - {name: 香港1, <<: *first}
+  - {name: 香港2, <<: *second}
+''';
+      final after = before.replaceAll('香港', '新香港');
+      expect(_afterUpdate({'代理': '香港2'}, before, after), {'代理': '新香港2'});
+    });
+
     const before = '''
 mixed-port: 7890
 proxies:

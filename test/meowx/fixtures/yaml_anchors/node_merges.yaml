@@ -1,0 +1,7 @@
+proxies:
+  - &a {name: 甲, type: trojan, server: a.example.org, port: 443, password: first}
+  - &b {name: 乙, type: trojan, server: b.example.org, port: 80, password: second, sni: b.example.org}
+  - {name: 丙, port: 8443, <<: [*a, *b]}
+  - {<<: [*b, *a], name: 丁, port: 8080}
+rules:
+  - MATCH,DIRECT
