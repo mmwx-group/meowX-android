@@ -1,0 +1,7 @@
+name: &name 新加坡
+server: &server sg.example.org
+nodes: &list
+  - {name: *name, type: http, server: *server, port: 8080}
+proxies: *list
+rules:
+  - &match MATCH,DIRECT

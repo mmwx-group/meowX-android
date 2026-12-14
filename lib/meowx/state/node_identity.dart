@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
-import 'package:yaml/yaml.dart';
+import 'package:meowx/meowx/config/subscription_yaml.dart';
 
 /// 节点名 → 标识：组的选择记忆靠它认回改了名的节点（见 selection_sync.dart 的 [resolveSelections]）。
 ///
@@ -52,12 +52,12 @@ Map<String, String> nodeIdentities(Iterable<Object?> proxies) {
   return identities;
 }
 
-/// 一份订阅文件里各节点的标识（只解析顶层 `proxies:` 那一段）；解析失败返回空表。
+/// 一份订阅文件里各节点的标识；解析失败返回空表。
 /// 文件可能有几 MB，调用方应放到后台 isolate 里跑。
 Map<String, String> nodeIdentitiesOfYaml(String yaml) {
   Object? parsed;
   try {
-    parsed = loadYaml(_proxiesSection(yaml));
+    parsed = loadSubscriptionYaml(_proxiesSection(yaml));
   } catch (_) {
     return const {};
   }
@@ -109,11 +109,33 @@ String? _credentialDigest(Map<dynamic, dynamic> proxy) {
   return sha256.convert(utf8.encode(joined)).bytes.take(4).map((b) => b.toRadixString(16).padLeft(2, '0')).join();
 }
 
-/// 只取顶层的 `proxies:` 这一段来解析，不去解析整份配置（规则可能有几万行）。
+// 只截取普通的块列表。流式列表的括号和元素也可以顶格，交给 YAML 解析器判断边界。
+RegExp _blockList(String key) => RegExp('^$key' r'[ \t]*:(?:\s*#.*\r?\n)*\s*(?=-[ \t])', multiLine: true);
+
+final _proxyBlock = _blockList('proxies');
+final _ruleBlock = _blockList('rules');
+final _nextSection = RegExp(r'^[^\s#\]}-]', multiLine: true);
+
+int _sectionEnd(String yaml, int offset) => _nextSection.allMatches(yaml, offset).firstOrNull?.start ?? yaml.length;
+
+/// 通常只解析顶层 proxies。别名可以引用前面任意段的锚点，根映射也可以合并出 proxies。
 String _proxiesSection(String yaml) {
-  final start = RegExp(r'^proxies\s*:', multiLine: true).firstMatch(yaml);
-  if (start == null) return '';
-  // 下一个顶层键：行首不是空白、不是 `-`、不是注释
-  final next = RegExp(r'^[^\s#-]', multiLine: true).firstMatch(yaml.substring(start.end));
-  return next == null ? yaml.substring(start.start) : yaml.substring(start.start, start.end + next.start);
+  final start = _proxyBlock.firstMatch(yaml);
+  if (start != null) {
+    final end = _sectionEnd(yaml, start.end);
+    if (start.start == 0 || yaml.lastIndexOf('*', end - 1) < start.end || yaml.lastIndexOf('&', start.start) < 0) {
+      return yaml.substring(start.start, end);
+    }
+    yaml = yaml.substring(0, end);
+  } else if (!yaml.contains('proxies')) {
+    return '';
+  }
+
+  // 规则也可能排在节点前面。没有定义锚点的规则段仍可整段跳过。
+  final rules = _ruleBlock.firstMatch(yaml);
+  if (rules != null) {
+    final end = _sectionEnd(yaml, rules.end);
+    if (yaml.lastIndexOf('&', end - 1) < rules.start) return yaml.replaceRange(rules.start, end, '');
+  }
+  return yaml;
 }
