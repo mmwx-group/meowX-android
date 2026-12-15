@@ -13,7 +13,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/strings.dart';
-import '../../panel/account.dart';
 import '../../state/mesh.dart';
 import '../../state/meow_settings.dart';
 import '../../state/realtime_sync.dart';
@@ -328,10 +327,8 @@ class _NodeCell extends ConsumerWidget {
       getDelayProvider(proxyName: proxy.name, testUrl: group.testUrl),
     );
     // 「节点小标」里关掉的那一项不取数据：不参与信息按钮的颜色，气泡里也没有那一段
-    final show = ref.watch(nodeBadgeSwitchesProvider);
-    final medal = show.route ? ref.watch(nodeMedalsProvider.select((m) => m[proxy.name])) : null;
-    final unlocks = show.unlock ? ref.watch(nodeUnlocksProvider.select((m) => m[proxy.name])) : null;
-    final hasEntry = show.entry && ref.watch(nodeEntryOverrideProvider(proxy.name).select((e) => e != null));
+    final (:medal, :unlocks, :showEntry) = watchNodeBadges(ref, proxy.name);
+    final hasEntry = showEntry && ref.watch(nodeEntryOverrideProvider(proxy.name).select((e) => e != null));
     final viaMesh = ref.watch(meshWhitelistNodesProvider.select((m) => m.contains(proxy.name)));
     final testable = _testable(proxy);
 
@@ -341,8 +338,8 @@ class _NodeCell extends ConsumerWidget {
     final badges = <Widget>[
       if (hasEntry) EntryOverrideBadge(proxy.name, size: glyph, fill: mm.card2, hit: hit),
       if (viaMesh) MeshViaBadge(proxy.name, size: glyph, fill: mm.card2, hit: hit),
-      if (nodeInfoTone(medal, unlocks) != null)
-        NodeInfoBadge(node: proxy.name, medal: medal, unlocks: unlocks, size: glyph, fill: mm.card2, hit: hit),
+      if (nodeInfoTone(medal, unlocks) case final tone?)
+        NodeInfoBadge(node: proxy.name, tone: tone, size: glyph, fill: mm.card2, hit: hit),
     ];
     final Widget? latency = busy
         ? Padding(

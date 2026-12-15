@@ -8,19 +8,24 @@ Future<T?> showAnchoredPopover<T>(
   BuildContext anchorContext, {
   required WidgetBuilder builder,
   double width = 300,
+  bool preferLargerSide = false,
 }) {
   final box = anchorContext.findRenderObject() as RenderBox?;
   final overlay = Overlay.of(anchorContext, rootOverlay: true).context.findRenderObject() as RenderBox?;
   if (box == null || overlay == null) return Future.value(null);
   final anchor = box.localToGlobal(Offset.zero, ancestor: overlay) & box.size;
-  return Navigator.of(anchorContext, rootNavigator: true).push(_PopoverRoute<T>(anchor: anchor, width: width, builder: builder));
+  return Navigator.of(
+    anchorContext,
+    rootNavigator: true,
+  ).push(_PopoverRoute<T>(anchor: anchor, width: width, preferLargerSide: preferLargerSide, builder: builder));
 }
 
 class _PopoverRoute<T> extends PopupRoute<T> {
-  _PopoverRoute({required this.anchor, required this.width, required this.builder});
+  _PopoverRoute({required this.anchor, required this.width, required this.preferLargerSide, required this.builder});
 
   final Rect anchor;
   final double width;
+  final bool preferLargerSide;
   final WidgetBuilder builder;
 
   @override
@@ -41,10 +46,12 @@ class _PopoverRoute<T> extends PopupRoute<T> {
     final w = width.clamp(200.0, screen.width - 16);
     final left = (anchor.center.dx - w / 2).clamp(8.0, screen.width - w - 8);
     final spaceBelow = screen.height - padding.bottom - anchor.bottom - 8;
-    final below = spaceBelow >= 180 || spaceBelow >= anchor.top - padding.top;
+    // 节点信息有回程、解锁两段，180 高只够显示第一段，给它留出较宽裕的一侧。
+    final spaceAbove = anchor.top - padding.top;
+    final below = preferLargerSide ? spaceBelow >= spaceAbove - 8 : spaceBelow >= 180 || spaceBelow >= spaceAbove;
     final top = below ? anchor.bottom + 6 : null;
     final bottom = below ? null : screen.height - anchor.top + 6;
-    final available = below ? spaceBelow - 6 : anchor.top - padding.top - 14;
+    final available = below ? spaceBelow - 6 : spaceAbove - 14;
     return Stack(
       children: [
         Positioned(
