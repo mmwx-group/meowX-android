@@ -441,6 +441,38 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('先收到回程时打开节点信息，解锁结果到达和更新都能在原气泡看到', (tester) async {
+    await _pump(
+      tester,
+      size: const Size(390, 844),
+      overrides: _overrides(profile: _profile()),
+      textScale: 1,
+    );
+    final container = ProviderScope.containerOf(tester.element(find.byType(ProxiesPage)), listen: false);
+    final unlocks = container.read(unlocksProvider.notifier);
+    unlocks.state = {};
+    await tester.pump();
+    await tester.tap(find.byType(NodeInfoBadge).first);
+    await tester.pumpAndSettle();
+    expect(find.text('回程'), findsOneWidget);
+    expect(find.text('解锁'), findsNothing);
+
+    unlocks.state = {_longName: _unlock(_longName, 'yes')};
+    await tester.pumpAndSettle();
+    expect(find.text('解锁').hitTestable(), findsOneWidget);
+    expect(find.text('Netflix').hitTestable(), findsOneWidget);
+
+    unlocks.state = {
+      _longName: const NodeUnlocks(
+        name: _longName,
+        entries: [UnlockEntry(service: 'openai', status: 'yes')],
+      ),
+    };
+    await tester.pumpAndSettle();
+    expect(find.text('ChatGPT').hitTestable(), findsOneWidget);
+    expect(find.text('Netflix'), findsNothing);
+  });
+
   testWidgets('节点小标开关：节点视图里解锁 / 回程 / 转发链入口三个，缺省全开；关掉的不参与信息按钮，两个都关就没有按钮', (tester) async {
     await _pump(
       tester,

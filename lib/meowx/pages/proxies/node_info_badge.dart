@@ -1,11 +1,31 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/strings.dart';
-import '../../panel/models.dart';
+import '../../panel/account.dart';
+import '../../state/meow_settings.dart';
 import '../../theme/badges.dart';
 import '../../theme/popover.dart';
 import '../../theme/tokens.dart';
 import '../../theme/unlock_badge.dart';
+
+/// 节点页三种小标的开关（「节点视图」里的「节点小标」，缺省全开；用户 2026-12-13，同 iOS）：
+/// 节点格与组卡当前节点后面的小标都看它。只管显示，数据照常拉；喵窝小标没有开关。
+typedef NodeBadgeSwitches = ({bool unlock, bool route, bool entry});
+
+final nodeBadgeSwitchesProvider = Provider.autoDispose<NodeBadgeSwitches>(
+  (ref) => ref.watch(
+    meowSettingProvider.select((s) => (unlock: s.nodeBadgeUnlock, route: s.nodeBadgeRoute, entry: s.nodeBadgeEntry)),
+  ),
+);
+
+/// 节点格、组卡和已打开的气泡共用同一份显示规则。回程、解锁分两次返回，气泡也要订阅后到的数据。
+({NodeMedal? medal, NodeUnlocks? unlocks, bool showEntry}) watchNodeBadges(WidgetRef ref, String node) {
+  final show = ref.watch(nodeBadgeSwitchesProvider);
+  final medal = show.route ? ref.watch(nodeMedalsProvider.select((m) => m[node])) : null;
+  final unlocks = show.unlock ? ref.watch(nodeUnlocksProvider.select((m) => m[node])) : null;
+  return (medal: medal, unlocks: unlocks?.entries.isEmpty == true ? null : unlocks, showEntry: show.entry);
+}
 
 /// 信息按钮的档位：金 = 金牌回程或全部解锁，绿 = 部分解锁，灰 = 只有银牌回程 / 一个都没解锁。
 enum NodeInfoTone { gold, green, gray }
@@ -32,25 +52,23 @@ Color nodeInfoColor(NodeInfoTone tone, MeowTokens mm) => switch (tone) {
 /// 主控下发了才有：两种数据都没有时什么都不画、不占位。[fill] 非 null = 节点格里带胶囊底的那颗，null = 组卡当前节点后面的裸符号。
 /// 主控指定入口（entry_badge.dart）与喵窝小标（mesh_badge.dart）不并进来，各是单独的一颗。
 class NodeInfoBadge extends StatelessWidget {
-  const NodeInfoBadge({super.key, required this.node, this.medal, this.unlocks, this.size = 14, this.fill, this.hit = 22});
+  const NodeInfoBadge({super.key, required this.node, required this.tone, this.size = 14, this.fill, this.hit = 22});
 
   /// 节点格 / 组卡上写的节点名（气泡最上面写的也是它）
   final String node;
-  final NodeMedal? medal;
-  final NodeUnlocks? unlocks;
+  final NodeInfoTone tone;
   final double size;
   final Color? fill;
   final double hit;
 
   @override
   Widget build(BuildContext context) {
-    final tone = nodeInfoTone(medal, unlocks);
-    if (tone == null) return const SizedBox.shrink();
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => showAnchoredPopover(
         context,
-        builder: (_) => NodeInfoDetail(node: node, medal: medal, unlocks: unlocks?.entries.isEmpty == true ? null : unlocks),
+        preferLargerSide: true,
+        builder: (_) => NodeInfoDetail(node: node),
       ),
       child: BadgeShell(
         fill: fill,
@@ -63,15 +81,14 @@ class NodeInfoBadge extends StatelessWidget {
 
 /// 信息按钮的气泡：最上面节点名（只写一次），下面「回程」一段（三网回程明细）、「解锁」一段（各服务解锁情况），
 /// 各段头行写小标题、不再重复节点名；只有其中一种数据时只有那一段。整张可滚动（矮屏 / 大字号时比气泡高）。
-class NodeInfoDetail extends StatelessWidget {
-  const NodeInfoDetail({super.key, required this.node, this.medal, this.unlocks});
+class NodeInfoDetail extends ConsumerWidget {
+  const NodeInfoDetail({super.key, required this.node});
 
   final String node;
-  final NodeMedal? medal;
-  final NodeUnlocks? unlocks;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final (:medal, :unlocks, showEntry: _) = watchNodeBadges(ref, node);
     final mm = context.mm;
     return SingleChildScrollView(
       child: Column(
@@ -87,10 +104,10 @@ class NodeInfoDetail extends StatelessWidget {
               style: TextStyle(fontSize: MeowFont.subheadline, fontWeight: FontWeight.w700, color: mm.t1),
             ),
           ),
-          if (medal != null) MedalDetail(medal: medal!, sectionTitle: S.badgeRoute),
+          if (medal != null) MedalDetail(medal: medal, sectionTitle: S.badgeRoute),
           if (medal != null && unlocks != null)
             Divider(height: 1, indent: 12, endIndent: 12, color: mm.t3.withValues(alpha: 0.2)),
-          if (unlocks != null) UnlockDetail(node: unlocks!, sectionTitle: S.badgeUnlock),
+          if (unlocks != null) UnlockDetail(key: ObjectKey(unlocks), node: unlocks, sectionTitle: S.badgeUnlock),
         ],
       ),
     );

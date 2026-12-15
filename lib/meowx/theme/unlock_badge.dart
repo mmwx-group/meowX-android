@@ -106,44 +106,46 @@ class _UnlockDetailState extends State<UnlockDetail> {
             ),
           ),
           const SizedBox(height: 6),
-          Flexible(
-            child: rows.isEmpty
-                ? Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Center(child: Text('—', style: TextStyle(color: mm.t3))))
-                : ListView(
-                    shrinkWrap: true,
-                    padding: EdgeInsets.zero,
-                    children: [
-                      for (final e in rows)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(e.meta.label, maxLines: 1, overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(fontSize: MeowFont.caption, color: mm.t1)),
-                              ),
-                              const SizedBox(width: 8),
-                              Builder(builder: (_) {
-                                final st = unlockStatusMeta(e.status);
-                                final color = e.meta.info ? mm.t2 : unlockToneColor(st.tone, mm);
-                                return Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    ConstrainedBox(
-                                      constraints: const BoxConstraints(maxWidth: 120),
-                                      child: Text(e.statusText, maxLines: 1, overflow: TextOverflow.ellipsis,
-                                          style: MeowFont.mono(size: MeowFont.caption2, color: color)),
-                                    ),
-                                    if (!e.meta.info) ...[const SizedBox(width: 4), Icon(unlockToneIcon(st.tone), size: 12, color: color)],
-                                  ],
-                                );
-                              }),
-                            ],
-                          ),
-                        ),
-                    ],
+          // 由节点信息气泡统一滚动，避免 Android 上从服务行起滑时内层列表截走手势。
+          if (rows.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Center(
+                child: Text('—', style: TextStyle(color: mm.t3)),
+              ),
+            ),
+          for (final e in rows)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      e.meta.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: MeowFont.caption, color: mm.t1),
+                    ),
                   ),
-          ),
+                  const SizedBox(width: 8),
+                  Builder(builder: (_) {
+                    final st = unlockStatusMeta(e.status);
+                    final color = e.meta.info ? mm.t2 : unlockToneColor(st.tone, mm);
+                    return Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 120),
+                          child: Text(e.statusText, maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: MeowFont.mono(size: MeowFont.caption2, color: color)),
+                        ),
+                        if (!e.meta.info) ...[const SizedBox(width: 4), Icon(unlockToneIcon(st.tone), size: 12, color: color)],
+                      ],
+                    );
+                  }),
+                ],
+              ),
+            ),
           const SizedBox(height: 4),
           Text('结果来自主控，按节点真实出口推断', style: TextStyle(fontSize: 10, color: mm.t3)),
         ],

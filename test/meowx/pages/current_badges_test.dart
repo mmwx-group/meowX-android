@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meowx/meowx/panel/account.dart';
 import 'package:meowx/meowx/panel/realtime.dart';
+import 'package:meowx/meowx/panel/unlock_catalog.dart';
 import 'package:meowx/meowx/pages/proxies/entry_badge.dart';
 import 'package:meowx/meowx/pages/proxies/node_info_badge.dart';
 import 'package:meowx/meowx/pages/proxies/node_parts.dart';
@@ -34,6 +35,7 @@ Future<void> _pump(
   Map<String, NodeUnlocks> unlocks = const {},
   MeowSettings settings = const MeowSettings(),
   EntryOverride? entry,
+  Alignment alignment = Alignment.center,
 }) async {
   await tester.pumpWidget(const SizedBox.shrink());   // 换一份设置重摆：先拆掉上一个 ProviderScope
   await tester.pumpWidget(
@@ -49,7 +51,14 @@ Future<void> _pump(
         // 主控给当前节点（叶子）指定的入口；别的名字没有
         nodeEntryOverrideProvider(nested ?? selected).overrideWith((ref) => entry),
       ],
-      child: const MaterialApp(home: Scaffold(body: Center(child: CurrentBadges(groupName: '节点选择')))),
+      child: MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: alignment,
+            child: const CurrentBadges(groupName: '节点选择'),
+          ),
+        ),
+      ),
     ),
   );
   await tester.pump();
@@ -94,6 +103,40 @@ void main() {
     expect(find.text('回程'), findsOneWidget);
     expect(find.text('解锁'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('手机下半屏的节点信息展开后，三网回程和解锁结果同时可见', (tester) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final medal = NodeMedal(
+      name: '香港',
+      medal: 'gold',
+      routes: [
+        for (final carrier in ['ct', 'cu', 'cm']) ReturnRoute(carrier: carrier, routeType: 'CN2 GIA', gold: true),
+      ],
+    );
+    final unlocks = NodeUnlocks(
+      name: '香港',
+      entries: [for (final service in unlockServices) UnlockEntry(service: service.key, status: 'yes', region: 'HK')],
+    );
+    await _pump(
+      tester,
+      selected: '香港',
+      medals: {'香港': medal},
+      unlocks: {'香港': unlocks},
+      alignment: const Alignment(0, 0.45),
+    );
+    await tester.tap(find.byType(NodeInfoBadge));
+    await tester.pumpAndSettle();
+    expect(find.text('回程').hitTestable(), findsOneWidget);
+    expect(find.text('解锁').hitTestable(), findsOneWidget);
+    expect(find.text('Netflix').hitTestable(), findsOneWidget);
+    await tester.drag(find.text('Netflix'), const Offset(0, -250));
+    await tester.pumpAndSettle();
+    expect(find.text('Netflix CDN').hitTestable(), findsOneWidget);
   });
 
   testWidgets('「节点小标」关掉的不参与：只关解锁按回程取色，两个都关没有信息按钮；喵窝小标不受控', (tester) async {

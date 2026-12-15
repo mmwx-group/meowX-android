@@ -5,10 +5,8 @@ import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../panel/account.dart';
 import '../../state/latency.dart';
 import '../../state/mesh.dart';
-import '../../state/meow_settings.dart';
 import '../../state/realtime_sync.dart';
 import '../../theme/badges.dart';
 import '../../theme/button_fill.dart';
@@ -202,16 +200,6 @@ final _currentLeafProvider = Provider.autoDispose.family<String, String>((ref, g
   return name == groupName ? '' : name;
 });
 
-/// 节点页三种小标的开关（「节点视图」里的「节点小标」，缺省全开；用户 2026-12-13，同 iOS）：
-/// 节点格与组卡当前节点后面的小标都看它。只管显示，数据照常拉；喵窝小标没有开关。
-typedef NodeBadgeSwitches = ({bool unlock, bool route, bool entry});
-
-final nodeBadgeSwitchesProvider = Provider.autoDispose<NodeBadgeSwitches>(
-  (ref) => ref.watch(
-    meowSettingProvider.select((s) => (unlock: s.nodeBadgeUnlock, route: s.nodeBadgeRoute, entry: s.nodeBadgeEntry)),
-  ),
-);
-
 /// 组当前选中节点（叶子）的小标，跟在「当前选中」的名字后面（同 iOS 的组卡，顺序也一样）：喵窝小标（经喵窝拨号的白名单节点，
 /// 点开看链路）、主控指定入口（转发链入口：点开看入口 / 管理员选入口，同节点格那颗）、回程 / 解锁合成的信息按钮（[NodeInfoBadge]）。
 /// 都是裸符号，都没有就不占位。被「节点小标」开关关掉的不画（回程、解锁两个都关 = 没有信息按钮；喵窝没有开关）。
@@ -223,15 +211,13 @@ class CurrentBadges extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final leaf = ref.watch(_currentLeafProvider(groupName));
     if (leaf.isEmpty) return const SizedBox.shrink();
-    final show = ref.watch(nodeBadgeSwitchesProvider);
-    final medal = show.route ? ref.watch(nodeMedalsProvider.select((m) => m[leaf])) : null;
-    final unlocks = show.unlock ? ref.watch(nodeUnlocksProvider.select((m) => m[leaf])) : null;
+    final (:medal, :unlocks, :showEntry) = watchNodeBadges(ref, leaf);
     final viaMesh = ref.watch(meshWhitelistNodesProvider.select((s) => s.contains(leaf)));
-    final hasEntry = show.entry && ref.watch(nodeEntryOverrideProvider(leaf).select((e) => e != null));
+    final hasEntry = showEntry && ref.watch(nodeEntryOverrideProvider(leaf).select((e) => e != null));
     final badges = <Widget>[
       if (viaMesh) MeshViaBadge(leaf, size: 14),
       if (hasEntry) EntryOverrideBadge(leaf, size: 14),
-      if (nodeInfoTone(medal, unlocks) != null) NodeInfoBadge(node: leaf, medal: medal, unlocks: unlocks, size: 14),
+      if (nodeInfoTone(medal, unlocks) case final tone?) NodeInfoBadge(node: leaf, tone: tone),
     ];
     if (badges.isEmpty) return const SizedBox.shrink();
     return Row(
