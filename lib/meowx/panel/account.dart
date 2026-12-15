@@ -295,13 +295,16 @@ class AccountActions {
   Future<void> refreshExtras({bool ifStale = false}) async {
     final token = _account.token;
     if (token.isEmpty) return;
-    if (ifStale && _extrasAt != null && DateTime.now().difference(_extrasAt!) < const Duration(minutes: 10)) return;
-    _extrasAt = DateTime.now();
+    final startedAt = DateTime.now();
+    if (ifStale && _extrasAt != null && startedAt.difference(_extrasAt!) < const Duration(minutes: 10)) return;
+    // 请求期间挡住重复切页。只有整轮成功才保留十分钟节流，失败留给下次进节点页补拉。
+    _extrasAt = startedAt;
+    bool isCurrent() => identical(_extrasAt, startedAt) && _account.token == token;
     if (ifStale) {
       // ifStale 是切到节点页时顺带触发的那一趟（不是用户点的）：下面连着 3–4 个 RPC，封包是纯 Dart 加密、
       // 在界面线程上算，晚一点再发，避开切页时底栏那段弹簧动画。期间登出 / 换了账号就算了。
       await Future<void>.delayed(const Duration(milliseconds: 400));
-      if (_account.token != token) return;
+      if (!isCurrent()) return;
     }
     // po0 加白目标列表也在这里顺带刷新并立刻上报（不依赖 features 开关）
     unawaited(ref.read(po0ReporterProvider).refresh());
@@ -310,14 +313,21 @@ class AccountActions {
     try {
       features = await client.features(token);
     } catch (e) {
+      if (isCurrent()) _extrasAt = null;
       commonPrint.log('features failed: $e');
       return;
     }
+    if (!isCurrent()) return;
     ref.read(panelFeaturesProvider.notifier).state = features;
+    var failed = false;
     if (features.returnRoutes) {
       try {
-        _setMedals(await client.returnRoutes(token));
+        final medals = await client.returnRoutes(token);
+        if (!isCurrent()) return;
+        _setMedals(medals);
       } catch (e) {
+        if (!isCurrent()) return;
+        failed = true;
         commonPrint.log('returnRoutes failed: $e');
       }
     } else {
@@ -325,13 +335,17 @@ class AccountActions {
     }
     if (features.unlockCheck) {
       try {
-        _setUnlocks(await client.unlocks(token));
+        final unlocks = await client.unlocks(token);
+        if (!isCurrent()) return;
+        _setUnlocks(unlocks);
       } catch (e) {
+        failed = true;
         commonPrint.log('unlocks failed: $e');
       }
     } else {
       _setUnlocks(const []);
     }
+    if (failed && isCurrent()) _extrasAt = null;
   }
 
   /// 原始条目与按名字的索引一起换（前者给按键认节点用）。

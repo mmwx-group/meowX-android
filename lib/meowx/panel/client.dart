@@ -373,16 +373,26 @@ class PanelClient {
 
   /// 主控功能开关（回程金牌 / 解锁检测）。
   Future<PanelFeatures> features(String token) async {
-    return PanelFeatures.parse(await rpc('/user/features', method: 'GET', token: token));
+    final r = await rpc('/user/features', method: 'GET', token: token);
+    if (r['success'] != true) throw PanelException(_error(r) ?? '未拿到节点功能开关');
+    return PanelFeatures.parse(r);
+  }
+
+  /// 只有主控明确返回空列表才清空旧数据。错误回包不能当作成功刷新。
+  Future<Map<String, dynamic>> _nodeExtras(String path, String token) async {
+    final r = await rpc(path, method: 'GET', token: token);
+    if (r['success'] != true || r['nodes'] is! List) {
+      throw PanelException(_error(r) ?? '未拿到节点附加信息');
+    }
+    return r;
   }
 
   Future<List<NodeUnlocks>> unlocks(String token) async {
-    return NodeUnlocks.parseList(await rpc('/user/unlocks', method: 'GET', token: token));
+    return NodeUnlocks.parseList(await _nodeExtras('/user/unlocks', token));
   }
 
   Future<List<NodeMedal>> returnRoutes(String token) async {
-    final r = await rpc('/user/return-routes', method: 'GET', token: token);
-    return NodeMedal.parseList(r);
+    return NodeMedal.parseList(await _nodeExtras('/user/return-routes', token));
   }
 
   /// 测速榜上传凭证（`POST /user/speedtest/grant`，规格 speedtest-board.md §4）：主控代已登录用户向许可证服务要一张绑定
