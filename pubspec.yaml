@@ -1,7 +1,7 @@
 name: meowx
 description: MeowX client for Android, Windows and Linux with a native Rust proxy core.
 publish_to: 'none'
-version: 0.7.4+67
+version: 0.7.5+68
 environment:
   sdk: '>=3.9.0 <4.0.0'
 
