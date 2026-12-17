@@ -3,6 +3,7 @@ import 'package:meowx/common/common.dart';
 import 'package:meowx/enum/enum.dart';
 import 'package:meowx/meowx/state/meow_settings.dart';
 import 'package:meowx/meowx/state/mesh.dart';
+import 'package:meowx/meowx/state/tun_routes.dart';
 import 'package:meowx/models/models.dart';
 import 'package:meowx/state.dart';
 import 'package:flutter/material.dart';
@@ -182,17 +183,21 @@ UpdateParams updateParams(Ref ref) {
   );
   // MeowX：喵窝开着时它的网段要进 TUN（安卓「绕过私有网络」时补进路由、桌面从排除的私网段里挖掉），见 meshAdjustTun
   final meshRoutes = ref.watch(meshTunRoutesProvider);
+  final routeExcludes = ref.watch(routeExcludesProvider);   // MeowX：配置里 tun.route-exclude-address 写的网段
   return ref.watch(
     patchClashConfigProvider.select(
       (state) => UpdateParams(
         tun: meshAdjustTun(
-          state.tun.getRealTun(
-            bypassPrivateRoute,
-            fakeIpRange: state.dns.fakeIpRange,
-            fakeIpRangeV6: state.dns.effectiveFakeIpRangeV6(
-              ipv6Enabled: ipv6,
+          withRouteExcludes(
+            state.tun.getRealTun(
+              bypassPrivateRoute,
+              fakeIpRange: state.dns.fakeIpRange,
+              fakeIpRangeV6: state.dns.effectiveFakeIpRangeV6(
+                ipv6Enabled: ipv6,
+              ),
+              bypassPrivateRouteAddress: realBypassPrivateRouteAddress,
             ),
-            bypassPrivateRouteAddress: realBypassPrivateRouteAddress,
+            routeExcludes,
           ),
           meshRoutes,
         ),

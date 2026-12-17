@@ -361,3 +361,9 @@
 - 同时测 50 个（同 meowC；iOS 是 10，那是为扩展 50MB 内存上限收紧的），只在 `delayBatchConcurrency` 一处定。每个节点的 5 秒从轮到它才算。换了配置 / 停内核时剩下的节点退回「没测过」，不记成超时。
 - `lib/enum/enum.dart`：`ActionMethod` 加 `meowDelayBatch`。
 - `lib/common/iterable.dart`：删掉没人用了的 `batch`。`ProxiesStyle.concurrencyLimit` 没有界面入口，现在也没有代码读它，字段留着（改它要动存档格式）。
+
+## 2026-12-17 · 配置里的 `tun.route-exclude-address` 不再被 App 的清单盖掉
+- `lib/state.dart`（`patchRawConfig`）与 `lib/providers/state.dart`（`updateParams`）：配置里写的排除网段与「绕过私有网络」那份合并；写错的网段、`0.0.0.0/0`、`::/0` 跳过。
+- 安卓本来就有效（内核把这份清单交给 VPN 服务减掉），现在 Windows / Linux 开着「绕过私有网络」时也有效。
+- 配套内核改动（meowX-core-rs 的 fix/dhcp-system-dns，子模块指针合并时升）：`updateConfig` 收到空的排除清单照单全收（以前跳过，关掉「绕过私有网络」后旧清单留着）；`dhcp://` 按 `system` 处理。
+- 其余在 `lib/meowx/`：`config/mesh_config.dart` 的 `profileRouteExcludes`，`state/tun_routes.dart`。测试 `test/meowx/state/tun_routes_test.dart`。

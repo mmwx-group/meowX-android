@@ -9,9 +9,11 @@ import 'package:meowx/common/theme.dart';
 import 'package:meowx/enum/enum.dart';
 import 'package:meowx/l10n/l10n.dart';
 import 'package:meowx/meowx/config/meow_patch.dart';
+import 'package:meowx/meowx/config/mesh_config.dart' show profileRouteExcludes;
 import 'package:meowx/meowx/panel/node_match.dart';
 import 'package:meowx/meowx/state/custom_rules.dart';
 import 'package:meowx/meowx/state/mesh.dart';
+import 'package:meowx/meowx/state/tun_routes.dart';
 import 'package:meowx/meowx/state/node_identity.dart';
 import 'package:meowx/meowx/state/selection_sync.dart';
 import 'package:meowx/plugins/app.dart';
@@ -756,6 +758,10 @@ class GlobalState {
     if (rawConfig['tun'] == null) {
       rawConfig['tun'] = <String, dynamic>{};
     }
+    // MeowX：配置里写的排除网段并进 App 的清单，不再被盖掉
+    final routeExcludes = profileRouteExcludes(rawConfig['tun']);
+    if (profileId == config.currentProfile?.id) captureRouteExcludes(routeExcludes);
+    final routedTun = withRouteExcludes(realPatchConfig.tun, routeExcludes);
     rawConfig['tun']['enable'] = realPatchConfig.tun.enable;
     rawConfig['tun']['device'] = realPatchConfig.tun.device;
     final dnsHijack = realPatchConfig.tun.dnsHijack;
@@ -763,14 +769,10 @@ class GlobalState {
         ? const ['any:53']
         : dnsHijack;
     rawConfig['tun']['stack'] = realPatchConfig.tun.stack.name;
-    for (final entry in {
-      'route-address': realPatchConfig.tun.routeAddress,
-      'route-exclude-address': realPatchConfig.tun.routeExcludeAddress,
-    }.entries) {
-      if (entry.value.isNotEmpty || rawConfig['tun'][entry.key] == null) {
-        rawConfig['tun'][entry.key] = entry.value;
-      }
+    if (routedTun.routeAddress.isNotEmpty || rawConfig['tun']['route-address'] == null) {
+      rawConfig['tun']['route-address'] = routedTun.routeAddress;
     }
+    rawConfig['tun']['route-exclude-address'] = routedTun.routeExcludeAddress;
     rawConfig['tun']['auto-route'] = !system.isAndroid;
     rawConfig['tun']['auto-detect-interface'] = !system.isAndroid;
     rawConfig['tun']['auto-redirect'] = system.isLinux;

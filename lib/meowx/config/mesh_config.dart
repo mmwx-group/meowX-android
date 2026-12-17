@@ -235,6 +235,20 @@ List<String> meshTunRoutes(MeowMesh mesh, Iterable<String> localIPv4s) {
   return [meshDeviceCidr, meshDeviceCidr6, ...meshActiveSites(mesh.routes, localIPv4s).where((s) => s != meshDeviceCidr && s != meshDeviceCidr6)];
 }
 
+/// 配置 `tun.route-exclude-address` 里能用的网段（规范化、去重）。写错的跳过——内核遇到解不了的网段会让整个 TUN 起不来；
+/// `0.0.0.0/0` 与 `::/0` 等于整个不代理，也跳过。
+List<String> profileRouteExcludes(Object? tun) {
+  final raw = tun is Map ? tun['route-exclude-address'] : null;
+  final out = <String>{};
+  for (final e in raw is List ? raw : [?raw]) {
+    final v4 = Ipv4Cidr.parse(e.toString());
+    final v6 = v4 == null ? _Prefix6.parse(e.toString()) : null;
+    if (v4 != null && v4.prefix > 0) out.add(v4.toString());
+    if (v6 != null && v6.length > 0) out.add(v6.toString());
+  }
+  return out.toList();
+}
+
 /// 按喵窝的网段调整 TUN 路由，让它们进隧道：
 /// - [routeAddress] 不空（Android「绕过私有网络」时只路由公网段）→ 补上喵窝网段（已被盖住的不重复加）；
 /// - [routeExclude]（桌面「绕过私有网络」时排除私网段）→ 从排除的 IPv4 网段里挖掉喵窝网段（IPv6 原样）。
