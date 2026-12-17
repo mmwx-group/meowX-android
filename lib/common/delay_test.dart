@@ -1,7 +1,10 @@
 // 代理延迟测试的调度（原来的 lib/views/proxies/common.dart，2026-11-17 删掉旧界面时挪到这里）：
 // 节点页、代理组测速钮、托盘菜单与 ClashManager 都用它；原文件里只给旧代理页排版用的几个函数没有搬过来。
+import 'dart:async';
+
 import 'package:meowx/clash/clash.dart';
 import 'package:meowx/common/common.dart';
+import 'package:meowx/meowx/state/delay_batch.dart';
 import 'package:meowx/models/models.dart';
 import 'package:meowx/state.dart';
 
@@ -119,6 +122,45 @@ Future<Delay> _testProxyDelay(DelayTestTarget target) {
   });
 }
 
+/// MeowX：一批节点一起测（同 [_testProxyDelay]，但整批只给核心发一个请求，见 [runDelayBatch]）。
+/// 正在测的节点（单独点的、别的批里的）不重复发，等它的结果。
+Future<void> _testProxyDelays(
+  Iterable<DelayTestTarget> targets,
+  Future<void> Function()? onDelayUpdated,
+) async {
+  final appController = globalState.appController;
+  final batch = <DelayTestTarget, Completer<Delay>>{};
+  void settle(DelayTestTarget target, int? value) {
+    final delay = Delay(url: target.url, name: target.name, value: value);
+    final completer = batch.remove(target);
+    if (completer == null) return;
+    appController.setDelay(delay);
+    completer.complete(delay);
+  }
+
+  final results = [
+    for (final target in targets)
+      _delayTestRequestPool
+          .run(target, () {
+            appController.setDelay(Delay(url: target.url, name: target.name, value: 0));
+            return (batch[target] = Completer<Delay>()).future;
+          })
+          .then<void>((_) => onDelayUpdated?.call(), onError: (_) {}),
+  ];
+  if (batch.isNotEmpty) {
+    final completed = await runDelayBatch(
+      [for (final target in batch.keys) (name: target.name, url: target.url)],
+      mode: globalState.config.meow.latencyMode.wireName,
+      onResult: (node, value) => settle(DelayTestTarget(name: node.name, url: node.url), value),
+    );
+    // 没测完（换了配置、核心停了）：剩下的退回「没测过」，不记成超时，也不留在「测速中」
+    for (final target in batch.keys.toList()) {
+      settle(target, completed ? -1 : null);
+    }
+  }
+  await Future.wait(results);
+}
+
 bool _isNonTestableProxyName(String proxyName) {
   final name = proxyName.toUpperCase();
   return name == 'REJECT' || name == 'REJECT-DROP' || name == 'PASS';
@@ -172,21 +214,9 @@ Future<void> delayTest(
       }
       targets.add(DelayTestTarget(name: name, url: url));
     }
-    final concurrencyLimit = globalState.config.proxiesStyle.concurrencyLimit;
 
-    // 按实际节点和实际测试地址创建任务，避免多个代理组别名重复测速。
-    final delayTasks = targets.map((target) {
-      return () async {
-        await _testProxyDelay(target);
-        await onDelayUpdated?.call();
-      };
-    }).toList();
-
-    // Execute tasks in batches
-    final batchedTasks = delayTasks.batch(concurrencyLimit);
-    for (final batchTasks in batchedTasks) {
-      await Future.wait(batchTasks.map((task) => task()));
-    }
+    // targets 按实际节点和实际测试地址去重，避免多个代理组别名重复测速。
+    await _testProxyDelays(targets, onDelayUpdated);
     appController.addSortNum();
     appController.updateGroupsDebounce();
   }

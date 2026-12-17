@@ -355,3 +355,9 @@
 - 内核（子模块 `core`）：`src/firewall.rs` 按上报地址的形状分版本（路径以 `/firewall.php` 结尾、查询串有 serviceId 与 token = v2）——v1 照旧 POST，v2 是 GET、证书照常校验、只按 IPv4 连，失败不换另一版；收到主控的 `po0_changed` 经 `meowPanelEvent` 交给 Dart，鉴权帧 `caps` 加 `po0_v2`。子模块指针发版时升；旧内核会把 v2 地址当 v1 去 POST，v2 用不了。
 - `lib/models/meow.dart`：`Po0CustomServer`、`Po0PanelOverride` 加 `version`（`Po0Version`）与 `serviceId`（JSON 键 `service_id`），都可以没有；没有的不写，老数据读写不变。
 - 其余在 `lib/meowx/`：地址拼法 / 版本识别 / 粘整条链接 / v2 判定在 `panel/po0.dart`；`state/po0_reporter.dart` 收到 `po0_changed` 或订阅变更时重拉列表（30 秒内合并），日志文字改用 `Po0Result` 的结论；`pages/settings/po0_servers_page.dart` 加「接口版本」，自己添加的条目点一行改成整条可改（以前只能改备注）。
+
+## 2026-12-16 · 批量测速整批交给内核：节点多时不再卡界面、不再误判超时
+- `lib/common/delay_test.dart`：`delayTest`（节点页「全部测速」、代理组测速钮、托盘菜单）不再给每个节点各发一个 `asyncTestDelay`，改为整批名单一次交给内核的新动作 `meowDelayBatch`（`lib/meowx/state/delay_batch.dart`，内核 `src/delay_batch.rs`）：马上返回，内核滑动窗口限并发，测完一个回一个。去重、「测速中」状态、测完重排都照旧；单独点一个节点仍走 `asyncTestDelay`。原因：`RustBindings.dispatch` 每个请求占一个阻塞在 FFI 里的 isolate，而 Dart 一个 isolate group 只有 16 个执行名额，占满后主 isolate 被挤住，结果收不进来、外层 6 秒计时器先到就记成超时。
+- 同时测 50 个（同 meowC；iOS 是 10，那是为扩展 50MB 内存上限收紧的），只在 `delayBatchConcurrency` 一处定。每个节点的 5 秒从轮到它才算。换了配置 / 停内核时剩下的节点退回「没测过」，不记成超时。
+- `lib/enum/enum.dart`：`ActionMethod` 加 `meowDelayBatch`。
+- `lib/common/iterable.dart`：删掉没人用了的 `batch`。`ProxiesStyle.concurrencyLimit` 没有界面入口，现在也没有代码读它，字段留着（改它要动存档格式）。
