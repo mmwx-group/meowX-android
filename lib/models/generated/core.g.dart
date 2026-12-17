@@ -347,6 +347,7 @@ const _$ActionMethodEnumMap = {
   ActionMethod.meowAkile: 'meowAkile',
   ActionMethod.meowRealtime: 'meowRealtime',
   ActionMethod.meowDirectFetch: 'meowDirectFetch',
+  ActionMethod.meowDelayBatch: 'meowDelayBatch',
   ActionMethod.setState: 'setState',
   ActionMethod.startTun: 'startTun',
   ActionMethod.stopTun: 'stopTun',

@@ -351,6 +351,8 @@
   - 测试：`test/meowx/pages/local_rules_text_test.dart`（简体回落逐条等于 arb 的 zh_CN、三种语言都接上了、由值拼出来的句子），`custom_rules_test.dart` 加编辑框在 400 / 412 / 840 / 1280 宽下不抛例外、编辑框里删除、英文界面。
   - 2026-12-03：连接详情与编辑框里「匹配方式」分段的顺序统一成 MeowX 的——「含子域名」在前（缺省选它）、「仅此域名」在后（以前相反）；文字不变。
 
-## 2026-12-16 · 批量测速同时最多 10 个：节点多时不再卡界面、不再误判超时
-- `lib/common/delay_test.dart`：`delayTest`（节点页「全部测速」、代理组测速钮、托盘菜单）不再按 `concurrencyLimit`（缺省 250）一批批发，改为共用 `DelayTestGate` 的 10 个名额，空出一个补一个；单独点一个节点不排队。原因：`RustBindings.dispatch` 每个请求占一个阻塞在 FFI 里的 isolate，而 Dart 一个 isolate group 只有 16 个执行名额，占满后主 isolate 被挤住，结果收不进来、外层 6 秒计时器先到就记成超时。排队在发请求之前，不占那 6 秒。
+## 2026-12-16 · 批量测速整批交给内核：节点多时不再卡界面、不再误判超时
+- `lib/common/delay_test.dart`：`delayTest`（节点页「全部测速」、代理组测速钮、托盘菜单）不再给每个节点各发一个 `asyncTestDelay`，改为整批名单一次交给内核的新动作 `meowDelayBatch`（`lib/meowx/state/delay_batch.dart`，内核 `src/delay_batch.rs`）：马上返回，内核滑动窗口限并发，测完一个回一个。去重、「测速中」状态、测完重排都照旧；单独点一个节点仍走 `asyncTestDelay`。原因：`RustBindings.dispatch` 每个请求占一个阻塞在 FFI 里的 isolate，而 Dart 一个 isolate group 只有 16 个执行名额，占满后主 isolate 被挤住，结果收不进来、外层 6 秒计时器先到就记成超时。
+- 同时测 50 个（同 meowC；iOS 是 10，那是为扩展 50MB 内存上限收紧的），只在 `delayBatchConcurrency` 一处定。每个节点的 5 秒从轮到它才算。换了配置 / 停内核时剩下的节点退回「没测过」，不记成超时。
+- `lib/enum/enum.dart`：`ActionMethod` 加 `meowDelayBatch`。
 - `lib/common/iterable.dart`：删掉没人用了的 `batch`。`ProxiesStyle.concurrencyLimit` 没有界面入口，现在也没有代码读它，字段留着（改它要动存档格式）。

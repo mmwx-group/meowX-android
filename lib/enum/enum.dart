@@ -289,6 +289,9 @@ enum ActionMethod {
   /// MeowX：拉订阅「直连」那一路由内核发（套接字不进虚拟网卡），见内核（子模块 core/）的 src/direct_fetch.rs
   meowDirectFetch,
 
+  /// MeowX：一批节点一起测延迟，立刻返回、结果走 meowDelayBatch 事件，见内核的 src/delay_batch.rs
+  meowDelayBatch,
+
   ///Android,
   setState,
   startTun,
