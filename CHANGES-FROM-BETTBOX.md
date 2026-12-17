@@ -350,3 +350,7 @@
   - 编辑框内容定宽 400（`customRuleEditorWidth`）：AlertDialog 按固有宽度排版，而分段里的 LayoutBuilder 报不出固有宽度，debug 包在屏宽超过 360 时会抛「LayoutBuilder does not support returning intrinsic dimensions」（release 不抛）。窄屏上照旧是屏宽 − 80。
   - 测试：`test/meowx/pages/local_rules_text_test.dart`（简体回落逐条等于 arb 的 zh_CN、三种语言都接上了、由值拼出来的句子），`custom_rules_test.dart` 加编辑框在 400 / 412 / 840 / 1280 宽下不抛例外、编辑框里删除、英文界面。
   - 2026-12-03：连接详情与编辑框里「匹配方式」分段的顺序统一成 MeowX 的——「含子域名」在前（缺省选它）、「仅此域名」在后（以前相反）；文字不变。
+
+## 2026-12-16 · 批量测速同时最多 10 个：节点多时不再卡界面、不再误判超时
+- `lib/common/delay_test.dart`：`delayTest`（节点页「全部测速」、代理组测速钮、托盘菜单）不再按 `concurrencyLimit`（缺省 250）一批批发，改为共用 `DelayTestGate` 的 10 个名额，空出一个补一个；单独点一个节点不排队。原因：`RustBindings.dispatch` 每个请求占一个阻塞在 FFI 里的 isolate，而 Dart 一个 isolate group 只有 16 个执行名额，占满后主 isolate 被挤住，结果收不进来、外层 6 秒计时器先到就记成超时。排队在发请求之前，不占那 6 秒。
+- `lib/common/iterable.dart`：删掉没人用了的 `batch`。`ProxiesStyle.concurrencyLimit` 没有界面入口，现在也没有代码读它，字段留着（改它要动存档格式）。
