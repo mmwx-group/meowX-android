@@ -1,10 +1,10 @@
 // 代理延迟测试的调度（原来的 lib/views/proxies/common.dart，2026-11-17 删掉旧界面时挪到这里）：
 // 节点页、代理组测速钮、托盘菜单与 ClashManager 都用它；原文件里只给旧代理页排版用的几个函数没有搬过来。
 import 'dart:async';
-import 'dart:collection';
 
 import 'package:meowx/clash/clash.dart';
 import 'package:meowx/common/common.dart';
+import 'package:meowx/meowx/state/delay_batch.dart';
 import 'package:meowx/models/models.dart';
 import 'package:meowx/state.dart';
 
@@ -77,41 +77,6 @@ class DelayTestRequestPool {
 
 final _delayTestRequestPool = DelayTestRequestPool();
 
-/// MeowX：批量测速的并发名额，先到先得，空出一个补一个。
-class DelayTestGate {
-  DelayTestGate(this.limit);
-
-  final int limit;
-  int _running = 0;
-  final _waiting = Queue<Completer<void>>();
-
-  Future<T> run<T>(Future<T> Function() action) async {
-    if (_running < limit) {
-      _running++;
-    } else {
-      // 名额由跑完的那个直接转交，_running 不变
-      final turn = Completer<void>();
-      _waiting.add(turn);
-      await turn.future;
-    }
-    try {
-      return await action();
-    } finally {
-      if (_waiting.isEmpty) {
-        _running--;
-      } else {
-        _waiting.removeFirst().complete();
-      }
-    }
-  }
-}
-
-/// MeowX：所有批量测速共用，同时最多 10 个。每个测速请求都占着一个阻塞在 FFI 里的 isolate（RustBindings.dispatch），
-/// 而 Dart 一个 isolate group 同时只给 16 个 isolate 执行名额，阻塞着的也算：占满后主 isolate 要等虚拟机
-/// 每约 125ms 抢回一个，一次发 250 个会卡住界面几秒，测好的结果也收不进来、被外层 6 秒超时记成超时。
-/// 留几个给别的核心请求；单独点一个节点（proxyDelayTest / probeNodeDelay）不排这个队。
-final _batchGate = DelayTestGate(10);
-
 /// MeowX：有没有界面发起的测速还在等结果（ClashManager.onDelay 据此决定要不要为这条 delay 消息再排一趟拉代理组）。
 bool get hasPendingDelayTest => _delayTestRequestPool.pendingCount > 0;
 
@@ -155,6 +120,45 @@ Future<Delay> _testProxyDelay(DelayTestTarget target) {
     appController.setDelay(delay);
     return delay;
   });
+}
+
+/// MeowX：一批节点一起测（同 [_testProxyDelay]，但整批只给核心发一个请求，见 [runDelayBatch]）。
+/// 正在测的节点（单独点的、别的批里的）不重复发，等它的结果。
+Future<void> _testProxyDelays(
+  Iterable<DelayTestTarget> targets,
+  Future<void> Function()? onDelayUpdated,
+) async {
+  final appController = globalState.appController;
+  final batch = <DelayTestTarget, Completer<Delay>>{};
+  void settle(DelayTestTarget target, int? value) {
+    final delay = Delay(url: target.url, name: target.name, value: value);
+    final completer = batch.remove(target);
+    if (completer == null) return;
+    appController.setDelay(delay);
+    completer.complete(delay);
+  }
+
+  final results = [
+    for (final target in targets)
+      _delayTestRequestPool
+          .run(target, () {
+            appController.setDelay(Delay(url: target.url, name: target.name, value: 0));
+            return (batch[target] = Completer<Delay>()).future;
+          })
+          .then<void>((_) => onDelayUpdated?.call(), onError: (_) {}),
+  ];
+  if (batch.isNotEmpty) {
+    final completed = await runDelayBatch(
+      [for (final target in batch.keys) (name: target.name, url: target.url)],
+      mode: globalState.config.meow.latencyMode.wireName,
+      onResult: (node, value) => settle(DelayTestTarget(name: node.name, url: node.url), value),
+    );
+    // 没测完（换了配置、核心停了）：剩下的退回「没测过」，不记成超时，也不留在「测速中」
+    for (final target in batch.keys.toList()) {
+      settle(target, completed ? -1 : null);
+    }
+  }
+  await Future.wait(results);
 }
 
 bool _isNonTestableProxyName(String proxyName) {
@@ -211,15 +215,8 @@ Future<void> delayTest(
       targets.add(DelayTestTarget(name: name, url: url));
     }
 
-    // 按实际节点和实际测试地址创建任务，避免多个代理组别名重复测速。
-    final delayTasks = targets.map((target) {
-      return () async {
-        await _testProxyDelay(target);
-        await onDelayUpdated?.call();
-      };
-    }).toList();
-
-    await Future.wait(delayTasks.map(_batchGate.run));
+    // targets 按实际节点和实际测试地址去重，避免多个代理组别名重复测速。
+    await _testProxyDelays(targets, onDelayUpdated);
     appController.addSortNum();
     appController.updateGroupsDebounce();
   }
