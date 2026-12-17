@@ -350,3 +350,8 @@
   - 编辑框内容定宽 400（`customRuleEditorWidth`）：AlertDialog 按固有宽度排版，而分段里的 LayoutBuilder 报不出固有宽度，debug 包在屏宽超过 360 时会抛「LayoutBuilder does not support returning intrinsic dimensions」（release 不抛）。窄屏上照旧是屏宽 − 80。
   - 测试：`test/meowx/pages/local_rules_text_test.dart`（简体回落逐条等于 arb 的 zh_CN、三种语言都接上了、由值拼出来的句子），`custom_rules_test.dart` 加编辑框在 400 / 412 / 840 / 1280 宽下不抛例外、编辑框里删除、英文界面。
   - 2026-12-03：连接详情与编辑框里「匹配方式」分段的顺序统一成 MeowX 的——「含子域名」在前（缺省选它）、「仅此域名」在后（以前相反）；文字不变。
+
+## 2026-12-16 · po0 加白接口 v1 / v2 版本切换（规格 MeowX 仓库 Design/po0-v2-clients.md；与 meowC 同一份 Dart 改动）
+- 内核（子模块 `core`）：`src/firewall.rs` 按上报地址的形状分版本（路径以 `/firewall.php` 结尾、查询串有 serviceId 与 token = v2）——v1 照旧 POST，v2 是 GET、证书照常校验、只按 IPv4 连，失败不换另一版；收到主控的 `po0_changed` 经 `meowPanelEvent` 交给 Dart，鉴权帧 `caps` 加 `po0_v2`。子模块指针发版时升；旧内核会把 v2 地址当 v1 去 POST，v2 用不了。
+- `lib/models/meow.dart`：`Po0CustomServer`、`Po0PanelOverride` 加 `version`（`Po0Version`）与 `serviceId`（JSON 键 `service_id`），都可以没有；没有的不写，老数据读写不变。
+- 其余在 `lib/meowx/`：地址拼法 / 版本识别 / 粘整条链接 / v2 判定在 `panel/po0.dart`；`state/po0_reporter.dart` 收到 `po0_changed` 或订阅变更时重拉列表（30 秒内合并），日志文字改用 `Po0Result` 的结论；`pages/settings/po0_servers_page.dart` 加「接口版本」，自己添加的条目点一行改成整条可改（以前只能改备注）。
