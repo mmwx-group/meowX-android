@@ -62,6 +62,8 @@ void main() {
         isFalse,
       );
       expect(PanelClient.isConnectStage(DioException(requestOptions: ro(), error: const HttpException('x'))), isFalse);
+      // 握手之后的 TLS 错误（Dart 在握手阶段只抛 HandshakeException）
+      expect(PanelClient.isConnectStage(DioException(requestOptions: ro(), error: const TlsException('x'))), isFalse);
     });
   });
 }

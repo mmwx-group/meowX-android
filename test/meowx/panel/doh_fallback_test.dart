@@ -69,6 +69,26 @@ void main() {
     expect(hits, 2);
   });
 
+  test('TLS 握手被掐（真的 socket）：照样去查加密 DNS，报 HandshakeException 而不是 unknown', () async {
+    // 收到 ClientHello 就断开
+    final cut = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(cut.close);
+    cut.listen((s) => s.listen((_) => s.destroy(), onError: (_) {}));
+    final calls = <String>[];
+    final c = PanelClient(
+      'https://localhost:${cut.port}',
+      cache: _NoCache(),
+      systemLookup: (_) async => [InternetAddress.loopbackIPv4],
+      dohLookup: (host) async {
+        calls.add(host);
+        return const [];
+      },
+    );
+    final msg = await failure(c);
+    expect(calls, ['localhost']);
+    expect(msg, startsWith('无法连接主控：HandshakeException'));
+  });
+
   test('加密 DNS 什么也没给：报第一次的错', () async {
     final c = client(system: const [], doh: const []);
     expect(await failure(c), startsWith('无法连接主控'));

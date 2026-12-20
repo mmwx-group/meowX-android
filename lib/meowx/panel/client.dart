@@ -67,7 +67,8 @@ class PanelClient {
   // 只治 DNS 污染 / 解析不出；地址是对的却被重置（按 SNI 干扰、IP 被封），换 DNS 救不了，日志里能看出是哪种。
   static Future<List<InternetAddress>> _defaultSystemLookup(String host) async {
     try {
-      return await SubscriptionHttp.systemLookup(host);
+      // 本机 DNS 不应答时别在这里干等（同拉订阅：限时与加密 DNS 一样）
+      return await SubscriptionHttp.systemLookup(host).timeout(SubFetchPolicy.dohTimeout);
     } catch (_) {
       return const [];
     }
@@ -79,23 +80,25 @@ class PanelClient {
   String? _pinnedIP;
 
   /// 这一次失败是不是「还没连上」：只有这种才值得换个地址重试。
-  /// TLS 握手失败在 Dio 里是 unknown（包着 TlsException），这时请求还没发出去，同样可以重试
+  /// TLS 握手失败在 Dio 里是 unknown（包着 HandshakeException），这时请求还没发出去，同样可以重试
   /// （2026-12-18，Windows 用户登录主控只看到「unknown」，同 2026-11-20 订阅握手被掐那次）。
+  /// 只认 HandshakeException：握手之后的 TLS 错误是普通的 TlsException，请求可能已经到了主控，RPC 不能发两遍。
   static bool isConnectStage(DioException e) => switch (e.type) {
     DioExceptionType.connectionError || DioExceptionType.connectionTimeout => true,
-    DioExceptionType.unknown => e.error is TlsException,
+    DioExceptionType.unknown => e.error is HandshakeException,
     _ => false,
   };
 
-  /// 把 TCP 目标钉到 [ip]，TLS 仍按原域名握手。
+  /// 把 TCP 目标钉到 [ip]，TLS 仍按原域名握手。连上 + 握手合计不超过 [SubFetchPolicy.cap]（Dio 的 connectTimeout 两段都算）。
   Dio _pinnedDio(String ip) {
-    final dio = Dio(BaseOptions(connectTimeout: const Duration(seconds: 15), receiveTimeout: const Duration(seconds: 20)));
+    final connectTimeout = SubFetchPolicy.cap(SubFetchRoute.resolvedIp);
+    final dio = Dio(BaseOptions(connectTimeout: connectTimeout, receiveTimeout: const Duration(seconds: 20)));
     dio.httpClientAdapter = IOHttpClientAdapter(
       createHttpClient: () {
         final client = HttpClient()..findProxy = (_) => 'DIRECT';
         client.connectionFactory = (uri, _, _) {
           final port = uri.hasPort && uri.port != 0 ? uri.port : (uri.scheme == 'https' ? 443 : 80);
-          final raw = Socket.connect(ip, port, timeout: SubFetchPolicy.cap(SubFetchRoute.resolvedIp));
+          final raw = Socket.connect(ip, port, timeout: connectTimeout);
           final socket = uri.scheme == 'https'
               ? raw.then<Socket>((s) => SecureSocket.secure(s, host: uri.host))
               : raw;
