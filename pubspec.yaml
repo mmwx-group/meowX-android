@@ -105,6 +105,12 @@ flutter:
     - shaders/liquid_glass.frag
   assets:
     - NOTICE.md
+    # 内核的许可证与第三方声明，在许可页显示（lib/meowx/app/licenses.dart）
+    - core/LICENSE
+    - core/NOTICE.md
+    - core/THIRD_PARTY_LICENSES.txt
+    - core/chromium-net/LICENSE
+    - core/chromium-net/licenses/
     - assets/data/
     - assets/fonts/
     - assets/images/

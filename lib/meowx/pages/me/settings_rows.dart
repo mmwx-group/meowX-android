@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/licenses.dart';
 import '../../app/strings.dart';
 import '../advanced/advanced_page.dart';
 import '../../config/meow_patch.dart';
@@ -452,7 +453,7 @@ class AboutRows extends ConsumerWidget {
             context: context,
             applicationName: 'MeowX',
             applicationVersion: globalState.packageInfo.version,
-            applicationLegalese: '本客户端包含源自 Bettbox 和 FlClash 的代码，可依 GPL-3.0 复制、修改和再分发。',
+            applicationLegalese: meowLegalese,
             children: [
               for (final line in meowDisclaimer)
                 Padding(

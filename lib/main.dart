@@ -3,14 +3,13 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:ui';
 
+import 'package:meowx/meowx/app/licenses.dart';
 import 'package:meowx/plugins/app.dart';
 import 'package:meowx/plugins/clipboard_ext.dart';
 import 'package:meowx/plugins/tile.dart';
 import 'package:meowx/plugins/vpn.dart';
 import 'package:meowx/state.dart';
-import 'package:flutter/foundation.dart' show LicenseEntryWithLineBreaks, LicenseRegistry;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_displaymode/flutter_displaymode.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:synchronized/synchronized.dart';
@@ -28,10 +27,8 @@ ReceivePort? _serviceReceiverPort;
 
 
 Future<void> main(List<String> args) async {
+  registerMeowLicenses(); // 要在 ensureInitialized 之前：许可页把最先登记的那一项排在最前面
   WidgetsFlutterBinding.ensureInitialized();
-  LicenseRegistry.addLicense(() async* {
-    yield LicenseEntryWithLineBreaks(['MeowX'], await rootBundle.loadString('NOTICE.md'));
-  });
   configurePortablePreferences();
   globalState.isService = false;
 
