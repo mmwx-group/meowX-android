@@ -16,10 +16,10 @@ on:
   workflow_dispatch:
     inputs:
       platform:
-        description: '构建哪一端'
+        description: '构建哪一端（updater-windows：不打包，只跑 Windows 更新器测试）'
         type: choice
         default: all
-        options: [all, android, windows, linux]
+        options: [all, android, windows, linux, updater-windows]
 
 concurrency:
   group: build-${{ github.ref }}
@@ -153,7 +153,46 @@ jobs:
           R2_BUCKET: ${{ vars.R2_BUCKET }}
         run: python3 scripts/stage_r2.py put dist/*
 
+  # Windows 一键更新要真的起 PowerShell 才验得出来：测试里有三条只在 Windows 上跑（脚本起不起得来、便携版从头到尾换一遍文件），
+  # 别的机器上会跳过。用例只动临时目录，不碰机器上装着的 MeowX。没过就不打 Windows 包，publish_cdn.py 也会拒绝上线。
+  updater-windows:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'windows' || inputs.platform == 'updater-windows' }}
+    runs-on: [self-hosted, Windows, meowx-win]
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          # 和 windows 任务共用工作区：保留它的编译缓存
+          clean: ${{ runner.environment == 'github-hosted' }}
+
+      - name: Setup Flutter
+        if: runner.environment == 'github-hosted'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+          cache-key: flutter-windows-${{ hashFiles('**/pubspec.lock') }}
+
+      # 一步一条命令：powershell 里前面的命令失败不会让整步失败
+      - name: Pub get
+        shell: powershell
+        run: flutter pub get
+
+      - name: Generate code (freezed / riverpod / json)
+        shell: powershell
+        run: dart run build_runner build -d
+
+      - name: Test Windows updater (launches real PowerShell)
+        shell: powershell
+        run: flutter test --no-pub test/meowx/update/windows_updater_test.dart --reporter expanded
+
   windows:
+    needs: updater-windows
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'windows' }}
     # 自托管 runner：Windows 测试机（D:\actions-runner，标签 meowx-win，登录后由计划任务 GitHubRunner 启动）。
     # 工具链装在机器上（Rust、NASM、Go、Flutter、VS BuildTools、LLVM、Inno Setup），路径写在 runner 的 .path / .env；
