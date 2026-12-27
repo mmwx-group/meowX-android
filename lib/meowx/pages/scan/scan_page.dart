@@ -148,11 +148,7 @@ class _MeowScanPageState extends State<MeowScanPage> with WidgetsBindingObserver
             child: _permissionChecking
                 ? const ColoredBox(color: Colors.black)
                 : _permissionDenied
-                ? _message(
-                    icon: Icons.no_photography_outlined,
-                    title: '相机权限被拒绝',
-                    body: '扫描二维码需要相机权限，请在系统设置中授予相机权限。',
-                  )
+                ? _message(icon: Icons.no_photography_outlined, title: '相机权限被拒绝', body: '可以从相册选择二维码图片。要用相机扫码，请在系统设置中允许相机权限。')
                 : MobileScanner(
                     controller: controller,
                     scanWindow: scanWindow,
@@ -164,17 +160,18 @@ class _MeowScanPageState extends State<MeowScanPage> with WidgetsBindingObserver
                           });
                         }
                         unawaited(controller.stop());
-                        return _message(
-                          icon: Icons.no_photography_outlined,
-                          title: '相机权限被拒绝',
-                          body: '扫描二维码需要相机权限，请在系统设置中授予相机权限。',
-                        );
+                        return _message(icon: Icons.no_photography_outlined, title: '相机权限被拒绝', body: '可以从相册选择二维码图片。要用相机扫码，请在系统设置中允许相机权限。');
                       }
                       return _message(icon: Icons.error_outline_rounded, title: '相机打不开', body: _errorText(error));
                     },
                   ),
           ),
-          if (camera) Positioned.fill(child: CustomPaint(painter: _ScanOverlay(scanWindow: scanWindow, color: cs.primary))),
+          if (camera)
+            Positioned.fill(
+              child: CustomPaint(
+                painter: _ScanOverlay(scanWindow: scanWindow, color: cs.primary),
+              ),
+            ),
           if (camera)
             Positioned(
               left: 24,
@@ -216,8 +213,8 @@ class _MeowScanPageState extends State<MeowScanPage> with WidgetsBindingObserver
               ),
             ),
           ),
-          // 底部：从相册选图
-          if (camera)
+          // 相册选图不需要相机权限，拒绝相机后也要能用。
+          if (!_permissionChecking)
             SafeArea(
               child: Align(
                 alignment: Alignment.bottomCenter,
@@ -253,17 +250,18 @@ class _MeowScanPageState extends State<MeowScanPage> with WidgetsBindingObserver
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            M3IconTile(
-              icon: icon,
-              size: 72,
-              shape: M3TileShape.leafA,
-              bg: context.cs.errorContainer,
-              fg: context.cs.onErrorContainer,
-            ),
+            M3IconTile(icon: icon, size: 72, shape: M3TileShape.leafA, bg: context.cs.errorContainer, fg: context.cs.onErrorContainer),
             const SizedBox(height: 24),
-            Text(title, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
+            Text(
+              title,
+              style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800),
+            ),
             const SizedBox(height: 10),
-            Text(body, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 14, height: 1.5)),
+            Text(
+              body,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white70, fontSize: 14, height: 1.5),
+            ),
           ],
         ),
       ),
