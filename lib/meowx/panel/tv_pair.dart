@@ -18,13 +18,25 @@ class TvInvite {
   final Uint8List publicKey;
   final int port;
 
-  static bool matches(String raw) => raw.trim().toLowerCase().startsWith('meowx://tv-pair');
+  static bool _isInvite(Uri? uri) =>
+      uri != null && uri.scheme == 'meowx' && uri.authority == 'tv-pair' && (uri.path.isEmpty || uri.path == '/') && !uri.hasFragment;
 
-  /// 二维码内容 → 邀请。[matches] 的才该传进来；内容不对抛 [TvPairException]。
+  static bool matches(String raw) => _isInvite(Uri.tryParse(raw.trim()));
+
+  static const _invalid = TvPairException('这个二维码不完整，请在电视上重新打开');
+
+  /// 二维码内容 → 邀请。地址或参数不明确时，不向电视发送任何内容。
   static TvInvite parse(String raw) {
     final uri = Uri.tryParse(raw.trim());
-    if (uri == null) throw const TvPairException('这个二维码不完整，请在电视上重新打开');
-    final q = uri.queryParameters;
+    if (uri == null || !_isInvite(uri)) throw _invalid;
+    final Map<String, String> q;
+    try {
+      final values = uri.queryParametersAll;
+      if (values.values.any((v) => v.length != 1)) throw _invalid;
+      q = values.map((key, value) => MapEntry(key, value.single));
+    } on FormatException {
+      throw _invalid;
+    }
     if (q['v'] != '1') throw const TvPairException('电视上的 MeowX 版本更新，请先更新手机上的 MeowX');
     final host = q['host'] ?? '';
     final port = int.tryParse(q['port'] ?? '') ?? 0;
@@ -34,16 +46,11 @@ class TvInvite {
     try {
       key = base64Url.decode(base64Url.normalize(q['pk'] ?? ''));
     } on FormatException {
-      throw const TvPairException('这个二维码不完整，请在电视上重新打开');
+      throw _invalid;
     }
-    if (key.length != 32) throw const TvPairException('这个二维码不完整，请在电视上重新打开');
+    if (key.length != 32) throw _invalid;
     final name = (q['name'] ?? '').trim();
-    return TvInvite(
-      name: name.isEmpty ? '电视' : String.fromCharCodes(name.runes.take(40)),
-      publicKey: key,
-      host: host,
-      port: port,
-    );
+    return TvInvite(name: name.isEmpty ? '电视' : String.fromCharCodes(name.runes.take(40)), publicKey: key, host: host, port: port);
   }
 
   /// 只认局域网的 IPv4：登录码能登进账户，不能让一张来路不明的二维码把它带到外面去
@@ -66,6 +73,7 @@ typedef TvReply = ({bool ok, String message});
 
 const _info = 'meowx-tv-pair-v1';
 const _limit = 64 * 1024;
+const tvSubscriptionLimit = 20;
 
 /// 发一次。[login] 是一次性登录码链接，[subscriptions] 是订阅地址（电视最后用的是第一份）。
 /// 电视收到后要登录、拉订阅，都做完才回话，所以 [replyTimeout] 给得长。
@@ -77,6 +85,7 @@ Future<TvReply> sendToTv(
   Duration connectTimeout = const Duration(seconds: 6),
   Duration replyTimeout = const Duration(seconds: 90),
 }) async {
+  if (subscriptions.length > tvSubscriptionLimit) throw const TvPairException('一次最多发送 $tvSubscriptionLimit 份订阅');
   final own = await MeowCrypto.newEphemeral();
   final key = await MeowCrypto.deriveKey(ephemeral: own, masterPub: tv.publicKey, info: _info);
   final payload = {'login': ?login, 'subscriptions': subscriptions, 'sender': sender};
@@ -98,7 +107,9 @@ Future<TvReply> sendToTv(
     } catch (_) {
       throw const TvPairException('看不懂电视的回复，请在电视上刷新二维码后再扫一次');
     }
-    if (decoded is! Map) throw const TvPairException('看不懂电视的回复，请在电视上刷新二维码后再扫一次');
+    if (decoded is! Map || decoded['ok'] is! bool || decoded['message'] is! String?) {
+      throw const TvPairException('看不懂电视的回复，请在电视上刷新二维码后再扫一次');
+    }
     return (ok: decoded['ok'] == true, message: decoded['message']?.toString() ?? '');
   } on TimeoutException {
     throw const TvPairException('电视一直没有回复，请看看电视上是不是已经导入了');

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -54,13 +55,7 @@ final _tv = TvInvite(name: 'Xiaomi MiTV4', publicKey: Uint8List(32), host: '192.
 Profile _profile(String id, String label, {String? url}) =>
     Profile(id: id, label: label, url: url ?? 'https://$id.example.test/sub', autoUpdateDuration: const Duration(hours: 24));
 
-Future<void> _open(
-  WidgetTester tester, {
-  bool loggedIn = true,
-  List<Profile>? profiles,
-  String? failure,
-  required TvSend send,
-}) async {
+Future<void> _open(WidgetTester tester, {bool loggedIn = true, List<Profile>? profiles, String? failure, required TvSend send}) async {
   tester.view.physicalSize = const Size(1080, 1920);
   tester.view.devicePixelRatio = 2.75;
   addTearDown(tester.view.reset);
@@ -160,25 +155,56 @@ void main() {
   });
 
   testWidgets('什么都没有时说明白', (tester) async {
-    await _open(
-      tester,
-      loggedIn: false,
-      profiles: [],
-      send: (tv, {login, subscriptions = const [], sender = ''}) async => fail('不该发'),
-    );
+    await _open(tester, loggedIn: false, profiles: [], send: (tv, {login, subscriptions = const [], sender = ''}) async => fail('不该发'));
     expect(find.textContaining('没有东西可以发'), findsOneWidget);
     expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
   });
 
-  testWidgets('要登录码失败就不连电视；电视说失败时能再试', (tester) async {
-    await _open(
-      tester,
-      failure: '登录已过期，请先在手机上重新登录',
-      send: (tv, {login, subscriptions = const [], sender = ''}) async => fail('不该发'),
-    );
+  testWidgets('要登录码失败就不连电视', (tester) async {
+    await _open(tester, failure: '登录已过期，请先在手机上重新登录', send: (tv, {login, subscriptions = const [], sender = ''}) async => fail('不该发'));
     await tester.tap(find.text('发送到电视').last);
     await tester.pumpAndSettle();
     expect(find.text('登录已过期，请先在手机上重新登录'), findsOneWidget);
     expect(find.text('再试一次'), findsOneWidget);
+  });
+
+  testWidgets('等待时禁用重复提交，电视拒收后可重新发送', (tester) async {
+    var calls = 0;
+    final pending = Completer<TvReply>();
+    await _open(
+      tester,
+      send: (tv, {login, subscriptions = const [], sender = ''}) async {
+        calls++;
+        return calls == 1 ? await pending.future : (ok: true, message: '已导入');
+      },
+    );
+    await tester.tap(find.text('发送到电视').last);
+    await tester.pump();
+    expect(calls, 1);
+    expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
+    pending.complete((ok: false, message: '导入失败'));
+    await tester.pumpAndSettle();
+    expect(find.text('导入失败'), findsOneWidget);
+    await tester.tap(find.text('再试一次'));
+    await tester.pumpAndSettle();
+    expect(calls, 2);
+    expect(find.text('完成'), findsOneWidget);
+  });
+
+  testWidgets('扫码后账号换了不能发给电视', (tester) async {
+    var sent = false;
+    await _open(
+      tester,
+      send: (tv, {login, subscriptions = const [], sender = ''}) async {
+        sent = true;
+        return (ok: true, message: '不应发送');
+      },
+    );
+    final c = ProviderScope.containerOf(tester.element(find.byType(TvSendBody)), listen: false);
+    c.read(meowSettingProvider.notifier).updateState((s) => s.copyWith(account: s.account.copyWith(token: 'changed')));
+    await tester.tap(find.text('发送到电视').last);
+    await tester.pumpAndSettle();
+    expect(sent, isFalse);
+    expect(find.textContaining('重新扫码'), findsOneWidget);
   });
 }

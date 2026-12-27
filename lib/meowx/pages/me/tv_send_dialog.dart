@@ -53,14 +53,30 @@ class _TvSendBodyState extends ConsumerState<TvSendBody> {
   bool get _canLogin => _account.token.isNotEmpty;
   bool get _anything => _login || _chosen.isNotEmpty;
 
+  void _checkSelection() {
+    final account = ref.read(meowSettingProvider).account;
+    if (account.token != _account.token || account.host != _account.host) {
+      throw const TvPairException('手机上的账号已变更，请重新扫码');
+    }
+    final profiles = {for (final p in ref.read(profilesProvider)) p.id: p.url};
+    for (final p in _profiles) {
+      if (_chosen.contains(p.id) && profiles[p.id] != p.url) throw const TvPairException('手机上的订阅已变更，请重新扫码');
+    }
+  }
+
   Future<void> _send() async {
+    if (_busy || _done) return;
     setState(() {
       _busy = true;
       _status = _login ? '正在向主控要登录码…' : '正在发送…';
     });
     try {
+      if (_chosen.length > tvSubscriptionLimit) throw const TvPairException('一次最多发送 $tvSubscriptionLimit 份订阅');
+      _checkSelection();
       final login = _login ? await ref.read(accountActionsProvider).tvLoginLink() : null;
       if (!mounted) return;
+      // 登录码请求结束时，用户确认过的账号或订阅可能已被后台任务更新。
+      if (_login) _checkSelection();
       setState(() => _status = '正在发送，电视登录和导入要一会儿…');
       final current = ref.read(currentProfileIdProvider);
       final urls = [
@@ -70,15 +86,16 @@ class _TvSendBodyState extends ConsumerState<TvSendBody> {
           if (_chosen.contains(p.id) && p.id != current) p.url,
       ];
       final reply = await widget.send(widget.tv, login: login, subscriptions: urls, sender: '安卓手机');
-      meowLog('发送到电视「${widget.tv.name}」：${reply.ok ? '成功' : '失败'}，${reply.message}');
+      // 电视回复可能含有昵称、订阅地址等私人信息，只记结果。
+      meowLog('发送到电视：${reply.ok ? '成功' : '失败'}');
       _finish(reply.ok, reply.message);
     } catch (e) {
       final text = switch (e) {
         PanelException(:final message) => message,
         TvPairException(:final message) => message,
-        _ => e.toString(),
+        _ => '发送失败，请稍后再试',
       };
-      meowLog('发送到电视「${widget.tv.name}」失败：$text');
+      meowLog('发送到电视失败（${e.runtimeType}）');
       _finish(false, text);
     }
   }

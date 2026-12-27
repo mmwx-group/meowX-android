@@ -50,12 +50,8 @@ class _Tv {
     return tv;
   }
 
-  Future<TvInvite> invite() async => TvInvite(
-    name: '客厅电视',
-    publicKey: Uint8List.fromList((await _key.extractPublicKey()).bytes),
-    host: '127.0.0.1',
-    port: _server.port,
-  );
+  Future<TvInvite> invite() async =>
+      TvInvite(name: '客厅电视', publicKey: Uint8List.fromList((await _key.extractPublicKey()).bytes), host: '127.0.0.1', port: _server.port);
   Future<void> close() => _server.close();
 }
 
@@ -150,6 +146,49 @@ void main() {
     await expectLater(
       _CodeClient({'error': 'unauthorized'}).loginLink('session'),
       throwsA(isA<PanelException>().having((e) => e.message, 'message', 'unauthorized')),
+    );
+  });
+
+  test('拒绝冒充电视的前缀、不明确的地址和损坏的查询参数', () {
+    for (final prefix in ['meowx://tv-pair.example', 'meowx://tv-pair@other', 'https://tv-pair', 'meowx://tv-pair/path']) {
+      final wrong = _qr().replaceFirst('meowx://tv-pair', prefix);
+      expect(TvInvite.matches(wrong), isFalse, reason: prefix);
+      expect(() => TvInvite.parse(wrong), _fails('不完整'));
+    }
+    expect(() => TvInvite.parse('${_qr()}&host=10.0.0.1'), _fails('不完整'));
+    expect(() => TvInvite.parse(_qr().replaceFirst('Xiaomi', '%FF')), _fails('不完整'));
+    expect(TvInvite.parse(_qr().replaceFirst('meowx://tv-pair', 'MEOWX://TV-PAIR')).port, 40981);
+  });
+
+  test('电视回话缺少有效的处理结果时提示刷新', () async {
+    for (final bad in [
+      <String, dynamic>{},
+      {'ok': 'yes'},
+      {'ok': true, 'message': 42},
+    ]) {
+      final tv = await _Tv.start(bad);
+      addTearDown(tv.close);
+      await expectLater(sendToTv(await tv.invite()), _fails('看不懂电视的回复'));
+    }
+  });
+
+  test('超出电视处理上限时在联网前就拒绝', () async {
+    final tv = await _Tv.start({'ok': true});
+    addTearDown(tv.close);
+    final target = await tv.invite();
+    await expectLater(sendToTv(target, subscriptions: List.generate(21, (i) => 'https://example.test/$i')), _fails('20'));
+    await expectLater(sendToTv(target, subscriptions: ['x' * 65536]), _fails('内容太多'));
+    expect(tv.got, isNull);
+  });
+
+  test('申请登录码失败时不把错误代码拼成登录链接', () async {
+    await expectLater(
+      _CodeClient({'success': false, 'error': 'unauthorized', 'code': 401}).loginLink('session'),
+      throwsA(isA<PanelException>().having((e) => e.message, 'message', 'unauthorized')),
+    );
+    await expectLater(
+      _CodeClient({'code': 'x', 'host': 'file:///dummy'}).loginLink('session'),
+      throwsA(isA<PanelException>().having((e) => e.message, 'message', contains('登录地址'))),
     );
   });
 

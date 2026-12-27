@@ -352,6 +352,7 @@ class PanelClient {
   /// 新主控会按角色给出该连的地址（`host`），老主控只回登录码。
   Future<String> loginLink(String token) async {
     final r = await rpc('/user/qr-login/create', token: token);
+    if (r['success'] == false || r['error'] != null) throw PanelException(_error(r) ?? '申请登录码失败');
     final code = r['code']?.toString().trim() ?? '';
     if (code.isEmpty) throw PanelException(_error(r) ?? '主控没有给出登录码，请先更新主控');
     final target = r['host'] == null ? base : panelLoginBase(r['host'].toString());
