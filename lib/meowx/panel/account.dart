@@ -8,11 +8,14 @@ import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/direct_profile.dart';
+import '../config/subscription_device.dart';
 import '../state/mesh.dart';
 import '../state/meow_settings.dart';
 import '../state/po0_reporter.dart';
 import '../state/realtime_sync.dart';
+import '../state/subscription_device_store.dart';
 import 'client.dart';
+import 'login_device.dart';
 import 'models.dart';
 import 'node_match.dart';
 import 'unlock_catalog.dart';
@@ -210,16 +213,45 @@ class AccountActions {
   /// 用户反馈「登录了之后找不到订阅」：以前登录只把列表拉下来，要自己去订阅卡里点那一项才导入。
   /// 只在登录成功那一刻跑：用户事后自己删掉的订阅不会被自动加回来。导入不挡登录流程（订阅卡那一行会显示导入中）。
   Future<void> afterLogin() async {
+    final account = _account;
+    bool current() => _account.host == account.host && _account.token == account.token;
+    if (account.token.isEmpty) return;
     await refreshSubscriptions();
+    if (!current()) return;
     final pick = autoImportCandidate(
       remote: ref.read(remoteSubsProvider).value ?? const [],
       host: _account.host,
       localUrls: ref.read(profilesProvider).map((p) => p.url),
       usingSubscription: !isDirectProfile(ref.read(currentProfileIdProvider) ?? directProfileId),
     );
-    if (pick == null) return;
+    if (pick != null) {
+      // 自动导入的正常请求已经携带设备标识，不再额外请求。
+      unawaited(
+        importSubscription(pick).catchError((Object e) {
+          if (current()) globalState.showNotifier(e is SubscriptionDeviceException ? e.message : '自动导入失败，请在“我的订阅”重试。');
+        }),
+      );
+      return;
+    }
+    final client = _client();
     unawaited(
-      importSubscription(pick).catchError((Object e) => commonPrint.log('auto import after login failed: $e')),
+      registerLoginDevice(
+        base: account.host,
+        subscriptions: ref.read(remoteSubsProvider).value ?? const [],
+        devices: subscriptionDevices,
+        isCurrent: current,
+        enabled: () async {
+          final result = await client.rpcWithStatus('/user/subscription-devices?capabilities=1', method: 'GET', token: account.token);
+          return result.status == 200 && result.body['enabled'] == true;
+        },
+        subscriptionToken: () => client.subscriptionToken(account.token),
+        get: (url, headers) async {
+          final r = await request.getFileResponseForUrl(url, extraHeaders: headers);
+          return r.headers.value('x-meowx-device-id');
+        },
+      ).catchError((Object e) {
+        if (current()) globalState.showNotifier(e is SubscriptionDeviceException ? e.message : '设备登记失败，下次刷新订阅时重试。');
+      }),
     );
   }
 
@@ -230,11 +262,13 @@ class AccountActions {
     ref.read(remoteSubsProvider.notifier).state = const AsyncValue.loading();
     try {
       final list = await _client().subscriptions(token);
+      if (_account.token != token) return;
       ref.read(remoteSubsProvider.notifier).state = AsyncValue.data(list);
       _subsAttempt = (token: token, at: DateTime.now(), ok: true);
       unawaited(refreshExtras());
     } catch (e, st) {
-      commonPrint.log('refreshSubscriptions failed: $e');
+      if (_account.token != token) return;
+      commonPrint.log('refreshSubscriptions failed');
       ref.read(remoteSubsProvider.notifier).state = AsyncValue.error(e, st);
       // 主控不认这个 token：登录已过期，别再把「unauthorized」挂在「已登录」的账户卡下面
       if (isUnauthorizedError(e) && _account.token == token) sessionExpired();
@@ -270,7 +304,10 @@ class AccountActions {
     ref.read(importingSubProvider.notifier).state = sub.name;
     try {
       final client = _client();
-      final subToken = await client.subscriptionToken(token);
+      final target = Uri.tryParse(sub.downloadUrl(client.base, subscriptionToken: ''));
+      final dedicated = target != null && isManualDeviceLink(target);
+      final subToken = dedicated ? '' : await client.subscriptionToken(token);
+      if (token != _account.token || client.base != _account.host) return;
       final url = sub.downloadUrl(client.base, subscriptionToken: subToken);
       final controller = globalState.appController;
       final existing = ref.read(profilesProvider).where((p) => p.url == url).firstOrNull;
