@@ -46,7 +46,15 @@ jobs:
       working-directory: qa-${{ github.run_id }}-${{ github.run_attempt }}
     - name: Build MeowX Rust (Windows)
       shell: powershell
-      run: 'flutter pub get
+      run: '$short = Join-Path $env:RUNNER_TEMP "mr"
+
+        if (Test-Path $short) { throw ''Short build path already in use'' }
+
+        $env:QA_RUST_BUILD_DIR = $short.Replace(''\'',''/'')
+
+        Write-Host "Rust object path length: $($env:QA_RUST_BUILD_DIR.Length)"
+
+        flutter pub get
 
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
@@ -84,11 +92,13 @@ jobs:
 
         '
       working-directory: qa-${{ github.run_id }}-${{ github.run_attempt }}
-    - name: Private test package
-      uses: actions/upload-artifact@v7
-      with:
-        name: meowx-windows-1229
-        path: qa-${{ github.run_id }}-${{ github.run_attempt }}/dist/*
-        retention-days: 3
-        if-no-files-found: error
-        compression-level: 0
+    - name: Record native private package digests
+      shell: powershell
+      working-directory: qa-${{ github.run_id }}-${{ github.run_attempt }}
+      run: '$out = @(Get-ChildItem -File dist | Where-Object { $_.Extension -in ''.exe'',''.zip'' })
+
+        if ($out.Length -ne 2) { throw ''Missing installer or portable ZIP'' }
+
+        $out | Get-FileHash -Algorithm SHA256 | Format-Table -AutoSize
+
+        '
