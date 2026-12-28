@@ -100,7 +100,9 @@ class MkcloudReporter extends ChangeNotifier with WidgetsBindingObserver {
   final results = <String, String>{};
   List<String> get products => _keys.keys.toList();
   bool enabled = false, ready = false, saving = false, busy = false;
-  bool _disposed = false, _started = false, _pending = false;
+  bool _disposed = false, _started = false;
+  // 网络切换和定时检查排队时仍须带上 skip_ip，只有手动上报才强制添加。
+  bool? _pendingCheckOnly;
   String? error;
   Timer? _timer, _debounce;
   StreamSubscription<List<ConnectivityResult>>? _network;
@@ -201,7 +203,7 @@ class MkcloudReporter extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> report({bool checkOnly = false}) async {
     if (!_started || !enabled || _disposed) return;
     if (busy) {
-      _pending = true;
+      _pendingCheckOnly = (_pendingCheckOnly ?? true) && checkOnly;
       return;
     }
     busy = true;
@@ -240,9 +242,10 @@ class MkcloudReporter extends ChangeNotifier with WidgetsBindingObserver {
     } finally {
       busy = false;
       if (!_disposed) notifyListeners();
-      if (_pending) {
-        _pending = false;
-        unawaited(report());
+      final pending = _pendingCheckOnly;
+      _pendingCheckOnly = null;
+      if (pending != null) {
+        unawaited(report(checkOnly: pending));
       }
     }
   }

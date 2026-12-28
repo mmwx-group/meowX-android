@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meowx/meowx/state/mkcloud.dart';
@@ -56,4 +57,34 @@ void main() {
     expect(model.enabled, isFalse);
     expect(await store.read(), isNull);
   });
+
+  test(
+    'network change queued while reporting keeps IP deduplication',
+    () async {
+      final gate = Completer<String>();
+      final calls = <Map>[];
+      final model = MkcloudReporter(
+        store: MkcloudStore(getSecret: () async => List.filled(32, 3)),
+        send: (raw) async {
+          calls.add(jsonDecode(raw) as Map);
+          if (calls.length == 1) return gate.future;
+          return '{"ok":true,"ip":"8.8.8.8","skipped":true}';
+        },
+      );
+      addTearDown(model.dispose);
+      model.start();
+      await model.load();
+      await model.put('34', 'pwl_12345678');
+      await model.toggle(true);
+      await model.report(checkOnly: true);
+      await model.report(checkOnly: true);
+      gate.complete('{"ok":true,"ip":"8.8.8.8"}');
+      await Future<void>.delayed(Duration.zero);
+      expect(calls, hasLength(2));
+      expect(calls.last['skip_ip'], '8.8.8.8');
+      await model.toggle(false);
+      await model.report(checkOnly: true);
+      expect(calls, hasLength(2));
+    },
+  );
 }
