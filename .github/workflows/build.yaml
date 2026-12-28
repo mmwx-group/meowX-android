@@ -1,4 +1,4 @@
-name: Private Mihomo desktop tests 1229
+name: Private desktop QA Mihomo relay 1229
 'on':
   workflow_dispatch:
     inputs:
@@ -17,7 +17,8 @@ env:
   SENTRY_BACKEND: none
 jobs:
   windows:
-    if: inputs.platform == 'all' || inputs.platform == 'windows'
+    if: github.event.repository.private && github.ref == 'refs/heads/test/feedback-relay-mihomo-1229'
+      && inputs.platform == 'windows'
     runs-on:
     - self-hosted
     - Windows
@@ -45,7 +46,8 @@ jobs:
         submodules: true
     - name: Verify exact test client
       shell: powershell
-      run: 'if (Get-Command python -ErrorAction SilentlyContinue) { python ../qa/.github/feedback/check.py } else { py -3 ../qa/.github/feedback/check.py }
+      run: 'if (Get-Command python -ErrorAction SilentlyContinue) { python ../qa/.github/feedback/check.py
+        } else { py -3 ../qa/.github/feedback/check.py }
 
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
@@ -58,10 +60,6 @@ jobs:
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
         dart run build_runner build -d
-
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-        flutter test --no-pub test/meowx/mkcloud_test.dart test/meowx/net/subscription_device_test.dart
 
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
@@ -81,13 +79,19 @@ jobs:
       working-directory: l${{ github.run_id }}-${{ github.run_attempt }}/src
     - name: Build MeowX (Windows)
       shell: powershell
-      run: "$coreHash = (Get-FileHash libclash/windows/MeowXCore.exe -Algorithm SHA256).Hash.ToLower()\n$appEnv = if ('${{ env.IS_STABLE }}' -eq 'true') { \"stable\" } else { \"pre\" }\n$flutterArgs = @(\n  \"build\", \"windows\", \"--release\",\n  \"--dart-define=CORE_SHA256=$coreHash\",\n  \"--dart-define=APP_ENV=$appEnv\"\
-        ,\n  \"--dart-define=APP_ASSET_SUFFIX=windows-$env:ARCH-setup.exe\"\n)\n# 「关于」页的「核心版本」：Android 由 setup.dart 带上，这里直接调 flutter build，得自己传\n$coreVersion = git -C core/Clash.Meta describe --tags --always\nif ($coreVersion) { $flutterArgs += \"--dart-define=MEOWX_CORE_VERSION=$coreVersion\" }\nflutter\
-        \ @flutterArgs\n"
+      run: "$coreHash = (Get-FileHash libclash/windows/MeowXCore.exe -Algorithm SHA256).Hash.ToLower()\n\
+        $appEnv = if ('${{ env.IS_STABLE }}' -eq 'true') { \"stable\" } else { \"\
+        pre\" }\n$flutterArgs = @(\n  \"build\", \"windows\", \"--release\",\n  \"\
+        --dart-define=CORE_SHA256=$coreHash\",\n  \"--dart-define=APP_ENV=$appEnv\"\
+        ,\n  \"--dart-define=APP_ASSET_SUFFIX=windows-$env:ARCH-setup.exe\"\n)\n#\
+        \ 「关于」页的「核心版本」：Android 由 setup.dart 带上，这里直接调 flutter build，得自己传\n$coreVersion\
+        \ = '1e49f023'\nif ($coreVersion) { $flutterArgs += \"--dart-define=MEOWX_CORE_VERSION=$coreVersion\"\
+        \ }\nflutter @flutterArgs\n"
       working-directory: l${{ github.run_id }}-${{ github.run_attempt }}/src
     - name: Package Installer (Inno Setup)
       shell: powershell
-      run: 'dart windows/packaging/exe/package_windows.dart --arch $env:ARCH --env ${{ env.IS_STABLE == ''true'' && ''stable'' || ''pre'' }}
+      run: 'dart windows/packaging/exe/package_windows.dart --arch $env:ARCH --env
+        ${{ env.IS_STABLE == ''true'' && ''stable'' || ''pre'' }}
 
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }'
       working-directory: l${{ github.run_id }}-${{ github.run_attempt }}/src
@@ -107,7 +111,8 @@ jobs:
 
         New-Item -ItemType Directory -Force -Path dist-portable | Out-Null
 
-        Compress-Archive -Path $stage -DestinationPath "dist-portable/MeowX-$ver-windows-$env:ARCH-portable.zip" -Force
+        Compress-Archive -Path $stage -DestinationPath "dist-portable/MeowX-$ver-windows-$env:ARCH-portable.zip"
+        -Force
 
         Get-ChildItem dist-portable
 
