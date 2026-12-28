@@ -21,6 +21,20 @@ index 5e262ce77c33514a3be019d511e303c8dd72bd9a..091791e7bb3f89e13991359d303ecf84
          minSdk = 26
          targetSdk = 36
          versionCode = flutter.versionCode
+diff --git a/android/app/proguard-rules.pro b/android/app/proguard-rules.pro
+index 6f6dc332440bf1803caaf3becd36b3c1c9f4e7d2..d9cb28587dc28e5208f26cce4680a69c5095efdd 100644
+--- a/android/app/proguard-rules.pro
++++ b/android/app/proguard-rules.pro
+@@ -1,2 +1,7 @@
+ 
+--keep class com.appshub.bettbox.models.**{ *; }
+\ No newline at end of file
++-keep class com.appshub.bettbox.models.**{ *; }
++
++# app_links 6.4.1 logs incoming intents, including subscription and login credentials.
++-assumenosideeffects class android.util.Log {
++    public static int d(java.lang.String, java.lang.String);
++}
 diff --git a/android/app/src/main/AndroidManifest.xml b/android/app/src/main/AndroidManifest.xml
 index 53d8dfdae76ba1ba57e05882cbce593ee89bac0b..3d671220fb0e0a5a66e5307430a9cf8743a5271b 100644
 --- a/android/app/src/main/AndroidManifest.xml
@@ -404,6 +418,28 @@ index 0000000000000000000000000000000000000000..a57b47ac22d658cd00f72ae6e80933f8
 +		}
 +	}
 +}
+diff --git a/lib/common/link.dart b/lib/common/link.dart
+index d997f8286a5a111239e3054320d9a96838745e91..96b8c6924b63b1d528bb8648e6f11c1783b8412d 100644
+--- a/lib/common/link.dart
++++ b/lib/common/link.dart
+@@ -52,7 +52,7 @@ class LinkManager {
+     }
+ 
+     subscription = _appLinks.uriLinkStream.listen((uri) {
+-      commonPrint.log('onAppLink: $uri');
++      commonPrint.log('onAppLink: ${uri.scheme}');
+       // MeowX：Linux 上是开着时点了深链，窗口可能收在托盘里，叫到前面（Windows 由 app_links 自己做）
+       if (system.isLinux) window?.show();
+       handle(uri);
+@@ -60,7 +60,7 @@ class LinkManager {
+     final launch = _launchLink;
+     _launchLink = null;
+     if (launch != null) {
+-      commonPrint.log('launchLink: $launch');
++      commonPrint.log('launchLink: ${launch.scheme}');
+       handle(launch);
+     }
+   }
 diff --git a/lib/enum/enum.dart b/lib/enum/enum.dart
 index 531c40f9d6f67693977346416dfa9487dbd1efa0..cb28ba08d51cd1bdc74ebe6f2aa91175b3178167 100644
 --- a/lib/enum/enum.dart
