@@ -389,19 +389,24 @@ class SubscriptionHttp {
     CancelToken cancel,
   ) async {
     // 带安装凭据的请求必须严格校验证书并逐跳检查目的地，旧原生直连会自行跟随重定向。
+    final target = Uri.parse(url);
     final identified = options.headers?.keys.any(isDeviceHeader) ?? false;
-    if (!identified && route == SubFetchRoute.direct && bypassDirect != null) {
+    final manual = isManualDeviceLink(target);
+    final guarded = identified || manual;
+    if (guarded && (!target.isScheme('https') || target.userInfo.isNotEmpty || (manual && identified))) {
+      throw const SubscriptionDeviceException('设备订阅地址或凭据冲突，已保留原配置。');
+    }
+    if (!guarded && route == SubFetchRoute.direct && bypassDirect != null) {
       final res = await bypassDirect!(url, options, connectTimeout);
       if (res != null) return res;
     }
-    final target = Uri.parse(url);
     final dio = Dio(BaseOptions(connectTimeout: connectTimeout, sendTimeout: sendTimeout, receiveTimeout: receiveTimeout));
     dio.httpClientAdapter = IOHttpClientAdapter(
       createHttpClient: () {
         final client = HttpClient(context: context)
           ..autoUncompress = false
           ..userAgent = userAgent();
-        if (identified) {
+        if (guarded) {
           client.badCertificateCallback = (_, _, _) => false;
         } else if (acceptBadCertificates) {
           client.badCertificateCallback = (_, _, _) => true;
@@ -419,7 +424,7 @@ class SubscriptionHttp {
       },
     );
     try {
-      if (!identified) return await dio.get<dynamic>(url, options: options, cancelToken: cancel);
+      if (!guarded) return await dio.get<dynamic>(url, options: options, cancelToken: cancel);
       return await getDeviceSubscription(target, (uri) async {
         try {
           final response = await dio.getUri<dynamic>(

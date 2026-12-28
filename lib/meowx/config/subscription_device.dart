@@ -13,6 +13,12 @@ String? _prefix(Uri uri) {
   return match == null ? null : uri.path.substring(0, match.start);
 }
 
+bool isManualDeviceLink(Uri uri) =>
+    uri.path.endsWith('/api/user/device-subscribe') ||
+    uri.queryParametersAll.keys.any(
+      (key) => key.toLowerCase() == 'device_token',
+    );
+
 /// 身份只属于登录过的主控源。外部订阅即使同名、带实时通道地址或形似主控路径也不可信。
 String? subscriptionDeviceOrigin(String url, String? panel) {
   final raw = panel?.trim() ?? '';
@@ -22,6 +28,9 @@ String? subscriptionDeviceOrigin(String url, String? panel) {
       !base.isScheme('https') ||
       base.host.isEmpty ||
       base.userInfo.isNotEmpty ||
+      base.hasQuery ||
+      base.hasFragment ||
+      raw.contains('\\') ||
       target == null ||
       !target.isScheme('https') ||
       target.host.isEmpty ||
@@ -31,11 +40,7 @@ String? subscriptionDeviceOrigin(String url, String? panel) {
       _prefix(target) != base.path.replaceFirst(RegExp(r'/+$'), '')) {
     return null;
   }
-  if (target.queryParametersAll.keys.any(
-    (k) => k.toLowerCase() == 'device_token',
-  )) {
-    return null;
-  }
+  if (isManualDeviceLink(target)) return null;
   if (RegExp(r'%(?:2f|5c)', caseSensitive: false).hasMatch(target.path)) {
     return null;
   }
@@ -64,6 +69,14 @@ class SubscriptionDevices {
   ) async {
     final clean = existing == null ? null : Map<String, String>.of(existing);
     clean?.removeWhere((k, _) => isDeviceHeader(k));
+    final target = Uri.tryParse(url);
+    if (target != null &&
+        isManualDeviceLink(target) &&
+        (!target.isScheme('https') ||
+            target.host.isEmpty ||
+            target.userInfo.isNotEmpty)) {
+      throw const SubscriptionDeviceException('设备专属订阅必须使用有效的 HTTPS 地址。');
+    }
     final origin = subscriptionDeviceOrigin(url, panel);
     if (origin == null ||
         !const {'android', 'windows', 'linux'}.contains(platform)) {
@@ -91,11 +104,15 @@ class SubscriptionDevices {
 bool isDeviceHeader(String key) => const {
   'x-meowx-device-key',
   'x-meowx-device-platform',
+  'x-meowx-device-id',
 }.contains(key.toLowerCase());
 
 /// 避免自动跳转把安装凭据交给第三方或设备专属链接。
 Uri deviceRedirect(Uri current, String? location) {
-  final next = location == null ? null : Uri.tryParse(location);
+  final next =
+      location == null || location.contains('\\') || isManualDeviceLink(current)
+      ? null
+      : Uri.tryParse(location);
   final prefix = _prefix(current);
   if (next != null && prefix != null) {
     final resolved = current.resolveUri(next);
