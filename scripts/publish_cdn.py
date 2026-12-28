@@ -11,8 +11,8 @@ R2 布局（公开地址同构）：meowx/<平台>/<文件名>，平台是 andro
 latest.json 里同名的三个条目由本脚本写；android / windows / linux 等是 Go 内核版（meowC）和别的端的，原样保留。
 App 的应用内更新只读自己的那一项（lib/common/request.dart checkForUpdate），文档站下载页读整份清单。
 
-顺序：先传包，再改清单（清单永远不会指向还没传完的包）；最后逐个校验公网地址的大小与 SHA-256。
-rclone 不能条件写，所以写清单前重读一次、写完再读回来核对别的平台条目没被同时改动。
+可以分平台发布。每次选中的桌面平台须备齐该平台的全部架构和包型，缺件时在上传前停止。
+必须与 Go、TV 等写同一清单的任务串行发布。此处 rclone 整份写回，重读和事后检查不能防止并发覆盖。
 
 依赖：rclone（远端与桶名见 ~/.config/meowx/publish.env 的 R2_REMOTE / R2_BUCKET）、gh。
 用法：
@@ -41,6 +41,11 @@ REPO = 'mmwx-group/meowX-android'
 _NAME = re.compile(r'^MeowX-Rust-(?P<version>[0-9][^-]*)-(?P<platform>android|windows|linux)-(?P<rest>.+)$')
 # 下载页按这个顺序排按钮：安装版在前
 KIND_ORDER = {'apk': 0, 'setup': 1, 'portable': 2, 'deb': 3, 'appimage': 4}
+# 与 build.yaml 的正式产物对应。只检查这次要替换的键，避免某个架构的任务被跳过后丢包。
+DESKTOP_REQUIRED = {
+    'windows-rust': {('amd64', 'setup'), ('amd64', 'portable')},
+    'linux-rust': {(arch, kind) for arch in ('amd64', 'arm64') for kind in ('deb', 'appimage')},
+}
 
 
 def classify(name: str) -> dict | None:
@@ -117,7 +122,7 @@ def download(run: str, staging: str, work: Path) -> list[Path]:
 
 def merge(doc: dict, entries: list[dict], build: str, now: str) -> dict:
     """把本次的平台条目并进清单；比线上旧的拒绝（避免在老提交上重发把所有人「更新」回旧版）。"""
-    platforms = doc.setdefault('platforms', {})
+    platforms = dict(doc.get('platforms') or {})
     fresh: dict[str, dict] = {}
     for e in entries:
         p = fresh.setdefault(e['platform'], {'version': e['version'], 'releasedAt': now, 'files': []})
@@ -125,12 +130,21 @@ def merge(doc: dict, entries: list[dict], build: str, now: str) -> dict:
             sys.exit(f"{e['platform']} 的包版本不一致：{p['version']} vs {e['version']}")
         p['files'].append({k: e[k] for k in ('kind', 'arch', 'name', 'url', 'size', 'sha256')})
     for key, p in fresh.items():
+        if key in DESKTOP_REQUIRED:
+            present = {(f['arch'], f['kind']) for f in p['files']}
+            missing = DESKTOP_REQUIRED[key] - present
+            if missing:
+                detail = '、'.join(f'{arch}/{kind}' for arch, kind in sorted(missing))
+                sys.exit(f'{key} 缺少 {detail}，请备齐该平台全部安装包后一起发布')
         prev = platforms.get(key) or {}
         if prev.get('version') and version_key(p['version']) < version_key(prev['version']):
             sys.exit(f"{key}：线上已是 {prev['version']}，不发更旧的 {p['version']}")
         # CDN 上的包按文件名缓存一年（immutable）：同版本同名而内容不同（比如拿分支上试跑的运行来发）会让各地缓存不一致，要升版本号
         if prev.get('version') == p['version']:
             online = {f['name']: f.get('sha256') for f in prev.get('files', [])}
+            removed = online.keys() - {f['name'] for f in p['files']}
+            if removed:
+                sys.exit(f"{key}：本次会移除同版本已发布的包（{'、'.join(sorted(removed))}），停止发布")
             changed = [f['name'] for f in p['files'] if online.get(f['name']) not in (None, f['sha256'])]
             if changed:
                 sys.exit(f"{key}：线上 {p['version']} 已有同名而内容不同的包（{'、'.join(changed)}），改了内容要升版本号")
@@ -138,8 +152,7 @@ def merge(doc: dict, entries: list[dict], build: str, now: str) -> dict:
             p['build'] = build
         p['files'].sort(key=lambda f: (KIND_ORDER.get(f['kind'], 9), f['arch']))
         platforms[key] = {k: p[k] for k in ('version', 'build', 'releasedAt', 'files') if k in p}
-    doc['updatedAt'] = now
-    return doc
+    return {**doc, 'platforms': platforms, 'updatedAt': now}
 
 
 def main() -> None:
