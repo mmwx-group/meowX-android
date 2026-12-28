@@ -1,0 +1,358 @@
+diff --git a/src/akile.rs b/src/akile.rs
+index e617b0839fc9ffdf5af1d03c32975be95f1e3c63..be3070e2bd50eebad67c58e7fe794993c9ed844f 100644
+--- a/src/akile.rs
++++ b/src/akile.rs
+@@ -41,7 +41,7 @@ fn public(s: &str) -> Option<Ipv4Addr> {
+         Some(ip)
+     }
+ }
+-async fn exit_ip(endpoints: &[&str]) -> Option<Ipv4Addr> {
++pub(crate) async fn exit_ip(endpoints: &[&str]) -> Option<Ipv4Addr> {
+     let probes = stream::iter(endpoints.iter().enumerate())
+         .map(|(i, raw)| async move {
+             let url = Url::parse(raw).ok()?;
+diff --git a/src/config.rs b/src/config.rs
+index 11400b51b2819665b831e40242f359548d698095..90df464ba01d300323375d4b2f080c85c7df40aa 100644
+--- a/src/config.rs
++++ b/src/config.rs
+@@ -1061,6 +1061,7 @@ impl Config {
+                 return Err(invalid("reserved or duplicate proxy name"));
+             }
+         }
++        let mut groups = crate::group_health::Groups::new(raw)?;
+         let mut selected = HashMap::new();
+         for group in &doc.groups {
+             if !matches!(
+@@ -1073,12 +1074,8 @@ impl Config {
+             {
+                 return Err(invalid("invalid, unsupported or duplicate proxy group"));
+             }
+-            let member = doc
+-                .selected
+-                .get(&group.name)
+-                .filter(|name| group.proxies.contains(name))
+-                .unwrap_or(&group.proxies[0]);
+-            selected.insert(group.name.as_str(), member.as_str());
++            let member = groups.fixed_member(&group.name).unwrap_or(&group.proxies[0]);
++            selected.insert(group.name.as_str(), member);
+         }
+         for group in &doc.groups {
+             if group
+@@ -1131,7 +1128,6 @@ impl Config {
+             }
+         }
+         let fingerprints = node_fingerprints(raw, &proxies);
+-        let mut groups = crate::group_health::Groups::new(raw)?;
+         groups.build_relays(raw, &targets, &mut proxies, &doc.tls.roots)?;
+         let mut compiler = Compiler {
+             tables: &doc.sub_rules,
+diff --git a/src/control.rs b/src/control.rs
+index d2740e91d4ce2d685945495810af22bddacc45a3..d5b8dcd913e3da5f2ee726ad223866d46c3d9727 100644
+--- a/src/control.rs
++++ b/src/control.rs
+@@ -724,6 +724,9 @@ pub(crate) fn dispatch(m: &str, data: &V) -> io::Result<V> {
+             RT.block_on(crate::panel::probe(&arg)).unwrap_or_else(|e| json!({"error":e.to_string()})),
+         ));
+     }
++    if m == "meowMkcloud" {
++        return Ok(text(RT.block_on(crate::mkcloud::action(&arg))));
++    }
+     if m == "meowAkile" {
+         return Ok(text(RT.block_on(crate::akile::action(&arg))?));
+     }
+diff --git a/src/group_health.rs b/src/group_health.rs
+index 09aacb0165680a99ba81cfc43799b200321924e4..bc879cf5b0aad3ee6642d64841af308ca464898e 100644
+--- a/src/group_health.rs
++++ b/src/group_health.rs
+@@ -105,9 +105,17 @@ impl Groups {
+             // 保存的选择不是组里的成员（订阅更新后节点改了名、被去掉）时按没手选算。pick 本来就只认成员，
+             // 但别处看的是「有没有手选」：残留的旧名会让这个组跳过链路探测（probe_spec）、不按路径换节点（dialer），
+             // load-balance / smart 也不沿用自己挑好的（selected）
++            // select 的默认值只在手选失效时生效。按展开后的成员校验，不复活被过滤的节点。
++            let default = if g["type"] == "select" {
++                g["default-selected"].as_str()
++            } else {
++                None
++            };
+             let fixed = raw["selected-map"][&name]
+                 .as_str()
+-                .filter(|n| !n.is_empty() && members.iter().any(|m| m == n))
++                .into_iter()
++                .chain(default)
++                .find(|n| !n.is_empty() && members.iter().any(|m| m == n))
+                 .map(str::to_string);
+             let key = format!(
+                 "{}:{}:{}",
+@@ -249,6 +257,10 @@ impl Groups {
+         self.relays = steps;
+         Ok(())
+     }
++    /// 编译中转引用时与运行时使用同一个有效选择，避免校验了另一条链路。
++    pub(crate) fn fixed_member(&self, name: &str) -> Option<&str> {
++        self.groups.get(name)?.fixed.as_deref()
++    }
+     pub fn active(&self) -> bool {
+         self.groups.values().any(Group::dynamic)
+     }
+diff --git a/src/lib.rs b/src/lib.rs
+index 4b73bdbdf3ab592a620dc369c7ccf4c4ad070383..d071580eae7fb151197bbdf791627c739aa90016 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -1,4 +1,5 @@
+ mod akile;
++mod mkcloud;
+ #[cfg(target_os = "android")]
+ mod android;
+ mod anytls;
+diff --git a/src/mkcloud.rs b/src/mkcloud.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..502815c4758578207bf778ed16b6858a17653b01
+--- /dev/null
++++ b/src/mkcloud.rs
+@@ -0,0 +1,177 @@
++//! Device-only Mkcloud whitelist. Never follow a user-provided endpoint or a redirect.
++use crate::{akile::exit_ip, firewall::request};
++use http::Method;
++use serde_json::{json, Value};
++use std::{net::Ipv4Addr, time::Duration};
++use url::Url;
++
++const BASE: &str = "https://www.mkcloud.net/index.php";
++const EXITS: &[&str] = &["https://api4.ipify.org/", "https://ipv4.icanhazip.com/"];
++
++pub(crate) async fn action(input: &Value) -> Value {
++    run(input, BASE, EXITS)
++        .await
++        .unwrap_or_else(|error| json!({"ok":false, "error":error}))
++}
++
++async fn run(input: &Value, base: &str, exits: &[&str]) -> Result<Value, &'static str> {
++    let id = input["hosting_id"].as_str().unwrap_or("").trim();
++    let key = input["key"].as_str().unwrap_or("").trim();
++    if id.len() > 18 || !id.bytes().all(|v| v.is_ascii_digit()) || !id.bytes().any(|v| v != b'0') {
++        return Err("请填写有效的产品 hosting_id");
++    }
++    if !key.starts_with("pwl_")
++        || !(12..=260).contains(&key.len())
++        || !key
++            .bytes()
++            .all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_')
++    {
++        return Err("请填写有效的 Mkcloud API Key");
++    }
++    let ip = exit_ip(exits)
++        .await
++        .filter(|ip| {
++            !ip.is_documentation() && !matches!(ip.octets(), [192, 0, 0, _] | [192, 88, 99, _])
++        })
++        .ok_or("无法获取直连公网 IPv4")?;
++    if input["skip_ip"].as_str() == Some(ip.to_string().as_str()) {
++        return Ok(json!({"ok":true,"ip":ip,"skipped":true}));
++    }
++    let endpoint = Url::parse(&format!("{base}?m=provincewhitelist&hosting_id={id}"))
++        .map_err(|_| "地址无效")?;
++    let payload = json!({"api":1,"api_action":"add_whitelist","ip":ip});
++    let (status, body) = request(
++        &endpoint,
++        Method::POST,
++        &[("X-API-Key", key), ("Content-Type", "application/json")],
++        payload.to_string().into_bytes(),
++        false,
++        65536,
++        Duration::from_secs(12),
++    )
++    .await
++    .map_err(|_| "无法直连 Mkcloud")?;
++    parse_reply(status, &body, ip)
++}
++
++// Response messages can echo credentials. Only expose a validated previous CIDR.
++fn parse_reply(status: u16, body: &[u8], ip: Ipv4Addr) -> Result<Value, &'static str> {
++    match status {
++        200 => (),
++        401 | 403 => return Err("请检查 API Key 和产品编号"),
++        429 => return Err("请求过于频繁，请稍后重试"),
++        _ => return Err("Mkcloud 请求失败"),
++    }
++    let reply: Value = serde_json::from_slice(body).map_err(|_| "Mkcloud 响应无效")?;
++    if reply["code"] != 0 && reply["code"] != "0" {
++        return Err("添加失败，请检查产品编号、API 开关和密钥");
++    }
++    let removed = reply["removed_ip"]
++        .as_str()
++        .or_else(|| reply["data"]["removed_ip"].as_str())
++        .filter(|v| {
++            let (addr, mask) = v.split_once('/').unwrap_or((v, "32"));
++            addr.parse::<Ipv4Addr>().is_ok() && mask.parse::<u8>().is_ok_and(|prefix| prefix <= 32)
++        });
++    Ok(json!({"ok":true,"ip":ip,"removed_ip":removed}))
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use tokio::{
++        io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
++        net::TcpListener,
++    };
++
++    #[tokio::test]
++    async fn mkcloud_only_talks_to_product_with_key() {
++        let mock = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
++        let base = format!("http://{}", mock.local_addr().unwrap());
++        let worker = tokio::spawn(async move {
++            for step in 0..2 {
++                let mut input = BufReader::new(mock.accept().await.unwrap().0);
++                let mut line = String::new();
++                input.read_line(&mut line).await.unwrap();
++                let mut len = 0;
++                let mut headers = String::new();
++                loop {
++                    let mut h = String::new();
++                    input.read_line(&mut h).await.unwrap();
++                    if h.trim().is_empty() {
++                        break;
++                    }
++                    let h = h.to_ascii_lowercase();
++                    if let Some(n) = h.strip_prefix("content-length:") {
++                        len = n.trim().parse::<usize>().unwrap();
++                    }
++                    headers.push_str(&h);
++                }
++                let response = if step == 0 {
++                    assert!(line.starts_with("GET /exit "));
++                    assert!(!headers.contains("api-key"));
++                    "8.8.8.8"
++                } else {
++                    assert!(line.starts_with("POST /index.php?m=provincewhitelist&hosting_id=123 "));
++                    assert!(headers.contains("x-api-key: pwl_test1234"));
++                    let mut b = vec![0; len];
++                    input.read_exact(&mut b).await.unwrap();
++                    assert_eq!(
++                        serde_json::from_slice::<Value>(&b).unwrap(),
++                        json!({"api":1,"api_action":"add_whitelist","ip":"8.8.8.8"})
++                    );
++                    r#"{"code":0,"data":{"removed_ip":"1.1.1.1/32"}}"#
++                };
++                input
++                    .into_inner()
++                    .write_all(
++                        format!(
++                            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
++                            response.len(),
++                            response
++                        )
++                        .as_bytes(),
++                    )
++                    .await
++                    .unwrap();
++            }
++        });
++        let reply = run(
++            &json!({"hosting_id":"123","key":"pwl_test1234"}),
++            &format!("{base}/index.php"),
++            &[&format!("{base}/exit")],
++        )
++        .await
++        .unwrap();
++        assert_eq!(
++            reply,
++            json!({"ok":true,"ip":"8.8.8.8","removed_ip":"1.1.1.1/32"})
++        );
++        worker.await.unwrap();
++    }
++
++    #[tokio::test]
++    async fn mkcloud_rejects_bad_input_redirects_and_untrusted_bodies() {
++        for (id, key) in [
++            ("2&x=9", "pwl_test1234"),
++            ("0", "pwl_test1234"),
++            ("1", "pwl_test1234\r\nHeader: bad"),
++        ] {
++            assert_eq!(
++                action(&json!({"hosting_id":id,"key":key})).await["ok"],
++                false
++            );
++        }
++        let ip = Ipv4Addr::new(8, 8, 8, 8);
++        for (status, body) in [
++            (302, "{\"code\":0}"),
++            (401, "{}"),
++            (200, "{}"),
++            (200, "{\"code\":1,\"msg\":\"pwl_test1234\"}"),
++        ] {
++            assert!(!parse_reply(status, body.as_bytes(), ip)
++                .unwrap_err()
++                .contains("pwl_"));
++        }
++    }
++}
+diff --git a/src/profile_fields.rs b/src/profile_fields.rs
+index d9f0f314d826744e82980a798cd726da2aece6bf..d7296e968afe39fb77519b1cf00ac4dac1adcf26 100644
+--- a/src/profile_fields.rs
++++ b/src/profile_fields.rs
+@@ -4,7 +4,7 @@ struct Section(&'static str, &'static str);
+ const TOP: Section = Section("顶层", "name traffic-ledger mode proxies proxy-groups proxy-providers rule-providers rules sub-rules priority-rules hosts dns tun sniffer ipv6 tls authentication skip-auth-prefixes lan-allowed-ips lan-disallowed-ips allow-lan bind-address mixed-port port socks-port redir-port tproxy-port log-level profile geodata-mode geodata-loader geox-url geo-auto-update geo-update-interval find-process-mode global-client-fingerprint global-ua unified-delay keep-alive-interval keep-alive-idle disable-keep-alive tcp-concurrent interface-name routing-mark external-controller external-controller-cors external-ui external-ui-url external-ui-name secret listeners ntp experimental global-allow-insecure selected-map android-dns-port disabled-nodes direct-nodes");
+ const DNS: Section = Section("dns","enable ipv6 listen use-hosts use-system-hosts default-nameserver nameserver fallback fallback-filter fallback-lazy-query nameserver-policy proxy-server-nameserver direct-nameserver enhanced-mode fake-ip-range fake-ip-range6 fake-ip-filter fake-ip-filter-mode prefer-h3 respect-rules response-rules cache-algorithm cache-max-size ipv6-timeout direct-nameserver-follow-policy proxy-server-nameserver-policy");
+ const TUN: Section = Section("tun","enable device stack mtu auto-route auto-detect-interface strict-route dns-hijack route-address route-exclude-address route-address-set route-exclude-address-set inet4-route-address inet6-route-address inet4-address inet6-address include-interface exclude-interface include-package exclude-package include-uid exclude-uid gso gso-max-size udp-timeout auto-redirect endpoint-independent-nat disable-icmp-forwarding");
+-const GROUP: Section = Section("proxy-groups","name type proxies use url interval timeout tolerance lazy expected-status disable-udp filter exclude-filter exclude-type include-all include-all-proxies include-all-providers strategy interrupt-exist-connections icon hidden policy-priority max-failed-times uselightgbm collectdata sample-rate external-controller");
++const GROUP: Section = Section("proxy-groups","name type proxies default-selected use url interval timeout tolerance lazy expected-status disable-udp filter exclude-filter exclude-type include-all include-all-proxies include-all-providers strategy interrupt-exist-connections icon hidden policy-priority max-failed-times uselightgbm collectdata sample-rate external-controller");
+ const PROVIDER: Section = Section("proxy-providers","type url path payload interval header proxy size-limit filter exclude-filter exclude-type override health-check format");
+ const RULE: Section = Section(
+     "rule-providers",
+diff --git a/src/yaml_tests.rs b/src/yaml_tests.rs
+index 6259b341ec037bb1d88f7148e3b8234959d7af55..5296f0eab83e11a77c6028b1ceaa45e8e9cbf61a 100644
+--- a/src/yaml_tests.rs
++++ b/src/yaml_tests.rs
+@@ -16,6 +16,51 @@ fn route(cfg: &Config, host: &str) -> Target {
+     )
+ }
+ 
++#[test]
++fn selector_default_survives_import_and_obeys_saved_members() {
++    let mut doc = json!({
++        "proxy-groups":[{"name":"G","type":"select","proxies":["DIRECT","REJECT"],
++                         "default-selected":"REJECT"}],
++        "rules":["MATCH,G"]
++    });
++    let warnings = dispatch(
++        "validateConfig",
++        &json!({"data":doc.to_string(),"with-warnings":true}),
++    )
++    .unwrap();
++    assert_eq!(warnings, "[]");
++    for (saved, default, expected) in [
++        (json!({}), "REJECT", Target::Reject),
++        (json!({"G":"old"}), "REJECT", Target::Reject),
++        (json!({"G":"DIRECT"}), "REJECT", Target::Direct),
++        (json!({"G":"old"}), "gone", Target::Direct),
++    ] {
++        doc["proxy-groups"][0]["default-selected"] = json!(default);
++        let cfg = compile(&doc, &saved).unwrap();
++        let mut raw = doc.clone();
++        raw["selected-map"] = saved;
++        let tun = Config::parse(raw.to_string().as_bytes()).unwrap();
++        for cfg in [&cfg, &tun] {
++            assert!(cfg.target("G") == Some(expected));
++            assert!(route(cfg, "test.invalid") == expected);
++        }
++    }
++}
++
++#[test]
++fn selector_default_is_checked_for_dialer_cycles() {
++    let mut doc = json!({
++        "proxies":[{"name":"exit","type":"socks5","server":"test.invalid",
++                    "port":1080,"dialer-proxy":"G"}],
++        "proxy-groups":[{"name":"G","type":"select","default-selected":"exit",
++                         "proxies":["DIRECT","exit"]}]
++    });
++    let err = compile(&doc, &json!({})).err().expect("cycle was accepted");
++    assert!(err.to_string().contains("cyclic"));
++    doc["proxy-groups"][0]["default-selected"] = json!("DIRECT");
++    assert!(compile(&doc, &json!({})).is_ok());
++}
++
+ #[test]
+ fn group_merge_and_list_and_scalar_aliases_survive_export() {
+     let raw = fixture("groups.yaml");
