@@ -11,13 +11,6 @@ import 'dart:io';
 
 import 'package:flutter_qjs/flutter_qjs.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_tools/src/base/io.dart';
-import 'package:flutter_tools/src/base/logger.dart';
-import 'package:flutter_tools/src/base/terminal.dart';
-import 'package:flutter_tools/src/base/platform.dart';
-import 'package:flutter_tools/src/windows/visual_studio.dart';
-import 'package:file/local.dart';
-import 'package:process/process.dart';
 
 dynamic myFunction(String args, {thisVal}) {
   return [thisVal, args];
@@ -73,38 +66,46 @@ Future testEvaluate(qjs) async {
   expect(await promises[1], 'resolve', reason: 'promise object resolve');
 }
 
+// Visual Studio bundles CMake but does not always put it on PATH.
+String _cmakePath() {
+  final programFiles = Platform.environment['ProgramFiles(x86)'];
+  if (Platform.isWindows && programFiles != null) {
+    final vswhere = File(
+      '$programFiles\\Microsoft Visual Studio\\Installer\\vswhere.exe',
+    );
+    if (vswhere.existsSync()) {
+      final result = Process.runSync(
+          vswhere.path,
+          [
+            '-latest',
+            '-products',
+            '*',
+            '-requires',
+            'Microsoft.VisualStudio.Component.VC.CMake.Project',
+            '-utf8',
+            '-find',
+            r'Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe',
+          ],
+          stdoutEncoding: utf8);
+      final path = (result.stdout as String).trim();
+      if (result.exitCode == 0 && path.isNotEmpty && File(path).existsSync()) {
+        return path;
+      }
+    }
+  }
+  return 'cmake';
+}
+
 void main() async {
   test('make', () async {
-    const platform = LocalPlatform();
-    final utf8Encoding = Encoding.getByName('utf-8');
-    String cmakePath = 'cmake';
-    if (platform.isWindows) {
-      final stdio = Stdio();
-      final vs = VisualStudio(
-          fileSystem: const LocalFileSystem(),
-          processManager: const LocalProcessManager(),
-          platform: platform,
-          logger: StdoutLogger(
-            terminal: AnsiTerminal(
-              stdio: stdio,
-              platform: platform,
-            ),
-            stdio: stdio,
-            outputPreferences: OutputPreferences(
-              wrapText: stdio.hasTerminal,
-              showColor: platform.stdoutSupportsAnsi,
-              stdio: stdio,
-            ),
-          ));
-      cmakePath = vs.cmakePath!;
-    }
+    final cmakePath = _cmakePath();
     final buildDir = './build';
     var result = Process.runSync(
       cmakePath,
       ['-S', './', '-B', buildDir],
       workingDirectory: 'test',
-      stdoutEncoding: utf8Encoding,
-      stderrEncoding: utf8Encoding,
+      stdoutEncoding: utf8,
+      stderrEncoding: utf8,
     );
     stdout.write(result.stdout);
     stderr.write(result.stderr);
@@ -114,8 +115,8 @@ void main() async {
       cmakePath,
       ['--build', buildDir, '--verbose'],
       workingDirectory: 'test',
-      stdoutEncoding: utf8Encoding,
-      stderrEncoding: utf8Encoding,
+      stdoutEncoding: utf8,
+      stderrEncoding: utf8,
     );
     stdout.write(result.stdout);
     stderr.write(result.stderr);
@@ -191,7 +192,7 @@ void main() async {
       localVar = args..dup();
       return args.invoke([]);
     });
-    await setToGlobal.invoke(["test", func..dup()]);
+    await setToGlobal.invoke(['test', func..dup()]);
     func.free();
     setToGlobal.free();
     final testFuncRet = await qjs.evaluate('test(()=>"ret")', name: '<eval>');
