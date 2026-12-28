@@ -5,10 +5,8 @@ name: Private Mihomo desktop tests 1229
       platform:
         type: choice
         options:
-        - all
         - windows
-        - linux
-        default: all
+        default: windows
 permissions:
   contents: read
 env:
@@ -20,7 +18,10 @@ env:
 jobs:
   windows:
     if: inputs.platform == 'all' || inputs.platform == 'windows'
-    runs-on: windows-2022
+    runs-on:
+    - self-hosted
+    - Windows
+    - meowx-win
     timeout-minutes: 120
     permissions:
       contents: read
@@ -32,57 +33,44 @@ jobs:
       with:
         fetch-depth: 1
         persist-credentials: false
-        path: qa
+        path: l${{ github.run_id }}-${{ github.run_attempt }}/qa
     - name: Checkout pinned client
       uses: actions/checkout@v6
       with:
         fetch-depth: 1
         persist-credentials: false
-        path: src
+        path: l${{ github.run_id }}-${{ github.run_attempt }}/src
         repository: mmwx-group/meowC
         ref: 564b11cdf4aead240a1d92125c9a15d85c98bb3a
         submodules: true
     - name: Verify exact test client
-      shell: pwsh
-      run: python ../qa/.github/feedback/check.py
-      working-directory: src
-    - name: Setup Rust (helper service)
-      uses: dtolnay/rust-toolchain@stable
-      with:
-        targets: x86_64-pc-windows-msvc
-    - name: Enable Git long paths
-      run: git config --global core.longpaths true
-      working-directory: src
-    - name: Setup Golang
-      uses: actions/setup-go@v6
-      with:
-        go-version: ${{ env.GO_VERSION }}
-        cache: false
-    - name: Ensure unzip
-      shell: bash
-      run: "if ! command -v unzip >/dev/null 2>&1; then\n  choco install unzip -y --no-progress\n  hash -r\nfi\nunzip -v | head -1\n"
-      working-directory: src
-    - name: Setup Flutter
-      uses: subosito/flutter-action@v2
-      with:
-        channel: stable
-        flutter-version: ${{ env.FLUTTER_VERSION }}
-        cache: true
-        cache-key: flutter-windows-${{ hashFiles('**/pubspec.lock') }}
+      shell: powershell
+      run: 'if (Get-Command python -ErrorAction SilentlyContinue) { python ../qa/.github/feedback/check.py } else { py -3 ../qa/.github/feedback/check.py }
+
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+        '
+      working-directory: l${{ github.run_id }}-${{ github.run_attempt }}/src
     - name: Build Core
-      shell: bash
+      shell: powershell
       run: 'flutter pub get
+
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
         dart run build_runner build -d
 
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
         flutter test --no-pub test/meowx/mkcloud_test.dart test/meowx/net/subscription_device_test.dart
 
-        dart setup.dart windows --arch ${ARCH} --out core-only
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-        '
-      working-directory: src
+        dart setup.dart windows --arch $env:ARCH --out core-only
+
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }'
+      working-directory: l${{ github.run_id }}-${{ github.run_attempt }}/src
     - name: Build HelperService
-      shell: pwsh
+      shell: powershell
       run: '$coreHash = (Get-FileHash libclash/windows/MeowXCore.exe -Algorithm SHA256).Hash.ToLower()
 
         Write-Host "Core SHA256 (TOKEN for Helper): $coreHash"
@@ -90,21 +78,21 @@ jobs:
         dart setup.dart windows --arch $env:ARCH --out helper --core-hash $coreHash
 
         '
-      working-directory: src
+      working-directory: l${{ github.run_id }}-${{ github.run_attempt }}/src
     - name: Build MeowX (Windows)
-      shell: pwsh
+      shell: powershell
       run: "$coreHash = (Get-FileHash libclash/windows/MeowXCore.exe -Algorithm SHA256).Hash.ToLower()\n$appEnv = if ('${{ env.IS_STABLE }}' -eq 'true') { \"stable\" } else { \"pre\" }\n$flutterArgs = @(\n  \"build\", \"windows\", \"--release\",\n  \"--dart-define=CORE_SHA256=$coreHash\",\n  \"--dart-define=APP_ENV=$appEnv\"\
         ,\n  \"--dart-define=APP_ASSET_SUFFIX=windows-$env:ARCH-setup.exe\"\n)\n# 「关于」页的「核心版本」：Android 由 setup.dart 带上，这里直接调 flutter build，得自己传\n$coreVersion = git -C core/Clash.Meta describe --tags --always\nif ($coreVersion) { $flutterArgs += \"--dart-define=MEOWX_CORE_VERSION=$coreVersion\" }\nflutter\
         \ @flutterArgs\n"
-      working-directory: src
+      working-directory: l${{ github.run_id }}-${{ github.run_attempt }}/src
     - name: Package Installer (Inno Setup)
-      shell: bash
-      run: 'dart windows/packaging/exe/package_windows.dart --arch ${ARCH} --env ${{ env.IS_STABLE == ''true'' && ''stable'' || ''pre'' }}
+      shell: powershell
+      run: 'dart windows/packaging/exe/package_windows.dart --arch $env:ARCH --env ${{ env.IS_STABLE == ''true'' && ''stable'' || ''pre'' }}
 
-        '
-      working-directory: src
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }'
+      working-directory: l${{ github.run_id }}-${{ github.run_attempt }}/src
     - name: Package Portable (zip)
-      shell: pwsh
+      shell: powershell
       run: '$ver = (Select-String -Path pubspec.yaml -Pattern ''^version:\s*([^+\s]+)'').Matches[0].Groups[1].Value
 
         $src = "build/windows/x64/runner/Release"
@@ -124,130 +112,14 @@ jobs:
         Get-ChildItem dist-portable
 
         '
-      working-directory: src
+      working-directory: l${{ github.run_id }}-${{ github.run_attempt }}/src
     - name: Private desktop test packages
       uses: actions/upload-artifact@v7
       with:
         name: meowc-windows-${{ env.ARCH }}-1229
-        path: 'src/dist/*
+        path: 'l${{ github.run_id }}-${{ github.run_attempt }}/src/dist/*
 
-          src/dist-portable/*'
-        retention-days: 3
-        if-no-files-found: error
-        compression-level: 0
-  linux:
-    if: inputs.platform == 'all' || inputs.platform == 'linux'
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 90
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-        - arch: amd64
-          runner: ubuntu-22.04
-        - arch: arm64
-          runner: ubuntu-22.04-arm
-    env:
-      ARCH: ${{ matrix.arch }}
-    steps:
-    - name: Private test inputs
-      uses: actions/checkout@v6
-      with:
-        fetch-depth: 1
-        persist-credentials: false
-        path: qa
-    - name: Checkout pinned client
-      uses: actions/checkout@v6
-      with:
-        fetch-depth: 1
-        persist-credentials: false
-        path: src
-        repository: mmwx-group/meowC
-        ref: 564b11cdf4aead240a1d92125c9a15d85c98bb3a
-        submodules: true
-    - name: Verify exact test client
-      shell: bash
-      run: python3 ../qa/.github/feedback/check.py
-      working-directory: src
-    - name: Install Build Dependencies
-      run: "sudo apt-get update\nsudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev \\\n  libayatana-appindicator3-dev libkeybinder-3.0-dev libfuse2 file\n"
-      working-directory: src
-    - name: Setup Rust (for code_forge / cargokit)
-      uses: dtolnay/rust-toolchain@stable
-    - name: Setup Golang
-      uses: actions/setup-go@v6
-      with:
-        go-version: ${{ env.GO_VERSION }}
-        cache: false
-    - name: Setup Flutter (amd64)
-      if: matrix.arch == 'amd64'
-      uses: subosito/flutter-action@v2
-      with:
-        channel: stable
-        flutter-version: ${{ env.FLUTTER_VERSION }}
-        cache: true
-        cache-key: flutter-linux-${{ hashFiles('**/pubspec.lock') }}
-    - name: Setup Flutter (arm64)
-      if: matrix.arch == 'arm64'
-      run: 'git clone --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
-
-        echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
-
-        "$RUNNER_TEMP/flutter/bin/flutter" --version
-
-        '
-      working-directory: src
-    - name: Setup appimagetool
-      run: 'case "$ARCH" in amd64) a=x86_64 ;; arm64) a=aarch64 ;; esac
-
-        curl -fsSL --retry 3 -o appimagetool "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-$a.AppImage"
-
-        chmod +x appimagetool
-
-        sudo mv appimagetool /usr/local/bin/
-
-        '
-      working-directory: src
-    - name: Build Core
-      run: 'flutter config --enable-linux-desktop
-
-        flutter pub get
-
-        dart run build_runner build -d
-
-        flutter test --no-pub test/meowx/mkcloud_test.dart test/meowx/net/subscription_device_test.dart
-
-        dart setup.dart linux --arch ${ARCH} --out core-only
-
-        '
-      working-directory: src
-    - name: Build MeowX (Linux)
-      run: 'app_env=${{ env.IS_STABLE == ''true'' && ''stable'' || ''pre'' }}
-
-        args=(--release "--dart-define=APP_ENV=$app_env" "--dart-define=APP_ASSET_SUFFIX=linux-${ARCH}.deb")
-
-        flutter build linux --dart-define=MEOWX_CORE_VERSION=1e5c63e "${args[@]}"
-
-        '
-      working-directory: src
-    - name: Package (deb + AppImage)
-      run: 'bash linux/packaging/package_linux.sh ${ARCH}
-
-        ls -la dist
-
-        echo "DEB=$(ls dist/*.deb)" >> "$GITHUB_ENV"
-
-        echo "APPIMAGE=$(ls dist/*.AppImage)" >> "$GITHUB_ENV"
-
-        '
-      working-directory: src
-    - name: Private desktop test packages
-      uses: actions/upload-artifact@v7
-      with:
-        name: meowc-linux-${{ env.ARCH }}-1229
-        path: src/dist/*
+          l${{ github.run_id }}-${{ github.run_attempt }}/src/dist-portable/*'
         retention-days: 3
         if-no-files-found: error
         compression-level: 0
