@@ -42,7 +42,10 @@ mixin ClashInterface {
   // MeowX：返回核心的原始回包（整个信封的 JSON 字符串），由 getProxiesGroups 交给 worker isolate 去解。
   FutureOr<String> getProxies();
 
-  FutureOr<String> changeProxy(ChangeProxyParams changeProxyParams);
+  FutureOr<String> changeProxy(
+    ChangeProxyParams changeProxyParams, {
+    bool closePrevious = false,
+  });
 
   Future<bool> startListener();
 
@@ -393,10 +396,16 @@ abstract class ClashHandlerInterface with ClashInterface {
   }
 
   @override
-  FutureOr<String> changeProxy(ChangeProxyParams changeProxyParams) {
+  FutureOr<String> changeProxy(
+    ChangeProxyParams changeProxyParams, {
+    bool closePrevious = false,
+  }) {
     return invoke<String>(
       method: ActionMethod.changeProxy,
-      data: json.encode(changeProxyParams),
+      data: json.encode({
+        ...changeProxyParams.toJson(),
+        if (closePrevious) 'close-previous': true,
+      }),
     );
   }
 

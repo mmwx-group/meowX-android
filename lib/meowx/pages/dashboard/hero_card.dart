@@ -32,7 +32,13 @@ class HomeHeroCard extends ConsumerWidget {
     final hasProfile = ref.watch(hasProfileProvider);
     final on = phase == ConnPhase.on;
     final fg = cs.onSurface;
+    // Windows 上内核可以只提供本地代理，即使 TUN 开启失败也仍在运行。
+    final windows = Theme.of(context).platform == TargetPlatform.windows;
+    final tunWarning = on && windows && ref.watch(tunHintProvider).$2;
+    final manualOnly = on && windows && (tunWarning || !ref.watch(tunEnabledProvider)) && !ref.watch(systemProxyEnabledProvider);
     final (hint, dot, status) = switch (phase) {
+      ConnPhase.on when tunWarning => ('虚拟网卡未生效', x.warn, manualOnly ? '内核运行中' : S.connected),
+      ConnPhase.on when manualOnly => ('仅手动代理', cs.onSurfaceVariant, '内核运行中'),
       // 用语同 iOS（2026-11-18）：已连接「X模式 · 保护中」、未连接「已就绪 / 未配置」
       ConnPhase.on => ('${modeLabel(mode)}模式 · 保护中', x.ok, S.connected),
       ConnPhase.connecting => ('${modeLabel(mode)}模式 · 正在启动', x.warn, S.connecting),
