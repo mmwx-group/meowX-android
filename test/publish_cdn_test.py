@@ -103,6 +103,21 @@ class ConditionalPublishTest(unittest.TestCase):
             cdn.update_manifest(self.store, WINDOWS, '72')
         self.assertEqual([c.args[0] for c in self.conn.request.call_args_list], ['GET', 'PUT', 'GET'])
 
+    def test_readback_accepts_only_confirmed_other_channel_updates(self):
+        mine = {'windows-rust'}
+        sent = {'windows-rust': {'build': '72'}, 'android-tv': {'build': '199'}}
+        fresh = {**sent, 'android-tv': {'build': '200'}}
+        self.conn.getresponse.return_value = response(200, {'platforms': fresh}, '"latest"')
+        for live, changes in [
+            (fresh, []),
+            ({**sent, 'android-tv': {'build': '198'}}, ['android-tv']),
+            ({'windows-rust': sent['windows-rust']}, ['android-tv']),
+            ({**sent, 'windows-rust': {'build': '71'}}, ['windows-rust']),
+        ]:
+            with self.subTest(live=live):
+                self.assertEqual(cdn.unexpected_changes(self.store, sent, live, mine), changes)
+        self.assertEqual([c.args[0] for c in self.conn.request.call_args_list], ['GET', 'GET'])
+
     def test_conflict_limit_does_not_repeat_upload_or_clean_staging(self):
         self.conn.getresponse.side_effect = [response(200, {}, '"before"')] + [
             item for i in range(6) for item in (response(200, {}, f'"rev-{i}"'), response(412))

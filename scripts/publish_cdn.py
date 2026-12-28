@@ -219,6 +219,17 @@ def update_manifest(r2: R2, entries: list[dict], build: str) -> dict:
     sys.exit(f'{MANIFEST_KEY} 连续 {MANIFEST_ATTEMPTS} 次条件写冲突，停止发布并保留暂存')
 
 
+def unexpected_changes(r2: R2, sent: dict, live: dict, mine: set[str]) -> list[str]:
+    """允许其他渠道稍后成功写入。丢键、本次平台被改或公网与源站不一致均保留暂存。"""
+    changed = sorted((sent.keys() ^ live.keys()) |
+                     {k for k in sent.keys() & live.keys() if sent[k] != live[k]})
+    if changed and mine.isdisjoint(changed) and sent.keys() <= live.keys():
+        if get_manifest(r2)[0].get('platforms') == live:
+            print('已核实后续更新的其他渠道：' + '、'.join(changed))
+            return []
+    return changed
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     src = ap.add_mutually_exclusive_group(required=True)
@@ -293,8 +304,7 @@ def main() -> None:
         ok = live['platforms'].get(key) == sent[key]
         fail |= not ok
         print(f"  {'✓' if ok else '✗'} latest.json {key} = {live['platforms'].get(key, {}).get('version')}")
-    # 以条件写成功的那份清单为准。后续变化只告警并保留暂存，不能拿旧快照重写。
-    changed = sorted(k for k in set(sent) | set(live['platforms']) if k not in mine and sent.get(k) != live['platforms'].get(k))
+    changed = unexpected_changes(r2, sent, live['platforms'], mine)
     if changed:
         fail = True
         print(f"  ✗ 这些平台的条目和写入的不一致（可能有并发发版）：{'、'.join(changed)}")
