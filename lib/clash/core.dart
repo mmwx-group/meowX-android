@@ -262,8 +262,14 @@ class ClashCore {
     );
   }
 
-  FutureOr<String> changeProxy(ChangeProxyParams changeProxyParams) async {
-    return await clashInterface.changeProxy(changeProxyParams);
+  FutureOr<String> changeProxy(
+    ChangeProxyParams changeProxyParams, {
+    bool closePrevious = false,
+  }) async {
+    return await clashInterface.changeProxy(
+      changeProxyParams,
+      closePrevious: closePrevious,
+    );
   }
 
   Future<Mode> getMode() async {

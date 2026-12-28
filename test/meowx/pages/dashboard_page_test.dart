@@ -186,6 +186,9 @@ List<Override> _overrides({
   AccessControl access = const AccessControl(),
   _ExitIp? exitIp,
   bool inited = true,
+  bool tun = true,
+  bool proxy = false,
+  bool tunWarn = false,
 }) => [
   initProvider.overrideWith(() => _Init(inited)),
   isRunningProvider.overrideWithValue(running),
@@ -197,9 +200,9 @@ List<Override> _overrides({
   currentNodeProvider.overrideWithValue(node),
   currentNodeDelayProvider.overrideWithValue(node == null ? null : 38),
   declaredDnsModeProvider.overrideWithValue('fake-ip'),
-  tunEnabledProvider.overrideWithValue(true),
-  systemProxyEnabledProvider.overrideWithValue(false),
-  tunHintProvider.overrideWithValue(('接管全部应用的流量 · 服务已就绪', false)),
+  tunEnabledProvider.overrideWithValue(tun),
+  systemProxyEnabledProvider.overrideWithValue(proxy),
+  tunHintProvider.overrideWithValue((tunWarn ? '虚拟网卡未生效，请检查系统授权' : '接管全部应用的流量 · 服务已就绪', tunWarn)),
   currentProfileProvider.overrideWithValue(profile),
   meowSettingProvider.overrideWith(() => _Meow(MeowSettings(homeHiddenCards: hidden))),
   patchClashConfigProvider.overrideWith(() => _Patch(mode)),
@@ -719,6 +722,29 @@ void main() {
     expect(find.text('网络测速'), findsOneWidget);
     expect(find.text('活跃连接'), findsNothing);
   });
+
+  for (final (enabled, proxy, warning, expected, title) in [
+    (true, false, true, '虚拟网卡未生效', '内核运行中'),
+    (false, false, false, '仅手动代理', '内核运行中'),
+    (true, false, false, '规则模式 · 保护中', '已连接'),
+    (false, true, false, '规则模式 · 保护中', '已连接'),
+    (true, true, true, '虚拟网卡未生效', '已连接'),
+  ]) {
+    testWidgets('Windows 接管状态 $enabled/$proxy/$warning', (tester) async {
+      await _pump(
+        tester,
+        const HomeHeroCard(dense: true),
+        size: const Size(320, 520),
+        theme: ThemeData(platform: TargetPlatform.windows),
+        overrides: _overrides(running: true, profile: _profile, tun: enabled, proxy: proxy, tunWarn: warning),
+      );
+      expect(find.text(expected), findsOneWidget);
+      expect(find.text(title), findsOneWidget);
+      if (warning || (!enabled && !proxy)) {
+        expect(find.textContaining('保护中'), findsNothing);
+      }
+    });
+  }
 
   testWidgets('接管方式卡（Windows）：窄列大字号不溢出', (tester) async {
     await _pump(

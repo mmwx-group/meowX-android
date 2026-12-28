@@ -642,6 +642,9 @@ class AppController {
   Future<void> _updateClashConfig() async {
     await _initCore();
     final updateParams = _ref.read(updateParamsProvider);
+    final rollbackTun = system.isWindows && updateParams.tun.enable
+        ? _ref.read(patchClashConfigProvider.notifier).takeTunEnableRollback()
+        : null;
     final tunResult = await _requestAdmin(updateParams.tun.enable);
     if (tunResult.isError) return;
 
@@ -657,6 +660,9 @@ class AppController {
     );
     if (message.isNotEmpty) {
       if (system.isWindows || system.isLinux) await refreshDesktopRuntime();
+      if (rollbackTun != null && !_ref.read(realTunEnableProvider)) {
+        rollbackTun();
+      }
       throw message;
     }
 
@@ -1068,13 +1074,16 @@ class AppController {
     required String groupName,
     required String proxyName,
   }) async {
+    // 桌面端让内核在切换成功后只关闭旧流。第二次全局关闭会误伤刚建的新流。
+    final desktop = system.isDesktop;
     await clashCore.changeProxy(
       ChangeProxyParams(groupName: groupName, proxyName: proxyName),
+      closePrevious: desktop && _ref.read(appSettingProvider).closeConnections,
     );
     if (system.isAndroid) {
       await globalState.refreshRustTunConfig(_ref.read(patchClashConfigProvider));
     }
-    if (_ref.read(appSettingProvider).closeConnections) {
+    if (!desktop && _ref.read(appSettingProvider).closeConnections) {
       await clashCore.closeConnections();
     }
     addCheckIp();

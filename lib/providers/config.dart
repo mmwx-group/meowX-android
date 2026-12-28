@@ -365,12 +365,35 @@ class PatchClashConfig extends _$PatchClashConfig
     return globalState.config.patchClashConfig;
   }
 
+  // 只跟踪运行时的新开启。启动时沿用的偏好、其它字段更新都不算一次开启。
+  int _tunChange = 0;
+  DateTime? _tunEnableSession;
+
   void updateState(ClashConfig? Function(ClashConfig state) builder) {
     final newState = builder(state);
     if (newState == null) {
       return;
     }
+    if (state.tun.enable != newState.tun.enable) {
+      _tunChange++;
+      _tunEnableSession = newState.tun.enable ? globalState.startTime : null;
+    }
     state = newState;
+  }
+
+  /// 每次请求只取一次，迟到的失败不能覆盖后来的关、开或重连。
+  void Function()? takeTunEnableRollback() {
+    final session = _tunEnableSession;
+    _tunEnableSession = null;
+    if (session == null || session != globalState.startTime) return null;
+    final change = _tunChange;
+    return () {
+      if (change == _tunChange &&
+          globalState.startTime == session &&
+          state.tun.enable) {
+        updateState((s) => s.copyWith.tun(enable: false));
+      }
+    };
   }
 
   @override
