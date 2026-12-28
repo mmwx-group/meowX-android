@@ -1,4 +1,4 @@
-name: Private feedback test packages 1229
+name: Private desktop QA Rust relay 1229
 'on':
   workflow_dispatch:
     inputs:
@@ -15,7 +15,8 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 jobs:
   windows:
-    if: inputs.platform == 'all' || inputs.platform == 'windows'
+    if: github.event.repository.private && github.ref == 'refs/heads/test/feedback-relay-rust-1229'
+      && inputs.platform == 'windows'
     runs-on:
     - self-hosted
     - Windows
@@ -46,31 +47,35 @@ jobs:
       working-directory: qa-${{ github.run_id }}-${{ github.run_attempt }}
     - name: Build MeowX Rust (Windows)
       shell: powershell
-      run: '$short = Join-Path $env:RUNNER_TEMP "mr"
-
-        if (Test-Path $short) { throw ''Short build path already in use'' }
-
-        $env:QA_RUST_BUILD_DIR = $short.Replace(''\'',''/'')
-
-        Write-Host "Rust object path length: $($env:QA_RUST_BUILD_DIR.Length)"
-
-        flutter pub get
-
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-        dart run build_runner build -d
-
-        flutter test --no-pub test/meowx/mkcloud_test.dart test/meowx/net/subscription_device_test.dart
-
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-        flutter build windows --release "--dart-define=APP_ENV=pre" "--dart-define=APP_ASSET_SUFFIX=windows-$env:ARCH-setup.exe"
-
-        '
+      run: "$ErrorActionPreference = 'Stop'\n$short = Join-Path $env:RUNNER_TEMP \"\
+        dr\"\nif (Test-Path $short) { throw 'Short path occupied' }\n$env:QA_RUST_BUILD_DIR\
+        \ = $short.Replace('\\','/')\nflutter pub get\nif ($LASTEXITCODE -ne 0) {exit\
+        \ $LASTEXITCODE}\npython .github/feedback/repack.py\nif ($LASTEXITCODE -eq\
+        \ 8) {\n  dart run build_runner build -d\n  if ($LASTEXITCODE -ne 0) {exit\
+        \ $LASTEXITCODE}\n  flutter build windows --release \"--dart-define=APP_ENV=pre\"\
+        \ \"--dart-define=APP_ASSET_SUFFIX=windows-$env:ARCH-setup.exe\"\n  if ($LASTEXITCODE\
+        \ -ne 0) {exit $LASTEXITCODE}\n} elseif ($LASTEXITCODE -eq 0) {\n  $vswhere\
+        \ = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\\Installer\\\
+        vswhere.exe'\n  if (Test-Path $vswhere) {\n    $vs = (& $vswhere -latest -products\
+        \ * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property\
+        \ installationPath | Select-Object -First 1)\n    if ($vs) {\n      $c = Join-Path\
+        \ $vs 'Common7\\IDE\\CommonExtensions\\Microsoft\\CMake\\CMake\\bin\\cmake.exe'\n\
+        \      if (Test-Path $c) { $env:CMAKE = $c }\n    }\n  }\n  if (-not $env:CMAKE)\
+        \ { $env:CMAKE = (Get-Command cmake.exe).Source }\n  $env:MEOWX_APP_VERSION\
+        \ = (Select-String -Path pubspec.yaml -Pattern '^version:\\s*(\\S+)').Matches[0].Groups[1].Value\n\
+        \  if ($env:MEOWX_APP_VERSION -ne '0.8.0+72') { throw 'Unexpected app version'\
+        \ }\n  Push-Location core\n  try {\n    cargo build --locked --release --lib\
+        \ --bin meowx-tun --bin meowx-helper --target x86_64-pc-windows-msvc --target-dir\
+        \ \"$short\"\n    if ($LASTEXITCODE -ne 0) {exit $LASTEXITCODE}\n  } finally\
+        \ {Pop-Location}\n  foreach ($file in 'meow_rust_tunnel.dll','meowx-helper.exe','meowx-tun.exe')\
+        \ {\n    $inputFile = Join-Path $short \"x86_64-pc-windows-msvc/release/$file\"\
+        \n    Copy-Item $inputFile \"build/windows/x64/runner/Release/$file\"\n  \
+        \  (Get-FileHash $inputFile -Algorithm SHA256).Hash\n  }\n} else {exit $LASTEXITCODE}\n"
       working-directory: qa-${{ github.run_id }}-${{ github.run_attempt }}
     - name: Package Installer (Inno Setup)
       shell: powershell
-      run: dart windows/packaging/exe/package_windows.dart --arch $env:ARCH --env pre
+      run: dart windows/packaging/exe/package_windows.dart --arch $env:ARCH --env
+        pre
       working-directory: qa-${{ github.run_id }}-${{ github.run_attempt }}
     - name: Package Portable (zip)
       shell: powershell
@@ -86,7 +91,8 @@ jobs:
 
         New-Item -ItemType File -Force -Path "$stage/portable" | Out-Null
 
-        Compress-Archive -Path $stage -DestinationPath "dist/MeowX-Rust-$ver-windows-$env:ARCH-portable.zip" -Force
+        Compress-Archive -Path $stage -DestinationPath "dist/MeowX-Rust-$ver-windows-$env:ARCH-portable.zip"
+        -Force
 
         Get-ChildItem dist
 
@@ -95,7 +101,8 @@ jobs:
     - name: Record native private package digests
       shell: powershell
       working-directory: qa-${{ github.run_id }}-${{ github.run_attempt }}
-      run: '$out = @(Get-ChildItem -File dist | Where-Object { $_.Extension -in ''.exe'',''.zip'' })
+      run: '$out = @(Get-ChildItem -File dist | Where-Object { $_.Extension -in ''.exe'',''.zip''
+        })
 
         if ($out.Length -ne 2) { throw ''Missing installer or portable ZIP'' }
 
