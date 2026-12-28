@@ -57,6 +57,7 @@ void main() {
       expect(meshDialable({'type': 'vless'}), isTrue);
       expect(meshDialable({'type': 'Hysteria2'}), isFalse);
       expect(meshDialable({'type': 'hy2'}), isFalse);
+      expect(meshDialable({'type': ' Xwan '}), isFalse);
       expect(meshDialable({'type': 'wireguard'}), isFalse);
       expect(meshDialable({'type': 'mieru', 'transport': 'udp'}), isFalse);
       expect(meshDialable({'type': 'mieru', 'transport': 'TCP'}), isTrue);

@@ -48,7 +48,7 @@ jobs:
         with:
           fetch-depth: 1
 
-      # 内核在私有仓库 mmwx-group/meowX-core-rs（子模块 core/）：按子模块记下的提交，用只读部署密钥（secret CORE_DEPLOY_KEY）取
+      # 按本次提交记录的子模块 SHA 检出公开客户端内核。
       - name: Resolve core commit
         id: core
         shell: bash
@@ -56,10 +56,10 @@ jobs:
       - name: Checkout core
         uses: actions/checkout@v6
         with:
-          repository: mmwx-group/meowX-core-rs
+          repository: mmwx-group/meowX-rust-core
           ref: ${{ steps.core.outputs.sha }}
           path: core
-          ssh-key: ${{ secrets.CORE_DEPLOY_KEY }}
+          persist-credentials: false
           fetch-depth: 1
 
       # 托管机只剩十几 GB：Rust 内核（release + LTO）加 Flutter / Gradle 会把盘写满。删掉用不到的预装（保留 Android SDK）
@@ -133,6 +133,11 @@ jobs:
           flutter build apk --release --target-platform android-arm64 \
             --dart-define=APP_ENV=stable --dart-define=APP_ASSET_SUFFIX=android-arm64-v8a.apk
 
+      - name: Verify packaged Android sources
+        run: |
+          python3 -B test/android_source_test.py
+          python3 scripts/android_source.py verify build/app/outputs/flutter-apk/app-release.apk
+
       - name: Check signature and rename
         run: |
           ver=$(sed -nE 's/^version:[[:space:]]*([^+[:space:]]+).*/\1/p' pubspec.yaml)
@@ -167,6 +172,21 @@ jobs:
         with:
           fetch-depth: 1
           # 和 windows 任务共用工作区：保留它的编译缓存
+          clean: ${{ runner.environment == 'github-hosted' }}
+
+      # Flutter 测试也要加载许可页的内核资源。
+      - name: Resolve core commit
+        id: core
+        shell: powershell
+        run: Add-Content -Path $env:GITHUB_OUTPUT -Encoding ascii -Value "sha=$(git rev-parse HEAD:core)"
+      - name: Checkout core
+        uses: actions/checkout@v6
+        with:
+          repository: mmwx-group/meowX-rust-core
+          ref: ${{ steps.core.outputs.sha }}
+          path: core
+          persist-credentials: false
+          fetch-depth: 1
           clean: ${{ runner.environment == 'github-hosted' }}
 
       - name: Setup Flutter
@@ -215,7 +235,7 @@ jobs:
         shell: powershell
         run: Remove-Item -Recurse -Force dist, portable -ErrorAction SilentlyContinue
 
-      # 内核在私有仓库 mmwx-group/meowX-core-rs（子模块 core/）：按子模块记下的提交，用只读部署密钥（secret CORE_DEPLOY_KEY）取
+      # 按本次提交记录的子模块 SHA 检出公开客户端内核。
       # Windows 上不用 bash：自托管机的 PATH 里 bash 先找到的是 WSL 的 system32\bash.exe
       - name: Resolve core commit
         id: core
@@ -224,10 +244,10 @@ jobs:
       - name: Checkout core
         uses: actions/checkout@v6
         with:
-          repository: mmwx-group/meowX-core-rs
+          repository: mmwx-group/meowX-rust-core
           ref: ${{ steps.core.outputs.sha }}
           path: core
-          ssh-key: ${{ secrets.CORE_DEPLOY_KEY }}
+          persist-credentials: false
           fetch-depth: 1
           clean: ${{ runner.environment == 'github-hosted' }}
 
@@ -319,7 +339,7 @@ jobs:
         with:
           fetch-depth: 1
 
-      # 内核在私有仓库 mmwx-group/meowX-core-rs（子模块 core/）：按子模块记下的提交，用只读部署密钥（secret CORE_DEPLOY_KEY）取
+      # 按本次提交记录的子模块 SHA 检出公开客户端内核。
       - name: Resolve core commit
         id: core
         shell: bash
@@ -327,10 +347,10 @@ jobs:
       - name: Checkout core
         uses: actions/checkout@v6
         with:
-          repository: mmwx-group/meowX-core-rs
+          repository: mmwx-group/meowX-rust-core
           ref: ${{ steps.core.outputs.sha }}
           path: core
-          ssh-key: ${{ secrets.CORE_DEPLOY_KEY }}
+          persist-credentials: false
           fetch-depth: 1
 
       - name: Install Build Dependencies
@@ -461,10 +481,10 @@ jobs:
       - name: Checkout core
         uses: actions/checkout@v6
         with:
-          repository: mmwx-group/meowX-core-rs
+          repository: mmwx-group/meowX-rust-core
           ref: ${{ steps.core.outputs.sha }}
           path: core
-          ssh-key: ${{ secrets.CORE_DEPLOY_KEY }}
+          persist-credentials: false
           fetch-depth: 1
 
       - name: Setup toolchains (Rust / Go / Flutter / appimagetool, in container)

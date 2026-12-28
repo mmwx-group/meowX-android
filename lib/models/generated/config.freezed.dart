@@ -685,7 +685,8 @@ as bool,
 /// @nodoc
 mixin _$WindowProps {
 
- double get width; double get height; double? get top; double? get left; bool get isPinned;
+ double get width;// 1100 宽下首页两列（含 Windows 的接管方式卡、喵窝卡）一屏放得下、不出滚动条的高度；屏幕不够高时首次启动缩到工作区
+ double get height; double? get top; double? get left; bool get isPinned;
 /// Create a copy of WindowProps
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -887,6 +888,7 @@ class _WindowProps implements WindowProps {
   factory _WindowProps.fromJson(Map<String, dynamic> json) => _$WindowPropsFromJson(json);
 
 @override@JsonKey() final  double width;
+// 1100 宽下首页两列（含 Windows 的接管方式卡、喵窝卡）一屏放得下、不出滚动条的高度；屏幕不够高时首次启动缩到工作区
 @override@JsonKey() final  double height;
 @override final  double? top;
 @override final  double? left;

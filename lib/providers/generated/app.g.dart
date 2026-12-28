@@ -121,7 +121,7 @@ final requestsProvider =
     );
 
 typedef _$Requests = AutoDisposeNotifier<FixedList<TrackerInfo>>;
-String _$providersHash() => r'4292240629a99470b2e72426dde3b9049b9b57e0';
+String _$providersHash() => r'0624ac0a3f0a75ae200b8a9a29185eb642068e9c';
 
 /// See also [Providers].
 @ProviderFor(Providers)

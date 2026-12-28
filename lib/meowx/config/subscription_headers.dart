@@ -39,9 +39,7 @@ Future<T> fetchClashSubscription<T>(Future<T> Function(String? userAgent) get, L
   throw subscriptionShareLinkMessage;
 }
 
-const _shareLinkSchemes = {
-  'vmess', 'vless', 'ss', 'ssr', 'trojan', 'hysteria', 'hysteria2', 'hy2', 'tuic', 'anytls', 'wireguard', 'socks5', 'mieru',
-};
+const _shareLinkSchemes = {'vmess', 'vless', 'ss', 'ssr', 'trojan', 'hysteria', 'hysteria2', 'hy2', 'tuic', 'anytls', 'wireguard', 'socks5', 'mieru', 'xwan'};
 
 /// 订阅内容是「通用订阅」：一行一个分享链接（vmess:// vless:// ss:// …），整段 base64 编码或明文都算。Clash YAML 不算。
 bool isShareLinkSubscription(List<int> bytes) {

@@ -61,7 +61,9 @@ class ClosedConnections {
       final row = pair.$2;
       return old.info.id == row.info.id && old.closedAt == row.closedAt &&
           old.info.upload == row.info.upload && old.info.download == row.info.download;
-    })) return;
+    })) {
+      return;
+    }
     _set(rows);
   }
 

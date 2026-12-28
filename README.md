@@ -1,10 +1,10 @@
 # MeowX Android、Windows 和 Linux
 
-共享 Flutter 界面通过 Dart FFI 调用 Rust 代理内核 meowx-core。内核在单独的仓库 [mmwx-group/meowX-core-rs](https://github.com/mmwx-group/meowX-core-rs)，以 git 子模块放在本仓库的 `core/`。当前内核版本为 0.0.1r，「关于」从运行中的动态库读取版本。Android 的 VPN 服务通过 JNI 交付 TUN 描述符，出站套接字使用系统底层网络。Linux 和 Windows 的本地 HTTP / SOCKS5 代理在 UI 进程中加载 Rust 动态库。构建入口不依赖原工程目录。
+共享 Flutter 界面通过 Dart FFI 调用 Rust 代理内核 meowx-core。内核在单独的仓库 [mmwx-group/meowX-rust-core](https://github.com/mmwx-group/meowX-rust-core)，以 git 子模块放在本仓库的 `core/`。当前内核版本为 0.0.1r，「关于」从运行中的动态库读取版本。Android 的 VPN 服务通过 JNI 交付 TUN 描述符，出站套接字使用系统底层网络。Linux 和 Windows 的本地 HTTP / SOCKS5 代理在 UI 进程中加载 Rust 动态库。构建入口不依赖原工程目录。
 
 | 位置 | 内容 |
 |---|---|
-| `core/` | 子模块：Rust 内核（meowX-core-rs），代理协议、分流、DNS、组网及控制接口 |
+| `core/` | 子模块：Rust 内核（meowX-rust-core），代理协议、分流、DNS、组网及控制接口 |
 | `lib/meowx/`、`lib/clash/` | 跨平台 UI 与 Rust FFI 接口 |
 | `android/`、`linux/`、`windows/` | 平台入口、VPN 生命周期与原生打包 |
 | `cmake/RustCore.cmake` | 桌面 Rust 动态库的编译与安装 |
@@ -12,15 +12,18 @@
 
 ## 取代码
 
-内核是私有仓库的子模块，克隆时一并取下来：
+Android release 安装包自带客户端源码。解压 APK 中的 assets/source/android-client.zip，再复制 APK 中的 assets/flutter_assets/assets/ 到源码的 assets/。SOURCE.json 记录构建版本和摘要。也可按 [SOURCE.md](SOURCE.md) 导出完整客户端源码 ZIP。无需访问客户端私库。应用打包与导出脚本使用 Python 3.9 或以上版本。
+
+客户端使用公开的 [meowX-rust-core 提交 `3618e7e`](https://github.com/mmwx-group/meowX-rust-core/tree/3618e7edd5115a2b5a3147912854977a86b57853)，其中包含 Xwan 和 naive 客户端。APK 源码包的内核获取方法见 [SOURCE.md](SOURCE.md)。有客户端仓库权限时可按子模块指针检出。
 
 ```sh
 git clone --recurse-submodules https://github.com/mmwx-group/meowX-android.git
-# 已经克隆过的
-git submodule update --init
+# 已有副本升级时先同步公开仓库地址
+git submodule sync -- core
+git submodule update --init -- core
 ```
 
-升级内核：在 `core/` 里切到新的提交，回到本仓库提交 `core` 的指针。CI 用只读部署密钥（secret `CORE_DEPLOY_KEY`）按子模块记下的提交取内核。
+CI 按 `HEAD:core` 检出固定版本。升级子模块时同步更新源码说明、许可页、打包校验和测试中的提交号。
 
 ## Android
 

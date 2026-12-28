@@ -16,7 +16,21 @@ val mKeyAlias: String? = localProperties.getProperty("keyAlias")
 val mKeyPassword: String? = localProperties.getProperty("keyPassword")
 val isRelease = mStoreFile.exists() && mStorePassword != null && mKeyAlias != null && mKeyPassword != null
 
+// 将本次构建的手机源码放入 APK，运行时资源直接复用 Flutter 已打包的副本。
+val clientSourceAssets = layout.buildDirectory.dir("generated/clientSource/assets")
+val packageClientSource = tasks.register<Exec>("packageClientSource") {
+    workingDir(rootProject.projectDir.parentFile)
+    commandLine("python3", "scripts/android_source.py", "prepare", clientSourceAssets.get().asFile.absolutePath,
+        flutter.versionName + "+" + flutter.versionCode)
+    outputs.dir(clientSourceAssets)
+    outputs.upToDateWhen { false }
+}
+tasks.matching { it.name == "mergeReleaseAssets" }.configureEach {
+    dependsOn(packageClientSource)
+}
+
 android {
+    sourceSets.getByName("release").assets.srcDir(clientSourceAssets)
     namespace = "com.miaomiaowux.app.rust"
     compileSdk = 36
     ndkVersion = "28.2.13676358"
@@ -92,7 +106,7 @@ flutter {
 }
 
 dependencies {
-    // 内核在子模块 core/（mmwx-group/meowX-core-rs），scripts/build-android.sh 先跑它的 build.sh 出 aar
+    // 内核在子模块 core/（mmwx-group/meowX-rust-core），scripts/build-android.sh 先跑它的 build.sh 出 aar
     val rustCore = rootProject.file("../core/build/MeowRustTunnel-arm64.aar")
     require(rustCore.isFile) { "请先执行 git submodule update --init 与 bash core/build.sh 构建 Rust 内核" }
     implementation(files(rustCore))

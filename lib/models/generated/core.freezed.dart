@@ -4235,7 +4235,8 @@ as ResultType,
 /// @nodoc
 mixin _$CoreStatus {
 
- int get physical;@JsonKey(name: 'in-use') int get inUse; int get reclaimable; int get goroutines;@JsonKey(name: 'heap-objects') int get heapObjects;@JsonKey(name: 'last-gc') int get lastGC; int get rules; int get proxies;@JsonKey(name: 'proxy-groups') int get proxyGroups;@JsonKey(name: 'rule-providers') int get ruleProviders;@JsonKey(name: 'proxy-providers') int get proxyProviders;@JsonKey(name: 'geodata-use') String get geodataUse;/// 整个 App 进程的常驻内存（只有 Rust 内核报；Go 内核为 0）
+ int get physical;@JsonKey(name: 'in-use') int get inUse; int get reclaimable; int get goroutines;@JsonKey(name: 'heap-objects') int get heapObjects;@JsonKey(name: 'last-gc') int get lastGC; int get rules; int get proxies;@JsonKey(name: 'proxy-groups') int get proxyGroups;@JsonKey(name: 'rule-providers') int get ruleProviders;@JsonKey(name: 'proxy-providers') int get proxyProviders;@JsonKey(name: 'geodata-use') String get geodataUse;/// 整个 App 进程的占用（只有 Rust 内核报；Go 内核为 0）。键名和字段名沿用 app-rss / appRss（改名要动生成代码），
+/// 内核给的值是 PSS——共享页按比例摊；读不到 PSS 的平台才退回常驻内存
 @JsonKey(name: 'app-rss') int get appRss;
 /// Create a copy of CoreStatus
 /// with the given fields replaced by the non-null parameter values.
@@ -4457,7 +4458,8 @@ class _CoreStatus implements CoreStatus {
 @override@JsonKey(name: 'rule-providers') final  int ruleProviders;
 @override@JsonKey(name: 'proxy-providers') final  int proxyProviders;
 @override@JsonKey(name: 'geodata-use') final  String geodataUse;
-/// 整个 App 进程的常驻内存（只有 Rust 内核报；Go 内核为 0）
+/// 整个 App 进程的占用（只有 Rust 内核报；Go 内核为 0）。键名和字段名沿用 app-rss / appRss（改名要动生成代码），
+/// 内核给的值是 PSS——共享页按比例摊；读不到 PSS 的平台才退回常驻内存
 @override@JsonKey(name: 'app-rss') final  int appRss;
 
 /// Create a copy of CoreStatus

@@ -1,5 +1,5 @@
 find_program(MEOW_CARGO cargo REQUIRED)
-# 内核在单独的仓库 mmwx-group/meowX-core-rs，以子模块放在 core/
+# 内核在单独的仓库 mmwx-group/meowX-rust-core，以子模块放在 core/
 set(MEOW_RUST_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../core")
 if(NOT EXISTS "${MEOW_RUST_DIR}/Cargo.toml")
   message(FATAL_ERROR "找不到 Rust 内核（core/ 是子模块）：先执行 git submodule update --init")

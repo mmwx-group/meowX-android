@@ -31,6 +31,21 @@ void main() {
       expect(isShareLinkSubscription(bytes('STATUS=剩余流量 10G\n$links')), isTrue);
     });
 
+    test('Xwan 明文和 Base64 分享链接会重试，返回的 Xwan YAML 可直接使用', () async {
+      const link = 'Xwan://example.invalid:443';
+      const yaml = 'proxies:\n  - {name: a, type: xwan, server: example.invalid, port: 443}\n';
+      for (final first in [link, base64Url.encode(bytes(link)).replaceAll('=', '')]) {
+        final uas = <String?>[];
+        final response = await fetchClashSubscription((ua) async {
+          uas.add(ua);
+          return ua == null ? first : yaml;
+        }, bytes);
+        expect(response, yaml);
+        expect(uas, [null, clashCompatUa]);
+      }
+      await expectLater(fetchClashSubscription((ua) async => link, bytes), throwsA(subscriptionShareLinkMessage));
+    });
+
     test('Clash YAML、网页、空内容、随便一段 base64 都不算', () {
       expect(isShareLinkSubscription(bytes('mixed-port: 7890\nproxies:\n  - {name: a, type: ss, server: vmess://x}\n')), isFalse);
       expect(isShareLinkSubscription(bytes('<html><a href="https://x">vless://y</a></html>')), isFalse);

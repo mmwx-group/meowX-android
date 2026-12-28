@@ -29,7 +29,7 @@ class TypeBadge extends StatelessWidget {
 
 /// 协议 → （显示名, 颜色）。mihomo /proxies 里的 type 首字母大写，统一小写比较。
 ({String label, Color color}) protoStyle(String type, MeowTokens mm) {
-  final t = type.toLowerCase();
+  final t = type.trim().toLowerCase();
   return switch (t) {
     'vless' => (label: 'vless', color: mm.pur),
     'vmess' => (label: 'vmess', color: mm.accent),
@@ -37,6 +37,7 @@ class TypeBadge extends StatelessWidget {
     'shadowsocks' || 'ss' => (label: 'ss', color: mm.good),
     'shadowsocksr' || 'ssr' => (label: 'ssr', color: mm.good),
     'hysteria2' || 'hysteria' => (label: 'hy2', color: mm.down),
+    'xwan' => (label: 'xwan', color: const Color(0xFF10B981)),
     'tuic' => (label: 'tuic', color: mm.down),
     'anytls' => (label: 'anytls', color: mm.teal),
     'miu' => (label: 'miu', color: const Color(0xFFF2793D)),

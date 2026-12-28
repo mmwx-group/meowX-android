@@ -120,12 +120,12 @@ class MeshWhitelistPatch {
 }
 
 /// 喵窝版节点能不能经「喵窝」拨号。内核经喵窝只转 TCP（relay.rs 的 mesh carrier），
-/// 而且 Hysteria2 / WireGuard / Tailscale 这类走 UDP 的节点设了 dialer-proxy 会被拒载整份配置（config.rs）；
+/// Hysteria2、Xwan、WireGuard 和 Tailscale 需要支持数据报的上游，不能使用喵窝的 TCP 前置出站。
 /// Mieru 用 UDP 传输时要求前置出站能转数据报，经喵窝也连不上。主控对这些协议同样会发喵窝版（Hysteria2 去掉端口跳跃），
 /// 所以这里认出来、开着喵窝时也拿掉，别让一个节点拖垮整份配置。
 bool meshDialable(Map<dynamic, dynamic> proxy) {
   final type = proxy['type']?.toString().trim().toLowerCase() ?? '';
-  if (const {'hysteria2', 'hy2', 'hysteria', 'tuic', 'wireguard', 'tailscale'}.contains(type)) return false;
+  if (const {'hysteria2', 'hy2', 'hysteria', 'xwan', 'tuic', 'wireguard', 'tailscale'}.contains(type)) return false;
   if (type == 'mieru' && proxy['transport']?.toString().trim().toUpperCase() == 'UDP') return false;
   return true;
 }

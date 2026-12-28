@@ -129,9 +129,10 @@ final proxyMetaProvider = Provider<Map<String, ProxyMeta>>((ref) {
     final name = item['name']?.toString();
     if (name == null) continue;
     final realityOpts = item['reality-opts'];
+    final type = item['type']?.toString() ?? '';
     out[name] = ProxyMeta(
-      type: item['type']?.toString() ?? '',
-      tls: item['tls'] == true || item['type'] == 'trojan' || item['type'] == 'hysteria2' || item['type'] == 'anytls' || item['type'] == 'miu',
+      type: type,
+      tls: item['tls'] == true || const {'trojan', 'hysteria2', 'xwan', 'anytls', 'miu'}.contains(type.trim().toLowerCase()),
       reality: realityOpts is Map && realityOpts.isNotEmpty,
       flow: item['flow']?.toString() ?? '',
       network: item['network']?.toString() ?? '',
