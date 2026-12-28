@@ -34,6 +34,12 @@ class PublishTest(unittest.TestCase):
             self.assertCountEqual([f['name'] for f in doc['platforms'][key]['files']],
                                   [f['name'] for f in files])
 
+    def test_late_writer_keeps_newer_manifest_time(self):
+        earlier, later = '2026-12-28T00:00:00Z', '2026-12-28T00:00:01Z'
+        doc = cdn.merge({'updatedAt': later}, WINDOWS, '72', earlier)
+        self.assertEqual(doc['updatedAt'], later)
+        self.assertEqual(doc['platforms']['windows-rust']['releasedAt'], earlier)
+
     def test_incomplete_batch_stops_before_replacing_any_platform(self):
         previous = cdn.merge({}, WINDOWS + LINUX, '72', 'first')
         for files, missing in [(WINDOWS[:1], 'portable'), (WINDOWS + LINUX[:2], 'arm64')]:
@@ -119,8 +125,10 @@ class ConditionalPublishTest(unittest.TestCase):
         self.assertEqual([c.args[0] for c in self.conn.request.call_args_list], ['GET', 'GET'])
 
     def test_conflict_limit_does_not_repeat_upload_or_clean_staging(self):
+        limit = cdn.MANIFEST_ATTEMPTS
+        self.assertGreaterEqual(limit, 11)
         self.conn.getresponse.side_effect = [response(200, {}, '"before"')] + [
-            item for i in range(6) for item in (response(200, {}, f'"rev-{i}"'), response(412))
+            item for i in range(limit) for item in (response(200, {}, f'"rev-{i}"'), response(412))
         ]
         with tempfile.TemporaryDirectory() as tmp:
             paths = [Path(tmp) / e['name'] for e in WINDOWS]
@@ -130,14 +138,14 @@ class ConditionalPublishTest(unittest.TestCase):
                     patch.object(sys, 'argv', ['publish_cdn.py', '--run', 'fixture']), \
                     patch.object(tempfile, 'mkdtemp', return_value=tmp), patch.object(cdn, 'download', return_value=paths), \
                     patch.object(cdn, 'rclone') as rclone, patch.object(cdn.subprocess, 'run') as external:
-                with self.assertRaisesRegex(SystemExit, '6 次条件写冲突'):
+                with self.assertRaisesRegex(SystemExit, f'{limit} 次条件写冲突'):
                     cdn.main()
                 external.assert_not_called()
                 self.assertEqual([c.args[0] for c in rclone.call_args_list], ['copyto', 'copyto'])
                 self.assertEqual({c.args[1] for c in rclone.call_args_list}, {str(p) for p in paths})
         writes = [c for c in self.conn.request.call_args_list if c.args[0] == 'PUT']
-        self.assertEqual([c.kwargs['headers']['if-match'] for c in writes], [f'"rev-{i}"' for i in range(6)])
-        self.assertEqual(self.sleep.call_count, 5)
+        self.assertEqual([c.kwargs['headers']['if-match'] for c in writes], [f'"rev-{i}"' for i in range(limit)])
+        self.assertEqual(self.sleep.call_count, limit - 1)
 
 
 if __name__ == '__main__':

@@ -45,7 +45,8 @@ else:
 PUBLIC_BASE = 'https://dl.miaomiaowux.com'
 PREFIX = 'meowx'
 MANIFEST_KEY = f'{PREFIX}/latest.json'
-MANIFEST_ATTEMPTS = 6
+# 11 个平台独立发布时，最后一方可能连续遇到 10 次 ETag 冲突。
+MANIFEST_ATTEMPTS = 11
 STAGING = '_staging'  # build.yaml 各端暂存包的位置：meowx/_staging/<运行 id>/（见 scripts/stage_r2.py）
 REPO = 'mmwx-group/meowX-android'
 _NAME = re.compile(r'^MeowX-Rust-(?P<version>[0-9][^-]*)-(?P<platform>android|windows|linux)-(?P<rest>.+)$')
@@ -162,7 +163,13 @@ def merge(doc: dict, entries: list[dict], build: str, now: str) -> dict:
             p['build'] = build
         p['files'].sort(key=lambda f: (KIND_ORDER.get(f['kind'], 9), f['arch']))
         platforms[key] = {k: p[k] for k in ('version', 'build', 'releasedAt', 'files') if k in p}
-    return {**doc, 'platforms': platforms, 'updatedAt': now}
+    # 上传耗时不同，晚写入的任务可能更早开始。只比较各端约定的 UTC 时间，忽略无效旧值。
+    previous = doc.get('updatedAt')
+    try:
+        dt.datetime.strptime(previous, '%Y-%m-%dT%H:%M:%SZ')
+    except (TypeError, ValueError):
+        previous = now
+    return {**doc, 'platforms': platforms, 'updatedAt': max(previous, now)}
 
 
 def utc_now() -> str:
@@ -215,7 +222,7 @@ def update_manifest(r2: R2, entries: list[dict], build: str) -> dict:
             return doc
         if attempt < MANIFEST_ATTEMPTS:
             print(f'清单并发冲突（{attempt}/{MANIFEST_ATTEMPTS}），将重读合并')
-            time.sleep(2 * attempt)
+            time.sleep(min(2 * attempt, 6))
     sys.exit(f'{MANIFEST_KEY} 连续 {MANIFEST_ATTEMPTS} 次条件写冲突，停止发布并保留暂存')
 
 
