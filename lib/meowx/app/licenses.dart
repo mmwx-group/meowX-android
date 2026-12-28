@@ -8,11 +8,15 @@ const _legalese =
 const _androidSources =
     'Android 客户端源码随 release APK 提供。用 ZIP 工具打开安装包，解压 assets/source/android-client.zip，'
     '再把包内 assets/flutter_assets/assets/ 复制到源码根目录的 assets/。本次内核提交见 SOURCE.json 的 coreCommit。';
-const _coreSources = '内核源码（cf90869） https://github.com/mmwx-group/meowX-rust-core/tree/cf90869eb77b5a100bde69a4954cb8deb3e5686d';
+const _androidCore = '内核源码（cf90869） https://github.com/mmwx-group/meowX-rust-core/tree/cf90869eb77b5a100bde69a4954cb8deb3e5686d';
+const _desktopCore =
+    '桌面内核 42c7846caa488b857954bc4b20b25e160e5ba9d7\n'
+    '公开基线 https://github.com/mmwx-group/meowX-rust-core/tree/cf90869eb77b5a100bde69a4954cb8deb3e5686d\n'
+    '配套源码增量 rust-core-3618e7ed-42c7846c.bundle，按客户端 SOURCE.md 还原。';
 
 String get meowLegalese {
-  final source = defaultTargetPlatform == TargetPlatform.android ? _androidSources : '客户端源码：https://github.com/mmwx-group/meowX-android';
-  return '$_legalese\n$source\n$_coreSources';
+  if (defaultTargetPlatform == TargetPlatform.android) return '$_legalese\n$_androidSources\n$_androidCore';
+  return '$_legalese\n$_desktopCore';
 }
 
 const _app = ['MeowX'];

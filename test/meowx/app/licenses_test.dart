@@ -7,17 +7,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:meowx/meowx/app/licenses.dart';
 
 void main() {
-  test('内核版本和公开源码链接与打包用的子模块一致', () {
+  const base = 'cf90869eb77b5a100bde69a4954cb8deb3e5686d';
+  const source = 'https://github.com/mmwx-group/meowX-rust-core/tree/$base';
+  const pin = '42c7846caa488b857954bc4b20b25e160e5ba9d7';
+  const bundle = 'rust-core-3618e7ed-42c7846c.bundle';
+
+  test('Android 源码声明与打包脚本的公开内核校验一致', () {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    const pin = 'cf90869eb77b5a100bde69a4954cb8deb3e5686d';
-    const source = 'https://github.com/mmwx-group/meowX-rust-core/tree/$pin';
-    for (final file in ['NOTICE.md', if (File('README.md').existsSync()) 'README.md', 'SOURCE.md']) {
-      final text = File(file).readAsStringSync();
-      expect(text, contains(pin));
-      expect(text, contains(source));
-    }
+    expect(File('scripts/android_source.py').readAsStringSync(), contains("PIN = '$base'"));
     expect(meowLegalese, contains(source));
+    expect(meowLegalese, isNot(contains(pin)));
     const client = 'assets/source/android-client.zip';
     const resources = 'assets/flutter_assets/assets/';
     final notice = File('NOTICE.md').readAsStringSync();
@@ -28,11 +28,43 @@ void main() {
       expect(text, contains('coreCommit'));
       expect(text, isNot(contains('github.com/mmwx-group/meowX-android')));
     }
-    expect(meowLegalese, contains(pin.substring(0, 7)));
+    expect(meowLegalese, contains(base.substring(0, 7)));
+  });
+
+  testWidgets('桌面法律声明列出构建提交、公开基线和对应增量', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            return TextButton(
+              onPressed: () => showAboutDialog(context: context, applicationName: 'MeowX', applicationLegalese: meowLegalese),
+              child: const Text('法律声明'),
+            );
+          },
+        ),
+      ),
+    );
+    await tester.tap(find.text('法律声明'));
+    await tester.pumpAndSettle();
+    for (final text in ['桌面内核 $pin', '公开基线 $source', bundle]) {
+      expect(find.textContaining(text), findsOneWidget);
+    }
+    expect(find.textContaining('tree/$pin'), findsNothing);
+    expect(find.textContaining('android-client.zip'), findsNothing);
+  }, variant: TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.linux}));
+
+  test('桌面实际内核与子模块、说明和增量一致', () {
+    for (final file in ['NOTICE.md', if (File('README.md').existsSync()) 'README.md', 'SOURCE.md']) {
+      final text = File(file).readAsStringSync();
+      expect(text, contains(pin));
+      expect(text, contains(source));
+      expect(text, contains(bundle));
+      expect(text, isNot(contains('tree/$pin')));
+    }
     if (FileSystemEntity.typeSync('.git') != FileSystemEntityType.notFound) {
       final recorded = Process.runSync('git', ['rev-parse', 'HEAD:core']);
       expect(recorded.exitCode, 0);
-      expect(recorded.stdout.toString().trim(), pin, reason: '更换内核时请核对并同步公开源码地址');
+      expect(recorded.stdout.toString().trim(), pin, reason: '更换内核时请核对桌面声明与源码增量');
     }
     if (FileSystemEntity.typeSync('core/.git') != FileSystemEntityType.notFound) {
       final actual = Process.runSync('git', ['-C', 'core', 'rev-parse', 'HEAD']);
