@@ -1,8 +1,12 @@
 """Offline checks for the Rust desktop release manifest."""
 import copy
+import hashlib
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 import publish_cdn as cdn
@@ -38,6 +42,87 @@ class PublishTest(unittest.TestCase):
                 with self.assertRaisesRegex(SystemExit, missing):
                     cdn.merge(doc, files, '72', 'second')
                 self.assertEqual(doc, previous)
+
+
+def response(status, doc=None, etag=None):
+    body = doc if isinstance(doc, bytes) else json.dumps(doc).encode()
+    return Mock(status=status, read=Mock(return_value=body), getheader=Mock(return_value=etag))
+
+
+class ConditionalPublishTest(unittest.TestCase):
+    def setUp(self):
+        self.settings = dict(R2_ACCOUNT_ID='offline', R2_ACCESS_KEY_ID='fixture',
+                             R2_SECRET_ACCESS_KEY='fixture', R2_BUCKET='example')
+        self.store = cdn.R2(self.settings)
+        https = patch('http.client.HTTPSConnection')
+        self.conn = https.start().return_value
+        self.addCleanup(https.stop)
+        sleep = patch('time.sleep')
+        self.sleep = sleep.start()
+        self.addCleanup(sleep.stop)
+
+    def test_conflict_reloads_body_and_etag_including_concurrent_create(self):
+        other = {'platforms': {'android': {'build': '66'}, 'android-tv': {'build': '200'},
+                               'linux-rust': {'build': '72'}}, 'extra': 'keep'}
+        for first, conflict, condition in [
+            (response(200, {'platforms': {}}, '"old"'), 412, {'if-match': '"old"'}),
+            (response(404, b'<Error><Code>NoSuchKey</Code></Error>'), 409, {'if-none-match': '*'}),
+        ]:
+            with self.subTest(conflict=conflict):
+                self.conn.reset_mock()
+                self.conn.getresponse.side_effect = [
+                    first, response(conflict), response(200, other, '"fresh-2"'), response(200),
+                ]
+                sent = cdn.update_manifest(self.store, WINDOWS, '72')
+                calls = self.conn.request.call_args_list
+                self.assertEqual([c.args[0] for c in calls], ['GET', 'PUT', 'GET', 'PUT'])
+                for call, expected in [(calls[1], condition), (calls[3], {'if-match': '"fresh-2"'})]:
+                    self.assertEqual(call.args[1], '/example/meowx/latest.json')
+                    headers = call.kwargs['headers']
+                    self.assertEqual({k: v for k, v in headers.items() if k.startswith('if-')}, expected)
+                    self.assertIn('SignedHeaders=host;' + next(iter(expected)) + ';', headers['authorization'])
+                    self.assertEqual(headers['x-amz-content-sha256'], hashlib.sha256(call.kwargs['body']).hexdigest())
+                self.assertEqual(json.loads(calls[3].kwargs['body']), sent)
+                self.assertEqual(sent, cdn.merge(other, WINDOWS, '72', sent['updatedAt']))
+
+    def test_invalid_etag_or_unknown_bucket_never_writes(self):
+        for first in [response(200, {}), response(200, {}, '*'),
+                      response(404, b'<Error><Code>NoSuchBucket</Code></Error>')]:
+            self.conn.reset_mock()
+            self.conn.getresponse.return_value = first
+            with self.assertRaises(SystemExit):
+                cdn.update_manifest(self.store, WINDOWS, '72')
+            self.assertEqual([c.args[0] for c in self.conn.request.call_args_list], ['GET'])
+
+    def test_conflict_rechecks_newer_version(self):
+        self.conn.getresponse.side_effect = [
+            response(200, {}, '"a"'), response(412),
+            response(200, {'platforms': {'windows-rust': {'version': '0.9.0'}}}, '"b"'),
+        ]
+        with self.assertRaisesRegex(SystemExit, '0.9.0'):
+            cdn.update_manifest(self.store, WINDOWS, '72')
+        self.assertEqual([c.args[0] for c in self.conn.request.call_args_list], ['GET', 'PUT', 'GET'])
+
+    def test_conflict_limit_does_not_repeat_upload_or_clean_staging(self):
+        self.conn.getresponse.side_effect = [response(200, {}, '"before"')] + [
+            item for i in range(6) for item in (response(200, {}, f'"rev-{i}"'), response(412))
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = [Path(tmp) / e['name'] for e in WINDOWS]
+            for path in paths:
+                path.write_bytes(b'example')
+            with patch.dict(cdn.os.environ, self.settings, clear=True), patch.object(cdn, 'env_file', return_value={}), \
+                    patch.object(sys, 'argv', ['publish_cdn.py', '--run', 'fixture']), \
+                    patch.object(tempfile, 'mkdtemp', return_value=tmp), patch.object(cdn, 'download', return_value=paths), \
+                    patch.object(cdn, 'rclone') as rclone, patch.object(cdn.subprocess, 'run') as external:
+                with self.assertRaisesRegex(SystemExit, '6 次条件写冲突'):
+                    cdn.main()
+                external.assert_not_called()
+                self.assertEqual([c.args[0] for c in rclone.call_args_list], ['copyto', 'copyto'])
+                self.assertEqual({c.args[1] for c in rclone.call_args_list}, {str(p) for p in paths})
+        writes = [c for c in self.conn.request.call_args_list if c.args[0] == 'PUT']
+        self.assertEqual([c.kwargs['headers']['if-match'] for c in writes], [f'"rev-{i}"' for i in range(6)])
+        self.assertEqual(self.sleep.call_count, 5)
 
 
 if __name__ == '__main__':

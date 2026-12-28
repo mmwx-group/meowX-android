@@ -12,9 +12,10 @@ latest.json 里同名的三个条目由本脚本写；android / windows / linux 
 App 的应用内更新只读自己的那一项（lib/common/request.dart checkForUpdate），文档站下载页读整份清单。
 
 可以分平台发布。每次选中的桌面平台须备齐该平台的全部架构和包型，缺件时在上传前停止。
-必须与 Go、TV 等写同一清单的任务串行发布。此处 rclone 整份写回，重读和事后检查不能防止并发覆盖。
+清单通过 R2 的 ETag 条件写入。冲突后重读并重新合并，仅重试清单。仍须错开无条件写入的发布工具和同名包上传。
 
-依赖：rclone（远端与桶名见 ~/.config/meowx/publish.env 的 R2_REMOTE / R2_BUCKET）、gh。
+依赖：rclone 传包，gh 查运行状态。R2_REMOTE 和 R2_BUCKET 沿用原配置。正式写入清单还需与该远端同一账户的
+R2_ACCOUNT_ID、R2_ACCESS_KEY_ID 和 R2_SECRET_ACCESS_KEY。可用环境变量或 ~/.config/meowx/publish.env。
 用法：
   python3 scripts/publish_cdn.py --run 45876201663            # 取这次运行暂存的包并发布，成功后删掉这份暂存
   python3 scripts/publish_cdn.py --dist dist/release --dry-run  # 用本地目录里的包，只打印不上传
@@ -32,10 +33,19 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
+import xml.etree.ElementTree as ET
 from pathlib import Path
+
+if __package__:
+    from .stage_r2 import R2
+else:
+    from stage_r2 import R2
 
 PUBLIC_BASE = 'https://dl.miaomiaowux.com'
 PREFIX = 'meowx'
+MANIFEST_KEY = f'{PREFIX}/latest.json'
+MANIFEST_ATTEMPTS = 6
 STAGING = '_staging'  # build.yaml 各端暂存包的位置：meowx/_staging/<运行 id>/（见 scripts/stage_r2.py）
 REPO = 'mmwx-group/meowX-android'
 _NAME = re.compile(r'^MeowX-Rust-(?P<version>[0-9][^-]*)-(?P<platform>android|windows|linux)-(?P<rest>.+)$')
@@ -155,6 +165,60 @@ def merge(doc: dict, entries: list[dict], build: str, now: str) -> dict:
     return {**doc, 'platforms': platforms, 'updatedAt': now}
 
 
+def utc_now() -> str:
+    return dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace('+00:00', 'Z')
+
+
+def get_manifest(r2: R2) -> tuple[dict, str | None]:
+    # 正文和 ETag 必须来自同一次源站 GET。只有明确的 NoSuchKey 才能尝试首次创建。
+    response = r2.request('GET', MANIFEST_KEY, allow_status=(404,))
+    if response.status == 404:
+        try:
+            if ET.fromstring(response.body).findtext('{*}Code') == 'NoSuchKey':
+                return {}, None
+        except ET.ParseError:
+            pass
+        sys.exit(f'无法确认 {MANIFEST_KEY} 不存在，停止发布')
+    etag = response.etag
+    if response.status != 200 or not etag or not re.fullmatch(r'"[!#-~]+"', etag):
+        sys.exit(f'{MANIFEST_KEY} 未返回有效的强 ETag，停止发布')
+    try:
+        doc = json.loads(response.body)
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        sys.exit(f'{MANIFEST_KEY} 无法解析，停止发布')
+    if not isinstance(doc, dict) or not isinstance(doc.get('platforms', {}), dict):
+        sys.exit(f'{MANIFEST_KEY} 结构无效，停止发布')
+    return doc, etag
+
+
+def put_manifest(r2: R2, doc: dict, etag: str | None) -> bool:
+    body = (json.dumps(doc, ensure_ascii=False, indent=2) + '\n').encode('utf-8')
+    condition = {'if-none-match': '*'} if etag is None else {'if-match': etag}
+    response = r2.request(
+        'PUT', MANIFEST_KEY, body=body, payload_hash=hashlib.sha256(body).hexdigest(),
+        extra={'content-type': 'application/json', 'cache-control': 'no-cache', **condition},
+        allow_status=(409, 412),
+    )
+    if response.status in (409, 412):
+        return False
+    if not 200 <= response.status < 300:
+        sys.exit(f'{MANIFEST_KEY} 条件写入失败，HTTP {response.status}')
+    return True
+
+
+def update_manifest(r2: R2, entries: list[dict], build: str) -> dict:
+    for attempt in range(1, MANIFEST_ATTEMPTS + 1):
+        current, etag = get_manifest(r2)
+        # 重试时也要按最新清单检查版本、同名包摘要和文件完整性。
+        doc = merge(current, entries, build, utc_now())
+        if put_manifest(r2, doc, etag):
+            return doc
+        if attempt < MANIFEST_ATTEMPTS:
+            print(f'清单并发冲突（{attempt}/{MANIFEST_ATTEMPTS}），将重读合并')
+            time.sleep(2 * attempt)
+    sys.exit(f'{MANIFEST_KEY} 连续 {MANIFEST_ATTEMPTS} 次条件写冲突，停止发布并保留暂存')
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     src = ap.add_mutually_exclusive_group(required=True)
@@ -190,19 +254,19 @@ def main() -> None:
     if len(versions) != 1:
         sys.exit(f'这批包的版本不一致：{sorted(versions)}')
 
-    now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace('+00:00', 'Z')
-    old_text = rclone('cat', f'{root}/latest.json', capture=True)
-    doc = merge(json.loads(old_text), entries, build_number(), now)
-    new_text = json.dumps(doc, ensure_ascii=False, indent=2) + '\n'
-
     print(f'----- 将上传到 {root} -----')
     for e in entries:
         print(f"  {e['platform']}/{e['name']}  ({e['kind']}, {e['size'] / 1048576:.1f} MB)")
     print('  latest.json：' + '、'.join(sorted({e['platform'] for e in entries})))
+    build = build_number()
     if args.dry_run:
-        print(new_text)
+        current = json.loads(rclone('cat', f'{root}/latest.json', capture=True))
+        print(json.dumps(merge(current, entries, build, utc_now()), ensure_ascii=False, indent=2))
         return
 
+    r2 = R2({**cfg, **os.environ, 'R2_BUCKET': bucket})
+    current, _ = get_manifest(r2)
+    merge(current, entries, build, utc_now())  # 传包前先拦截缺件、降级和同名异包
     for e in entries:
         ctype = {'apk': 'application/vnd.android.package-archive', 'setup': 'application/vnd.microsoft.portable-executable',
                  'portable': 'application/zip', 'deb': 'application/vnd.debian.binary-package'}.get(e['kind'], 'application/octet-stream')
@@ -210,15 +274,9 @@ def main() -> None:
                '--header-upload', f'Content-Type: {ctype}',
                '--header-upload', 'Cache-Control: public, max-age=31536000, immutable', '--stats-one-line', '-P')
 
-    # 写清单前重读：期间别的仓库发版改过清单，就基于新的重新合并
-    latest = json.loads(rclone('cat', f'{root}/latest.json', capture=True))
-    if latest != json.loads(old_text):
-        print('清单在上传期间被改过，基于新内容重新合并')
-        new_text = json.dumps(merge(latest, entries, build_number(), now), ensure_ascii=False, indent=2) + '\n'
-    out = work / 'latest.json'
-    out.write_text(new_text)
-    rclone('copyto', str(out), f'{root}/latest.json', '--s3-no-check-bucket',
-           '--header-upload', 'Content-Type: application/json', '--header-upload', 'Cache-Control: no-cache')
+    published = update_manifest(r2, entries, build)
+    sent = published['platforms']
+    now = published['updatedAt']
 
     print('----- 校验公网地址 -----')
     fail = False
@@ -232,11 +290,10 @@ def main() -> None:
                                      check=True, capture_output=True).stdout)
     mine = {e['platform'] for e in entries}
     for key in sorted(mine):
-        ok = live['platforms'].get(key, {}).get('version') == entries[0]['version']
+        ok = live['platforms'].get(key) == sent[key]
         fail |= not ok
         print(f"  {'✓' if ok else '✗'} latest.json {key} = {live['platforms'].get(key, {}).get('version')}")
-    # 别的平台应和写入前读到的一样；不一样说明有人（meowC CI、publish-r2.sh）同时写了清单，可能互相覆盖了，人工看一眼
-    sent = json.loads(new_text)['platforms']
+    # 以条件写成功的那份清单为准。后续变化只告警并保留暂存，不能拿旧快照重写。
     changed = sorted(k for k in set(sent) | set(live['platforms']) if k not in mine and sent.get(k) != live['platforms'].get(k))
     if changed:
         fail = True
