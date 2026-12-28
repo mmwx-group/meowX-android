@@ -1,0 +1,1858 @@
+diff --git a/android/app/build.gradle.kts b/android/app/build.gradle.kts
+index 5e262ce77c33514a3be019d511e303c8dd72bd9a..091791e7bb3f89e13991359d303ecf84ab61ed92 100644
+--- a/android/app/build.gradle.kts
++++ b/android/app/build.gradle.kts
+@@ -14,7 +14,8 @@ val mStoreFile = file("keystore.jks")
+ val mStorePassword: String? = localProperties.getProperty("storePassword")
+ val mKeyAlias: String? = localProperties.getProperty("keyAlias")
+ val mKeyPassword: String? = localProperties.getProperty("keyPassword")
+-val isRelease = mStoreFile.exists() && mStorePassword != null && mKeyAlias != null && mKeyPassword != null
++val feedbackApk = providers.environmentVariable("MMWX_TEST_APK").orNull == "1"
++val isRelease = !feedbackApk && mStoreFile.exists() && mStorePassword != null && mKeyAlias != null && mKeyPassword != null
+ 
+ android {
+     namespace = "com.appshub.bettbox"
+@@ -32,6 +33,8 @@ android {
+ 
+     defaultConfig {
+         applicationId = "com.miaomiaowux.app"
++        if (feedbackApk) applicationIdSuffix = ".feedback"
++        manifestPlaceholders["legacyAppLabel"] = if (feedbackApk) "MeowC 测试" else "MeowX"
+         minSdk = 26
+         targetSdk = 36
+         versionCode = flutter.versionCode
+diff --git a/android/app/src/main/AndroidManifest.xml b/android/app/src/main/AndroidManifest.xml
+index 53d8dfdae76ba1ba57e05882cbce593ee89bac0b..3d671220fb0e0a5a66e5307430a9cf8743a5271b 100644
+--- a/android/app/src/main/AndroidManifest.xml
++++ b/android/app/src/main/AndroidManifest.xml
+@@ -30,7 +30,7 @@
+         android:hardwareAccelerated="true"
+         android:icon="@mipmap/ic_launcher_light"
+         android:roundIcon="@mipmap/ic_launcher_round_light"
+-        android:label="MeowX"
++        android:label="${legacyAppLabel}"
+         android:banner="@drawable/tv_banner"
+         android:networkSecurityConfig="@xml/network_security_config"
+         android:enableOnBackInvokedCallback="false">
+@@ -286,7 +286,7 @@
+             android:name=".services.BettboxTileService"
+             android:exported="true"
+             android:icon="@drawable/ic_tile"
+-            android:label="MeowX"
++            android:label="${legacyAppLabel}"
+             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+             tools:targetApi="n">
+             <intent-filter>
+diff --git a/android/app/src/main/kotlin/com/appshub/bettbox/plugins/AppPlugin.kt b/android/app/src/main/kotlin/com/appshub/bettbox/plugins/AppPlugin.kt
+index 0bb9cdedac0a35bd32f5ec3e2e84c17f7d58ec04..ff6a23fe0071ec8bcd7b8b94f94e8d991f7f1ca4 100644
+--- a/android/app/src/main/kotlin/com/appshub/bettbox/plugins/AppPlugin.kt
++++ b/android/app/src/main/kotlin/com/appshub/bettbox/plugins/AppPlugin.kt
+@@ -197,6 +197,35 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware
+ 
+     override fun onMethodCall(call: MethodCall, result: Result) {
+         when (call.method) {
++            "subscriptionDeviceKey" -> {
++                val origin = call.arguments as? String
++                val uri = origin?.let { runCatching { java.net.URI(it) }.getOrNull() }
++                if (uri == null || uri.scheme != "https" || uri.host.isNullOrBlank() ||
++                    uri.rawUserInfo != null || uri.rawPath != "" || uri.rawQuery != null || uri.rawFragment != null) {
++                    result.error("invalid_origin", "主控地址无效", null)
++                    return
++                }
++                scope.launch {
++                    try {
++                        val key = withContext(Dispatchers.IO) {
++                            InstallationIdentity.readOrCreate(BettboxApplication.getAppContext(), uri.toASCIIString())
++                        }
++                        result.success(key)
++                    } catch (_: Exception) {
++                        result.error("identity_unavailable", "无法读取订阅设备凭据", null)
++                    }
++                }
++            }
++            "mkcloudStorageKey" -> scope.launch {
++                try {
++                    val secret = withContext(Dispatchers.IO) {
++                        InstallationIdentity.readOrCreate(BettboxApplication.getAppContext())
++                    }
++                    result.success(secret)
++                } catch (_: Exception) {
++                    result.error("key_unavailable", "无法读取本机密钥", null)
++                }
++            }
+             "moveTaskToBack" -> {
+                 activityRef?.get()?.moveTaskToBack(true)
+                 result.success(true)
+diff --git a/android/app/src/main/kotlin/com/appshub/bettbox/plugins/InstallationIdentity.kt b/android/app/src/main/kotlin/com/appshub/bettbox/plugins/InstallationIdentity.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..b09ee883d7a12c2b342928f5f6c8ec7cad8e1173
+--- /dev/null
++++ b/android/app/src/main/kotlin/com/appshub/bettbox/plugins/InstallationIdentity.kt
+@@ -0,0 +1,73 @@
++package com.appshub.bettbox.plugins
++
++import android.content.Context
++import android.security.keystore.KeyGenParameterSpec
++import android.security.keystore.KeyProperties
++import android.util.AtomicFile
++import android.util.Base64
++import java.io.File
++import java.io.RandomAccessFile
++import java.security.KeyStore
++import java.security.MessageDigest
++import java.security.SecureRandom
++import javax.crypto.Cipher
++import javax.crypto.KeyGenerator
++import javax.crypto.SecretKey
++import javax.crypto.spec.GCMParameterSpec
++
++/** 每个安装独立的 Keystore 包装密钥。仅密文写入禁止备份的应用目录。 */
++internal object InstallationIdentity {
++
++    @Synchronized
++    fun readOrCreate(context: Context, subscriptionOrigin: String? = null): String {
++        val origin = subscriptionOrigin ?: "mkcloud-v1"
++        val alias = if (subscriptionOrigin == null) "meowx.mkcloud.v1" else "meowx.subscription.v1"
++        val digest = MessageDigest.getInstance("SHA-256").digest(origin.toByteArray(Charsets.UTF_8))
++        val dir = File(context.noBackupFilesDir, if (subscriptionOrigin == null) "mkcloud-identity" else "subscription-identity")
++        check(dir.isDirectory || dir.mkdirs())
++        return RandomAccessFile(File(dir, "lock"), "rw").use { lock ->
++            lock.channel.lock().use {
++                val file = AtomicFile(File(dir, encode(digest)))
++                val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
++                val key = store.getKey(alias, null) as? SecretKey ?: run {
++                    check(dir.listFiles()?.all { it.name == "lock" } == true)
++                    val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
++                    generator.init(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
++                        .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
++                        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
++                        .setKeySize(256).build())
++                    generator.generateKey()
++                }
++                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
++                val input = if (file.baseFile.exists() || File(file.baseFile.path + ".bak").exists()) {
++                    val sealed = file.readFully()
++                    check(sealed.size == 60)
++                    cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, sealed, 0, 12))
++                    cipher.updateAAD(digest)
++                    cipher.doFinal(sealed, 12, sealed.size - 12)
++                } else {
++                    val value = ByteArray(32).also { SecureRandom().nextBytes(it) }
++                    cipher.init(Cipher.ENCRYPT_MODE, key)
++                    cipher.updateAAD(digest)
++                    val sealed = cipher.iv + cipher.doFinal(value)
++                    check(sealed.size == 60)
++                    val output = file.startWrite()
++                    try {
++                        output.write(sealed)
++                        file.finishWrite(output)
++                    } catch (error: Exception) {
++                        file.failWrite(output)
++                        throw error
++                    }
++                    check(file.readFully().contentEquals(sealed))
++                    value
++                }
++                check(input.size == 32)
++                try { encode(input) } finally { input.fill(0) }
++            }
++        }
++    }
++
++    private fun encode(bytes: ByteArray): String =
++        Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
++}
+diff --git a/core/action.go b/core/action.go
+index dbd7e19ebafc71bbcc8b7438cb0cab61c4fe9b51..d3e2078799961d659172fa08f60918c5a0b2ce27 100644
+--- a/core/action.go
++++ b/core/action.go
+@@ -287,6 +287,11 @@ func handleAction(action *Action, result ActionResult) {
+ 			result.success(value)
+ 		})
+ 		return
++	case meowMkcloudMethod:
++		handleMeowMkcloud(action.Data.(string), func(value string) {
++			result.success(value)
++		})
++		return
+ 	case meowAkileMethod:
+ 		handleMeowAkile(action.Data.(string), func(value string) {
+ 			result.success(value)
+diff --git a/core/meow_mkcloud.go b/core/meow_mkcloud.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..e90300d6c6cc8bd9db8b153f81588a7f5eecb3a5
+--- /dev/null
++++ b/core/meow_mkcloud.go
+@@ -0,0 +1,159 @@
++package main
++
++import (
++	"bytes"
++	"context"
++	"encoding/json"
++	"fmt"
++	"io"
++	"net"
++	"net/http"
++	"net/netip"
++	"regexp"
++	"strings"
++	"time"
++)
++
++const meowMkcloudMethod Method = "meowMkcloud"
++
++type mkcloudResult struct {
++	ID      string `json:"hosting_id"`
++	IP      string `json:"ip,omitempty"`
++	Removed string `json:"removed_ip,omitempty"`
++	Error   string `json:"error,omitempty"`
++}
++
++var mkcloudID = regexp.MustCompile(`^[1-9][0-9]{0,17}$`)
++var mkcloudKey = regexp.MustCompile(`^pwl_[A-Za-z0-9_-]{8,256}$`)
++
++func mkcloudClient() *http.Client {
++	client := meowReportHTTPClient(nil, "tcp4", 12*time.Second)
++	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
++	return client
++}
++
++func mkcloudExit(client *http.Client, endpoints []string) string {
++	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
++	defer cancel()
++	ch := make(chan string, len(endpoints))
++	for _, ep := range endpoints {
++		go func(ep string) {
++			ip := ""
++			defer func() { ch <- ip }()
++			req, err := http.NewRequestWithContext(ctx, http.MethodGet, ep, nil)
++			if err != nil {
++				return
++			}
++			resp, err := client.Do(req)
++			if err != nil {
++				return
++			}
++			defer resp.Body.Close()
++			if resp.StatusCode != http.StatusOK {
++				return
++			}
++			body, err := io.ReadAll(io.LimitReader(resp.Body, 128))
++			if err != nil {
++				return
++			}
++			addr, err := netip.ParseAddr(strings.TrimSpace(string(body)))
++			if _, ok := meowAkilePublicIPv4(addr.String()); err != nil || !addr.Is4() || !ok {
++				return
++			}
++			for _, cidr := range []string{"192.0.0.0/24", "192.0.2.0/24", "192.88.99.0/24", "198.51.100.0/24", "203.0.113.0/24"} {
++				if netip.MustParsePrefix(cidr).Contains(addr) {
++					return
++				}
++			}
++			ip = addr.String()
++		}(ep)
++	}
++	for range endpoints {
++		if ip := <-ch; ip != "" {
++			return ip
++		}
++	}
++	return ""
++}
++
++func mkcloudAdd(ctx context.Context, client *http.Client, endpoint, id, key, ip string) mkcloudResult {
++	result := mkcloudResult{ID: id}
++	if !mkcloudID.MatchString(id) || !mkcloudKey.MatchString(key) {
++		result.Error = "产品编号或 API Key 无效"
++		return result
++	}
++	if ip == "" {
++		result.Error = "无法获取直连公网 IPv4"
++		return result
++	}
++	payload, _ := json.Marshal(map[string]any{"api": 1, "api_action": "add_whitelist", "ip": ip})
++	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint+"?m=provincewhitelist&hosting_id="+id, bytes.NewReader(payload))
++	if err != nil {
++		result.Error = "Mkcloud 地址无效"
++		return result
++	}
++	req.Header.Set("Content-Type", "application/json")
++	req.Header.Set("X-API-Key", key)
++	resp, err := client.Do(req)
++	if err != nil {
++		result.Error = "无法直连 Mkcloud"
++		return result
++	}
++	defer resp.Body.Close()
++	if resp.StatusCode != http.StatusOK {
++		result.Error = fmt.Sprintf("Mkcloud HTTP %d，请检查 API 配置", resp.StatusCode)
++		return result
++	}
++	var doc struct {
++		Code    json.Number `json:"code"`
++		Removed string      `json:"removed_ip"`
++		Data    struct {
++			Removed string `json:"removed_ip"`
++		} `json:"data"`
++	}
++	body, err := io.ReadAll(io.LimitReader(resp.Body, 65536))
++	if err != nil || json.Unmarshal(body, &doc) != nil || doc.Code != "0" {
++		result.Error = "添加失败，请检查产品编号、API 开关和密钥"
++		return result
++	}
++	result.IP = ip
++	old := doc.Removed
++	if old == "" {
++		old = doc.Data.Removed
++	}
++	if _, _, err := net.ParseCIDR(old); err == nil || net.ParseIP(old) != nil {
++		result.Removed = old
++	}
++	return result
++}
++
++func handleMeowMkcloud(input string, done func(string)) {
++	go func() {
++		var params struct {
++			ID   string `json:"hosting_id"`
++			Key  string `json:"key"`
++			Skip string `json:"skip_ip"`
++		}
++		if json.Unmarshal([]byte(input), &params) != nil || !mkcloudID.MatchString(params.ID) || !mkcloudKey.MatchString(params.Key) {
++			done(`{"ok":false,"error":"产品编号或 API Key 无效"}`)
++			return
++		}
++		client := mkcloudClient()
++		ip := mkcloudExit(client, []string{"https://api4.ipify.org/", "https://ipv4.icanhazip.com/"})
++		out := map[string]any{"ip": ip}
++		if ip != "" && ip == params.Skip {
++			out["ok"], out["skipped"] = true, true
++		} else {
++			r := mkcloudAdd(context.Background(), client, "https://www.mkcloud.net/index.php", params.ID, params.Key, ip)
++			out["ok"] = r.Error == ""
++			if r.Error != "" {
++				out["error"] = r.Error
++			}
++			if r.Removed != "" {
++				out["removed_ip"] = r.Removed
++			}
++		}
++		data, _ := json.Marshal(out)
++		done(string(data))
++	}()
++}
+diff --git a/core/meow_mkcloud_test.go b/core/meow_mkcloud_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..a57b47ac22d658cd00f72ae6e80933f89a419c03
+--- /dev/null
++++ b/core/meow_mkcloud_test.go
+@@ -0,0 +1,55 @@
++package main
++
++import (
++	"context"
++	"encoding/json"
++	"net/http"
++	"net/http/httptest"
++	"strings"
++	"testing"
++)
++
++func TestMkcloudRequest(t *testing.T) {
++	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		switch r.URL.Path {
++		case "/ip", "/reject":
++			if r.Header.Get("X-API-Key") != "" {
++				t.Error("secret leaked")
++			}
++			if r.URL.Path == "/ip" {
++				w.Write([]byte("8.8.8.8"))
++			} else {
++				w.Write([]byte("192.168.0.1"))
++			}
++		case "/redirect":
++			http.Redirect(w, r, "/ip", http.StatusTemporaryRedirect)
++		case "/error":
++			w.Write([]byte(`{"code":2,"msg":"pwl_example123"}`))
++		case "/index.php":
++			var data map[string]any
++			if r.Method != "POST" || r.URL.RawQuery != "m=provincewhitelist&hosting_id=42" || r.Header.Get("X-API-Key") != "pwl_example123" || json.NewDecoder(r.Body).Decode(&data) != nil || data["api"] != float64(1) || data["api_action"] != "add_whitelist" || data["ip"] != "8.8.8.8" {
++				t.Error("unexpected request")
++			}
++			w.Write([]byte(`{"code":0,"removed_ip":"1.1.1.1/32"}`))
++		default:
++			t.Error("unexpected URL")
++		}
++	}))
++	defer server.Close()
++	client := mkcloudClient()
++	client.Transport = server.Client().Transport
++	if mkcloudExit(client, []string{server.URL + "/reject"}) != "" {
++		t.Fatal("accepted private IP")
++	}
++	ip := mkcloudExit(client, []string{server.URL + "/ip"})
++	for _, path := range []string{"/index.php", "/redirect", "/error"} {
++		r := mkcloudAdd(context.Background(), client, server.URL+path, "42", "pwl_example123", ip)
++		if path == "/index.php" {
++			if r.Removed != "1.1.1.1/32" || r.IP != "8.8.8.8" {
++				t.Fatalf("bad result: %v", r)
++			}
++		} else if r.Error == "" || strings.Contains(r.Error, "pwl_") {
++			t.Fatal("bad error handling")
++		}
++	}
++}
+diff --git a/lib/enum/enum.dart b/lib/enum/enum.dart
+index 531c40f9d6f67693977346416dfa9487dbd1efa0..cb28ba08d51cd1bdc74ebe6f2aa91175b3178167 100644
+--- a/lib/enum/enum.dart
++++ b/lib/enum/enum.dart
+@@ -277,6 +277,7 @@ enum ActionMethod {
+ 
+   /// MeowX：AkileCDN 白名单（查规则 / 一轮上报：直连查出口 IPv4、PUT 入口白名单），见 core/meow_akile.go
+   meowAkile,
++  meowMkcloud,
+ 
+   /// MeowX：主控实时通道（入口即时切换 + 订阅自动更新：配置通道、入口覆盖表、待更新队列），见 core/meow_realtime.go
+   meowRealtime,
+diff --git a/lib/meowx/app/meow_root.dart b/lib/meowx/app/meow_root.dart
+index f5e56764acc20f8b5247e074c86eec0b62fde00b..0b450ca6d51814f1bf41c4ad27c3017cfc8a71d4 100644
+--- a/lib/meowx/app/meow_root.dart
++++ b/lib/meowx/app/meow_root.dart
+@@ -18,6 +18,7 @@ import '../pages/proxies/proxies_page.dart';
+ import '../panel/client.dart';
+ import '../panel/po0.dart';
+ import '../state/akile_reporter.dart';
++import '../state/mkcloud.dart';
+ import '../state/battery_prompt.dart';
+ import '../state/connection.dart';
+ import '../state/dial_failures.dart';
+@@ -144,6 +145,9 @@ class _MeowRootState extends ConsumerState<MeowRoot> {
+     // AkileCDN 白名单：同 GGY，以设置开关为准、不跟账号走。开着、Key 合法且有节点时，启动（核心 init 完）、开关刚打开、
+     // 换 Key 时把全部节点报一次；新加的节点只报它自己；只删了节点不报；关掉 / Key 删掉 / 节点删光就停。
+     // 网络变化、回前台、10 分钟定时轮由 AkileReporter 自己管
++    ref.listenManual(initProvider, (_, initialized) {
++      if (initialized) ref.read(mkcloudProvider).start();
++    }, fireImmediately: true);
+     _akileSub = ref.listenManual(
+       Provider<(bool, String, String, bool)>((r) {
+         // 节点列表拼成规则 ID 串比较：freezed 列表的 == 只认同一个实例
+diff --git a/lib/meowx/config/subscription_device.dart b/lib/meowx/config/subscription_device.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..aa6bc268a2fabb02d607e1d00b3674a777a44523
+--- /dev/null
++++ b/lib/meowx/config/subscription_device.dart
+@@ -0,0 +1,128 @@
++import 'dart:convert';
++
++const deviceKeyHeader = 'X-MeowX-Device-Key';
++const devicePlatformHeader = 'X-MeowX-Device-Platform';
++
++// 主控可以部署在反代前缀下。安装标识按源存储，请求和每一跳还须匹配已登录的路径前缀。
++final _subscriptionPath = RegExp(
++  r'/(?:x/[^/]+|api/(?:clash/subscribe|user/package-subscribe|subscribe))/?$',
++);
++
++String? _prefix(Uri uri) {
++  final match = _subscriptionPath.firstMatch(uri.path);
++  return match == null ? null : uri.path.substring(0, match.start);
++}
++
++bool isManualDeviceLink(Uri uri) =>
++    uri.path.endsWith('/api/user/device-subscribe') ||
++    uri.queryParametersAll.keys.any(
++      (key) => key.toLowerCase() == 'device_token',
++    );
++
++/// 身份只属于登录过的主控源。外部订阅即使同名、带实时通道地址或形似主控路径也不可信。
++String? subscriptionDeviceOrigin(String url, String? panel) {
++  final raw = panel?.trim() ?? '';
++  final base = Uri.tryParse(raw.contains('://') ? raw : 'https://$raw');
++  final target = Uri.tryParse(url);
++  if (base == null ||
++      !base.isScheme('https') ||
++      base.host.isEmpty ||
++      base.userInfo.isNotEmpty ||
++      base.hasQuery ||
++      base.hasFragment ||
++      raw.contains('\\') ||
++      target == null ||
++      !target.isScheme('https') ||
++      target.host.isEmpty ||
++      target.userInfo.isNotEmpty ||
++      url.contains('\\') ||
++      target.origin != base.origin ||
++      _prefix(target) != base.path.replaceFirst(RegExp(r'/+$'), '')) {
++    return null;
++  }
++  if (isManualDeviceLink(target)) return null;
++  if (RegExp(r'%(?:2f|5c)', caseSensitive: false).hasMatch(target.path)) {
++    return null;
++  }
++  return base.origin;
++}
++
++class SubscriptionDeviceException implements Exception {
++  const SubscriptionDeviceException(this.message);
++  final String message;
++
++  @override
++  String toString() => message;
++}
++
++/// 合并并发刷新。密钥从系统安全存储读取，订阅文件、偏好和运行日志中均不留副本。
++class SubscriptionDevices {
++  SubscriptionDevices(this.readOrCreate, this.platform);
++  final Future<String> Function(String origin) readOrCreate;
++  final String platform;
++  final _pending = <String, Future<String>>{};
++
++  Future<Map<String, String>?> headers(
++    String url,
++    String? panel,
++    Map<String, String>? existing,
++  ) async {
++    final clean = existing == null ? null : Map<String, String>.of(existing);
++    clean?.removeWhere((k, _) => isDeviceHeader(k));
++    final target = Uri.tryParse(url);
++    if (target != null &&
++        isManualDeviceLink(target) &&
++        (!target.isScheme('https') ||
++            target.host.isEmpty ||
++            target.userInfo.isNotEmpty)) {
++      throw const SubscriptionDeviceException('设备专属订阅必须使用有效的 HTTPS 地址。');
++    }
++    final origin = subscriptionDeviceOrigin(url, panel);
++    if (origin == null ||
++        !const {'android', 'windows', 'linux'}.contains(platform)) {
++      return clean;
++    }
++    try {
++      final key = await (_pending[origin] ??=
++          Future.sync(() => readOrCreate(origin)).whenComplete(() {
++            _pending.remove(origin);
++          }));
++      if (!RegExp(r'^[A-Za-z0-9_-]{43}$').hasMatch(key) ||
++          base64Url.encode(base64Url.decode('$key=')).replaceAll('=', '') !=
++              key) {
++        throw const FormatException();
++      }
++      return {...?clean, deviceKeyHeader: key, devicePlatformHeader: platform};
++    } catch (_) {
++      throw const SubscriptionDeviceException(
++        '无法访问本机订阅设备凭据，请解锁系统密钥库后重试。已保留原配置。',
++      );
++    }
++  }
++}
++
++bool isDeviceHeader(String key) => const {
++  'x-meowx-device-key',
++  'x-meowx-device-platform',
++  'x-meowx-device-id',
++}.contains(key.toLowerCase());
++
++/// 避免自动跳转把安装凭据交给第三方或设备专属链接。
++Uri deviceRedirect(Uri current, String? location) {
++  final next =
++      location == null || location.contains('\\') || isManualDeviceLink(current)
++      ? null
++      : Uri.tryParse(location);
++  final prefix = _prefix(current);
++  if (next != null && prefix != null) {
++    final resolved = current.resolveUri(next);
++    if (subscriptionDeviceOrigin(
++          resolved.toString(),
++          '${current.origin}$prefix',
++        ) !=
++        null) {
++      return resolved;
++    }
++  }
++  throw const SubscriptionDeviceException('主控订阅跳转地址不受信任，已保留原配置。');
++}
+diff --git a/lib/meowx/config/subscription_headers.dart b/lib/meowx/config/subscription_headers.dart
+index 164f7227cf4b45ea92e10b3d302f7273fd2666d0..f45126f819e19b0a63149233db5c7722a554f3c4 100644
+--- a/lib/meowx/config/subscription_headers.dart
++++ b/lib/meowx/config/subscription_headers.dart
+@@ -40,7 +40,7 @@ Future<T> fetchClashSubscription<T>(Future<T> Function(String? userAgent) get, L
+ }
+ 
+ const _shareLinkSchemes = {
+-  'vmess', 'vless', 'ss', 'ssr', 'trojan', 'hysteria', 'hysteria2', 'hy2', 'tuic', 'anytls', 'wireguard', 'socks5', 'mieru',
++  'vmess', 'vless', 'ss', 'ssr', 'trojan', 'hysteria', 'hysteria2', 'hy2', 'tuic', 'anytls', 'wireguard', 'socks5', 'mieru', 'xwan',
+ };
+ 
+ /// 订阅内容是「通用订阅」：一行一个分享链接（vmess:// vless:// ss:// …），整段 base64 编码或明文都算。Clash YAML 不算。
+diff --git a/lib/meowx/net/subscription_fetch.dart b/lib/meowx/net/subscription_fetch.dart
+index 575b4d99329d8e53e1fcb96b42ddb6a797606992..4cfe29414205e39cf11abbedc3e4e4992c2e7243 100644
+--- a/lib/meowx/net/subscription_fetch.dart
++++ b/lib/meowx/net/subscription_fetch.dart
+@@ -6,6 +6,8 @@ import 'dart:typed_data';
+ import 'package:dio/dio.dart';
+ import 'package:dio/io.dart';
+ 
++import '../config/subscription_device.dart';
++
+ /// 拉订阅（导入 / 刷新 / 账户订阅 / 主控推送重拉 / 到期同步都经 [Request.getFileResponseForUrl] 走到这里）时，
+ /// 连接层失败（握手被掐、连接被重置 / 关闭 / 拒绝、连不上、超时）就换一条路再试，成功即止，每条路各一次。
+ ///
+@@ -326,6 +328,29 @@ class SubscriptionFetcher {
+   }
+ }
+ 
++/// 已明确拒绝时立即终止，不能换 UA 或去掉设备标识重试。
++Future<Response<dynamic>> getDeviceSubscription(Uri initial, Future<Response<dynamic>> Function(Uri) get) async {
++  var uri = initial;
++  for (var step = 0; step <= 5; step++) {
++    final reply = await get(uri);
++    final status = reply.statusCode;
++    if (status == 200) return reply;
++    if (const {301, 302, 303, 307, 308}.contains(status)) {
++      uri = deviceRedirect(uri, reply.headers.value(HttpHeaders.locationHeader));
++      continue;
++    }
++    final reason = switch (status) {
++      400 => '设备参数有误',
++      403 => '设备已撤销或无订阅权限',
++      409 => '设备名额已满或发生冲突',
++      503 => '设备地址池或服务暂不可用',
++      _ => '服务器拒绝订阅请求',
++    };
++    throw SubscriptionDeviceException('$reason（HTTP $status），已保留原配置。');
++  }
++  throw const SubscriptionDeviceException('主控订阅重定向过多，已保留原配置。');
++}
++
+ /// 真的去连：三种路各自一个 HttpClient。[context] 只给测试用（信任测试证书）；生产里 null。
+ class SubscriptionHttp {
+   SubscriptionHttp({
+@@ -362,18 +387,29 @@ class SubscriptionHttp {
+     Duration connectTimeout,
+     CancelToken cancel,
+   ) async {
+-    if (route == SubFetchRoute.direct && bypassDirect != null) {
++    // 带安装凭据的请求必须严格校验证书并逐跳检查目的地，旧原生直连会自行跟随重定向。
++    final target = Uri.parse(url);
++    final identified = options.headers?.keys.any(isDeviceHeader) ?? false;
++    final manual = isManualDeviceLink(target);
++    final guarded = identified || manual;
++    if (guarded && (!target.isScheme('https') || target.userInfo.isNotEmpty || (manual && identified))) {
++      throw const SubscriptionDeviceException('设备订阅地址或凭据冲突，已保留原配置。');
++    }
++    if (!guarded && route == SubFetchRoute.direct && bypassDirect != null) {
+       final res = await bypassDirect!(url, options, connectTimeout);
+       if (res != null) return res;
+     }
+-    final target = Uri.parse(url);
+     final dio = Dio(BaseOptions(connectTimeout: connectTimeout, sendTimeout: sendTimeout, receiveTimeout: receiveTimeout));
+     dio.httpClientAdapter = IOHttpClientAdapter(
+       createHttpClient: () {
+         final client = HttpClient(context: context)
+           ..autoUncompress = false
+           ..userAgent = userAgent();
+-        if (acceptBadCertificates) client.badCertificateCallback = (_, _, _) => true;
++        if (guarded) {
++          client.badCertificateCallback = (_, _, _) => false;
++        } else if (acceptBadCertificates) {
++          client.badCertificateCallback = (_, _, _) => true;
++        }
+         switch (route) {
+           case SubFetchRoute.viaCore:
+             client.findProxy = proxyFor;
+@@ -386,7 +422,25 @@ class SubscriptionHttp {
+         return client;
+       },
+     );
+-    return dio.get<dynamic>(url, options: options, cancelToken: cancel).whenComplete(() => dio.close());
++    try {
++      if (!guarded) return await dio.get<dynamic>(url, options: options, cancelToken: cancel);
++      return await getDeviceSubscription(target, (uri) async {
++        try {
++          final response = await dio.getUri<dynamic>(
++            uri,
++            options: options.copyWith(followRedirects: false, validateStatus: (status) => status != null),
++            cancelToken: cancel,
++          );
++          response.requestOptions.headers.removeWhere((key, _) => isDeviceHeader(key));
++          return response;
++        } on DioException catch (e) {
++          e.requestOptions.headers.removeWhere((key, _) => isDeviceHeader(key));
++          rethrow;
++        }
++      });
++    } finally {
++      dio.close();
++    }
+   }
+ 
+   /// 把原生那边回的 status / url / headers / body 包成 dio 的 [Response]；状态码不是 2xx 时同 dio 默认抛 badResponse。
+diff --git a/lib/meowx/pages/me/me_page.dart b/lib/meowx/pages/me/me_page.dart
+index 891d52cc087213daeabdc5614976c095abca45ff..18c6e3ef84b3dc33cb820a5731a9ba2bb9719be4 100644
+--- a/lib/meowx/pages/me/me_page.dart
++++ b/lib/meowx/pages/me/me_page.dart
+@@ -20,6 +20,7 @@ import '../../theme/widgets.dart';
+ import '../../update/update_state.dart';
+ import '../../state/mesh.dart';
+ import '../settings/assist_page.dart';
++import '../../state/mkcloud.dart';
+ import '../settings/networking_page.dart';
+ import '../settings/proxy_apps_page.dart';
+ import '../settings/wifi_switch_page.dart';
+@@ -378,7 +379,7 @@ class _EntryList extends ConsumerWidget {
+           entry(_Glyph.keyboard, '全局快捷键', null, page('全局快捷键', const HotkeyRows()), platform: true),
+         ],
+         entry(_Glyph.server, '本地代理', '$port · ${allowLan ? '局域网可用' : '仅本机'}', page('本地代理', const LocalProxyRows())),
+-        entry(_Glyph.assist, '辅助功能', assistSummary(meow), () => showMeSheet(context, const AssistPage())),
++        entry(_Glyph.assist, '辅助功能', assistSummary(meow, mkcloud: ref.watch(mkcloudProvider.select((m) => m.enabled))), () => showMeSheet(context, const AssistPage())),
+         // 只有一个开关，直接放在列表里，不进二级页
+         LogSwitchRow(leading: icon(_Glyph.log)),
+         entry(
+diff --git a/lib/meowx/pages/settings/assist_page.dart b/lib/meowx/pages/settings/assist_page.dart
+index ca48ab31b9c16441b449c0fb9c12550f90b26810..962528bfbbe719135608231229b118452efa7233 100644
+--- a/lib/meowx/pages/settings/assist_page.dart
++++ b/lib/meowx/pages/settings/assist_page.dart
+@@ -7,6 +7,8 @@ import '../../panel/ggy.dart';
+ import '../../state/meow_settings.dart';
+ import '../me/me_kit.dart';
+ import 'akile_nodes_page.dart';
++import '../../state/mkcloud.dart';
++import 'mkcloud_page.dart';
+ import 'ggy_tokens_page.dart';
+ import 'po0_servers_page.dart';
+ 
+@@ -20,11 +22,11 @@ const whitelistGroupTitle = '加白';
+ const po0Description = '把本机出口 IP 上报到 po0 的加白服务器（主控登记的与自己添加的），每 10 分钟及网络变化时自动加白。';
+ 
+ /// 「加白」组标题旁 ⓘ 里的说明
+-const whitelistInfo = 'po0 加白：$po0Description\n\nGGY 加白：$ggyDescription\n\n$akileTitle：$akileDescription';
++const whitelistInfo = 'po0 加白：$po0Description\n\nGGY 加白：$ggyDescription\n\n$akileTitle：$akileDescription\n\n$mkcloudTitle：$mkcloudDescription';
+ 
+ /// 手机入口行右侧的摘要：开着哪几项（都没开 =「未开启」）。
+-String assistSummary(MeowSettings m) {
+-  final on = [if (m.po0Enabled) 'po0', if (m.ggyEnabled) 'GGY', if (m.akileEnabled) 'AkileCDN'];
++String assistSummary(MeowSettings m, {bool mkcloud = false}) {
++  final on = [if (m.po0Enabled) 'po0', if (m.ggyEnabled) 'GGY', if (m.akileEnabled) 'AkileCDN', if (mkcloud) 'Mkcloud'];
+   return on.isEmpty ? '未开启' : '${on.join(' · ')} 加白';
+ }
+ 
+@@ -77,6 +79,12 @@ class AssistRows extends ConsumerWidget {
+           chevron: true,
+           onTap: () => mePush(context, const AkileNodesPage()),
+         ),
++        MeRow(
++          label: mkcloudTitle,
++          value: ref.watch(mkcloudProvider.select((m) => m.enabled)) ? '已开启' : '未开启',
++          chevron: true,
++          onTap: () => mePush(context, const MkcloudPage()),
++        ),
+       ],
+     );
+   }
+diff --git a/lib/meowx/pages/settings/mkcloud_page.dart b/lib/meowx/pages/settings/mkcloud_page.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..b9c70cd2bcae026670cf093508c6ceaa21d20eb5
+--- /dev/null
++++ b/lib/meowx/pages/settings/mkcloud_page.dart
+@@ -0,0 +1,129 @@
++import 'package:flutter/material.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++
++import '../../state/mkcloud.dart';
++import '../me/me_kit.dart';
++
++class MkcloudPage extends ConsumerStatefulWidget {
++  const MkcloudPage({super.key});
++  @override
++  ConsumerState<MkcloudPage> createState() => _MkcloudPageState();
++}
++
++class _MkcloudPageState extends ConsumerState<MkcloudPage> {
++  final id = TextEditingController();
++  final secret = TextEditingController();
++  String? validation;
++
++  @override
++  void dispose() {
++    id.dispose();
++    secret.dispose();
++    super.dispose();
++  }
++
++  Future<void> add(MkcloudReporter model) async {
++    setState(
++      () => validation = mkcloudId(id.text) == null
++          ? '请填写有效的 hosting_id 或产品 API 地址'
++          : (!mkcloudKeyValid(secret.text) ? '请填写 pwl_ 开头的 API Key' : null),
++    );
++    if (validation != null) return;
++    if (await model.put(id.text, secret.text) && mounted) {
++      id.clear();
++      secret.clear();
++    }
++  }
++
++  @override
++  Widget build(BuildContext context) {
++    final model = ref.watch(mkcloudProvider);
++    return MeSubPage.list(
++      title: mkcloudTitle,
++      children: [
++        const Text(mkcloudDescription),
++        if (model.error != null)
++          Text(
++            model.error!,
++            style: TextStyle(color: Theme.of(context).colorScheme.error),
++          ),
++        if (model.products.isNotEmpty)
++          MeSection(
++            title: '已保存的产品',
++            children: [
++              MeSwitchRow(
++                label: '自动加白',
++                value: model.enabled,
++                onChanged: model.toggle,
++              ),
++              for (final product in model.products)
++                MeRow(
++                  label: '产品 #$product',
++                  subtitle: model.results[product] ?? '尚未上报',
++                  trailing: IconButton(
++                    tooltip: '从本机移除',
++                    icon: const Icon(Icons.delete_outline),
++                    onPressed: model.saving
++                        ? null
++                        : () => model.remove(product),
++                  ),
++                ),
++              if (model.enabled)
++                TextButton(
++                  onPressed: model.busy || model.saving
++                      ? null
++                      : () => model.report(),
++                  child: Text(model.busy ? '正在上报…' : '立即加白'),
++                ),
++            ],
++          ),
++        MeSection(
++          title: '添加产品或更换密钥',
++          children: [
++            Padding(
++              padding: const EdgeInsets.all(16),
++              child: Column(
++                children: [
++                  TextField(
++                    controller: id,
++                    decoration: const InputDecoration(
++                      labelText: 'hosting_id 或产品 API 地址',
++                    ),
++                  ),
++                  TextField(
++                    controller: secret,
++                    obscureText: true,
++                    autocorrect: false,
++                    enableSuggestions: false,
++                    decoration: const InputDecoration(
++                      labelText: 'API Key（pwl_…）',
++                    ),
++                  ),
++                  if (validation != null)
++                    Text(
++                      validation!,
++                      style: TextStyle(
++                        color: Theme.of(context).colorScheme.error,
++                      ),
++                    ),
++                  const SizedBox(height: 12),
++                  FilledButton(
++                    onPressed: model.ready && !model.saving
++                        ? () => add(model)
++                        : null,
++                    child: const Text('保存到本机'),
++                  ),
++                ],
++              ),
++            ),
++          ],
++        ),
++        if (model.error != null && model.products.isEmpty)
++          TextButton(
++            onPressed: model.clear,
++            child: const Text('清除本机保存的 Mkcloud 凭据'),
++          ),
++      ],
++    );
++  }
++}
+diff --git a/lib/meowx/panel/account.dart b/lib/meowx/panel/account.dart
+index 41f75fd47870c2b60ab9bf990aab6be3b72bcf9c..9a004035b604b5471d469ac5244afb26d972426f 100644
+--- a/lib/meowx/panel/account.dart
++++ b/lib/meowx/panel/account.dart
+@@ -93,6 +93,7 @@ final importingSubProvider = StateProvider<String?>((ref) => null);
+ class AccountActions {
+   AccountActions(this.ref);
+   final Ref ref;
++  ({String host, String challenge})? _pending2fa;
+ 
+   MeowAccount get _account => ref.read(meowSettingProvider).account;
+ 
+@@ -110,12 +111,15 @@ class AccountActions {
+     final client = _client(host);
+     final r = await client.login(username: username, password: password);
+     if (r is LoginSuccess) await _store(client.base, r);
+-    if (r is LoginNeeds2FA) _update((a) => a.copyWith(host: client.base));
++    // 二步验证成功后再切换可信主控，避免把原账号身份交给未完成登录的主机。
++    _pending2fa = r is LoginNeeds2FA ? (host: client.base, challenge: r.twoFactorToken) : null;
+     return r;
+   }
+ 
+   Future<LoginResult> complete2fa({required String twoFactorToken, required String code, bool recovery = false}) async {
+-    final client = _client();
++    final pending = _pending2fa;
++    if (pending == null || pending.challenge != twoFactorToken) throw const PanelException('登录验证已过期，请重新登录');
++    final client = _client(pending.host);
+     final r = recovery
+         ? await client.loginRecovery(twoFactorToken: twoFactorToken, recoveryCode: code)
+         : await client.login2fa(twoFactorToken: twoFactorToken, code: code);
+@@ -133,6 +137,7 @@ class AccountActions {
+   }
+ 
+   Future<void> _store(String base, LoginSuccess ok) async {
++    _pending2fa = null;
+     _update((a) => a.copyWith(host: base, token: ok.token, nickname: ok.nickname, avatarUrl: ok.avatarUrl));
+   }
+ 
+@@ -140,6 +145,7 @@ class AccountActions {
+   /// 删档抛错就原样抛给界面提示，此时仍是登录态、可重试。当前档在其中时先切到剩下的第一份自有订阅，
+   /// 没有才落到内置直连档（deleteProfile 自己会切到内部顺序的第一份，通常正是直连档）。与 iOS / macOS 同一套规则。
+   Future<void> logout() async {
++    _pending2fa = null;
+     final host = Uri.tryParse(_account.host)?.host ?? '';
+     if (host.isNotEmpty) {
+       final profiles = ref.read(profilesProvider);
+diff --git a/lib/meowx/panel/models.dart b/lib/meowx/panel/models.dart
+index 3d4ba52c0b687998cb6f215d6741a305b3d1f142..67020ee90d27a193799c89fd2beecd8c07b3c126 100644
+--- a/lib/meowx/panel/models.dart
++++ b/lib/meowx/panel/models.dart
+@@ -52,7 +52,11 @@ class RemoteSubscription {
+     if (subscriptionPath.isNotEmpty) {
+       final url = subscriptionPath.startsWith('/') ? '$b$subscriptionPath' : '$b/$subscriptionPath';
+       final uri = Uri.tryParse(url);
+-      if (uri == null || _normalizedPath(uri.path).startsWith('/x/') || uri.queryParameters.containsKey('token') || subscriptionToken.isEmpty) {
++      if (uri == null ||
++          _normalizedPath(subscriptionPath).startsWith('/x/') ||
++          uri.path.endsWith('/api/user/device-subscribe') ||
++          uri.queryParameters.keys.any((k) => k.toLowerCase() == 'device_token' || k.toLowerCase() == 'token') ||
++          subscriptionToken.isEmpty) {
+         return url;
+       }
+       return uri.replace(queryParameters: {...uri.queryParameters, 'token': subscriptionToken}).toString();
+diff --git a/lib/meowx/state/installation_secret.dart b/lib/meowx/state/installation_secret.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..2707c7efd3e8e4e08b34248267bde2bac9ec4ac3
+--- /dev/null
++++ b/lib/meowx/state/installation_secret.dart
+@@ -0,0 +1,152 @@
++import 'dart:convert';
++import 'dart:ffi';
++import 'dart:io';
++import 'dart:math';
++
++import 'package:crypto/crypto.dart';
++import 'package:ffi/ffi.dart';
++import 'package:flutter/services.dart';
++import 'package:path/path.dart' as p;
++import 'package:path_provider/path_provider.dart';
++import 'package:win32/win32.dart' as win;
++
++import '../config/subscription_device.dart';
++
++final subscriptionDevices = SubscriptionDevices(
++  (origin) => _readOrCreate(origin, subscription: true),
++  Platform.operatingSystem,
++);
++
++Uint8List _randomBytes(int length) {
++  final rng = Random.secure();
++  return Uint8List.fromList(List.generate(length, (_) => rng.nextInt(256)));
++}
++
++String _encode(List<int> value) => base64Url.encode(value).replaceAll('=', '');
++
++Future<String> _readOrCreate(String origin, {bool subscription = false}) async {
++  if (Platform.isAndroid) {
++    final value = await const MethodChannel('app').invokeMethod<String>(
++      subscription ? 'subscriptionDeviceKey' : 'mkcloudStorageKey',
++      origin,
++    );
++    if (value == null) throw const FormatException();
++    return value;
++  }
++  final root = await getApplicationSupportDirectory();
++  final dir = await Directory(
++    p.join(
++      root.path,
++      subscription ? 'legacy-device-identities' : 'mkcloud-identities',
++    ),
++  ).create(recursive: true);
++  final id = sha256.convert(utf8.encode(origin)).toString();
++  final lock = await File(
++    p.join(dir.path, '$id.lock'),
++  ).open(mode: FileMode.append);
++  try {
++    await lock.lock(FileLock.blockingExclusive);
++    if (Platform.isWindows) {
++      final blob = File(p.join(dir.path, '$id.protected'));
++      if (!await blob.exists()) {
++        final tmp = File('${blob.path}.new');
++        await tmp.writeAsBytes(
++          _dpapi(_randomBytes(32), protect: true),
++          flush: true,
++        );
++        await tmp.rename(blob.path);
++      }
++      return _encode(_dpapi(await blob.readAsBytes(), protect: false));
++    }
++    if (!Platform.isLinux) throw UnsupportedError('platform');
++    // 文件里只有随机索引。密钥只进 Secret Service，不作命令行参数。
++    final ref = File(p.join(dir.path, '$id.ref'));
++    final first = !await ref.exists();
++    final label = first ? _encode(_randomBytes(16)) : await ref.readAsString();
++    if (!RegExp(r'^[a-zA-Z0-9_-]{22}$').hasMatch(label)) {
++      throw const FormatException();
++    }
++    const tool = '/usr/bin/secret-tool';
++    final attrs = [
++      'application',
++      'meowx',
++      subscription ? 'legacy-subscription-device' : 'mkcloud-storage',
++      label,
++    ];
++    if (first) {
++      final process = await Process.start(tool, [
++        'store',
++        '--label=MeowX',
++        ...attrs,
++      ]);
++      final output = Future.wait([
++        process.stdout.drain<void>(),
++        process.stderr.drain<void>(),
++      ]);
++      process.stdin.write(_encode(_randomBytes(32)));
++      await process.stdin.close();
++      await output;
++      if (await process.exitCode != 0) throw const FormatException();
++      final tmp = File('${ref.path}.new');
++      await tmp.writeAsString(label, flush: true);
++      await tmp.rename(ref.path);
++    }
++    final lookup = await Process.run(tool, ['lookup', ...attrs]);
++    if (lookup.exitCode != 0) throw const FormatException();
++    return (lookup.stdout as String).trim();
++  } finally {
++    await lock.close();
++  }
++}
++
++// 当前 Windows 用户的 DPAPI，不弹出交互提示，磁盘只留受保护的二进制。
++Uint8List _dpapi(Uint8List bytes, {required bool protect}) {
++  const forbidUi = 0x1; // CRYPTPROTECT_UI_FORBIDDEN
++  final input = calloc<win.CRYPT_INTEGER_BLOB>();
++  final output = calloc<win.CRYPT_INTEGER_BLOB>();
++  final buffer = calloc<Uint8>(bytes.length);
++  try {
++    buffer.asTypedList(bytes.length).setAll(0, bytes);
++    input.ref
++      ..cbData = bytes.length
++      ..pbData = buffer;
++    final ok = protect
++        ? win.CryptProtectData(
++            input,
++            nullptr,
++            nullptr,
++            nullptr,
++            nullptr,
++            forbidUi,
++            output,
++          )
++        : win.CryptUnprotectData(
++            input,
++            nullptr,
++            nullptr,
++            nullptr,
++            nullptr,
++            forbidUi,
++            output,
++          );
++    if (ok == 0 || output.ref.cbData == 0) throw const FormatException();
++    return Uint8List.fromList(output.ref.pbData.asTypedList(output.ref.cbData));
++  } finally {
++    buffer.asTypedList(bytes.length).fillRange(0, bytes.length, 0);
++    calloc.free(buffer);
++    calloc.free(input);
++    if (output.ref.pbData != nullptr) {
++      output.ref.pbData
++          .asTypedList(output.ref.cbData)
++          .fillRange(0, output.ref.cbData, 0);
++      win.LocalFree(output.ref.pbData);
++    }
++    calloc.free(output);
++  }
++}
++
++// 用独立的本地命名空间，含路径，和所有订阅 origin 隔离。密钥仅保存在系统安全存储中。
++Future<Uint8List> mkcloudStorageKey() async {
++  final value = await _readOrCreate('https://local.invalid/meowx/mkcloud/v1');
++  return base64Url.decode(base64Url.normalize(value));
++}
+diff --git a/lib/meowx/state/mkcloud.dart b/lib/meowx/state/mkcloud.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..230dd41e05f77f48d63195531093fa3ac43a1ecc
+--- /dev/null
++++ b/lib/meowx/state/mkcloud.dart
+@@ -0,0 +1,262 @@
++import 'dart:async';
++import 'dart:convert';
++
++import 'package:connectivity_plus/connectivity_plus.dart';
++import 'package:cryptography/cryptography.dart';
++import 'package:flutter/widgets.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:bett_box/clash/clash.dart';
++import 'package:bett_box/enum/enum.dart';
++import 'package:shared_preferences/shared_preferences.dart';
++
++import 'installation_secret.dart' show mkcloudStorageKey;
++
++const mkcloudTitle = 'Mkcloud IP 白名单';
++const mkcloudDescription =
++    '开启后，启动、网络变化及每 10 分钟检查直连公网 IPv4，自动添加到所选产品。添加会切换为 IP 模式，满额时将移除最早的一条规则（含手动添加的网段）。';
++
++String? mkcloudId(String input) {
++  final id = input.trim();
++  if (RegExp(r'^[1-9][0-9]{0,17}$').hasMatch(id)) return id;
++  final url = Uri.tryParse(id);
++  if (url == null ||
++      url.userInfo.isNotEmpty ||
++      (url.hasAuthority &&
++          (url.scheme != 'https' ||
++              url.host != 'www.mkcloud.net' ||
++              url.port != 443)) ||
++      (!url.hasAuthority && url.hasScheme) ||
++      !['/index.php', 'index.php'].contains(url.path) ||
++      url.queryParameters['m'] != 'provincewhitelist') {
++    return null;
++  }
++  final value = url.queryParameters['hosting_id'] ?? '';
++  return RegExp(r'^[1-9][0-9]{0,17}$').hasMatch(value) ? value : null;
++}
++
++bool mkcloudKeyValid(String input) =>
++    RegExp(r'^pwl_[a-zA-Z0-9_-]{8,256}$').hasMatch(input.trim());
++
++/// 只把密文存入偏好，避免在设置导出、日志和账号同步中包含凭据。
++class MkcloudStore {
++  MkcloudStore({this.getSecret = mkcloudStorageKey});
++  final Future<List<int>> Function() getSecret;
++  static const slot = 'mkcloud.encrypted.1';
++  final _aes = AesGcm.with256bits();
++
++  Future<Map<String, dynamic>?> read() async {
++    final raw = (await SharedPreferences.getInstance()).getString(slot);
++    if (raw == null) return null;
++    final box = SecretBox.fromConcatenation(
++      base64.decode(raw),
++      nonceLength: _aes.nonceLength,
++      macLength: _aes.macAlgorithm.macLength,
++    );
++    final data = await _aes.decrypt(
++      box,
++      secretKey: SecretKey(await getSecret()),
++    );
++    return jsonDecode(utf8.decode(data)) as Map<String, dynamic>;
++  }
++
++  Future<void> write(bool enabled, Map<String, String> products) async {
++    final prefs = await SharedPreferences.getInstance();
++    if (products.isEmpty) {
++      if (!await prefs.remove(slot)) throw StateError('remove');
++      return;
++    }
++    final bytes = utf8.encode(
++      jsonEncode({'enabled': enabled, 'products': products}),
++    );
++    final box = await _aes.encrypt(
++      bytes,
++      secretKey: SecretKey(await getSecret()),
++    );
++    if (!await prefs.setString(slot, base64.encode(box.concatenation()))) {
++      throw StateError('save');
++    }
++  }
++}
++
++final mkcloudProvider = ChangeNotifierProvider<MkcloudReporter>(
++  (ref) => MkcloudReporter(
++    store: MkcloudStore(),
++    send: (params) => clashCore.clashInterface.invoke<String>(
++      method: ActionMethod.meowMkcloud,
++      data: params,
++      timeout: const Duration(seconds: 22),
++    ),
++    networks: Connectivity().onConnectivityChanged,
++  )..load(),
++);
++
++class MkcloudReporter extends ChangeNotifier with WidgetsBindingObserver {
++  MkcloudReporter({required this.store, required this.send, this.networks});
++  final MkcloudStore store;
++  final Future<String> Function(String params) send;
++  final Stream<List<ConnectivityResult>>? networks;
++  final _keys = <String, String>{};
++  final _lastIp = <String, String>{};
++  final results = <String, String>{};
++  List<String> get products => _keys.keys.toList();
++  bool enabled = false, ready = false, saving = false, busy = false;
++  bool _disposed = false, _started = false;
++  // 网络切换和定时检查排队时仍须带上 skip_ip，只有手动上报才强制添加。
++  bool? _pendingCheckOnly;
++  String? error;
++  Timer? _timer, _debounce;
++  StreamSubscription<List<ConnectivityResult>>? _network;
++
++  Future<void> load() async {
++    try {
++      final config = await store.read();
++      if (_disposed) return;
++      if (config != null) {
++        final values = Map<String, String>.from(config['products'] as Map);
++        if (values.entries.any(
++          (e) => mkcloudId(e.key) != e.key || !mkcloudKeyValid(e.value),
++        )) {
++          throw const FormatException();
++        }
++        _keys.addAll(values);
++        enabled = config['enabled'] == true && values.isNotEmpty;
++      }
++    } catch (_) {
++      error = '无法读取本机密钥，请解锁系统安全存储后重试';
++    }
++    if (!_disposed) {
++      ready = true;
++      notifyListeners();
++      _sync();
++    }
++  }
++
++  void start() {
++    if (_started || _disposed) return;
++    _started = true;
++    WidgetsBinding.instance.addObserver(this);
++    _sync();
++  }
++
++  void _sync() {
++    _timer?.cancel();
++    _network?.cancel();
++    _debounce?.cancel();
++    if (!_started || !ready || !enabled || _disposed) return;
++    _network = networks?.listen((_) => _soon(), onError: (_) {});
++    _timer = Timer.periodic(
++      const Duration(minutes: 10),
++      (_) => report(checkOnly: true),
++    );
++    unawaited(report());
++  }
++
++  void _soon() {
++    _debounce?.cancel();
++    _debounce = Timer(
++      const Duration(seconds: 3),
++      () => report(checkOnly: true),
++    );
++  }
++
++  @override
++  void didChangeAppLifecycleState(AppLifecycleState state) {
++    if (enabled && state == AppLifecycleState.resumed) _soon();
++  }
++
++  Future<bool> put(String input, String key) async {
++    final id = mkcloudId(input);
++    if (id == null || !mkcloudKeyValid(key)) return false;
++    return _commit(enabled, {..._keys, id: key.trim()});
++  }
++
++  Future<bool> remove(String id) => _commit(enabled, {..._keys}..remove(id));
++  Future<bool> clear() => _commit(false, {});
++  Future<bool> toggle(bool value) => _commit(value, _keys);
++
++  Future<bool> _commit(bool value, Map<String, String> next) async {
++    if (!ready || saving || _disposed) return false;
++    saving = true;
++    error = null;
++    notifyListeners();
++    final copy = Map<String, String>.of(next);
++    try {
++      await store.write(value && copy.isNotEmpty, copy);
++      if (_disposed) return false;
++      _keys
++        ..clear()
++        ..addAll(copy);
++      enabled = value && copy.isNotEmpty;
++      _lastIp.clear();
++      results.clear();
++      _sync();
++      return true;
++    } catch (_) {
++      error = '保存失败，请检查系统安全存储';
++      return false;
++    } finally {
++      saving = false;
++      if (!_disposed) notifyListeners();
++    }
++  }
++
++  Future<void> report({bool checkOnly = false}) async {
++    if (!_started || !enabled || _disposed) return;
++    if (busy) {
++      _pendingCheckOnly = (_pendingCheckOnly ?? true) && checkOnly;
++      return;
++    }
++    busy = true;
++    notifyListeners();
++    try {
++      for (final item in _keys.entries.toList()) {
++        if (_disposed || !enabled || _keys[item.key] != item.value) break;
++        try {
++          final raw = await send(
++            jsonEncode({
++              'hosting_id': item.key,
++              'key': item.value,
++              if (checkOnly) 'skip_ip': _lastIp[item.key],
++            }),
++          );
++          if (_disposed || !enabled || _keys[item.key] != item.value) break;
++          final result = jsonDecode(raw) as Map;
++          if (result['ok'] == true) {
++            final ip = result['ip'] as String;
++            _lastIp[item.key] = ip;
++            if (result['skipped'] != true) {
++              final old = result['removed_ip'];
++              results[item.key] = '已添加 $ip${old == null ? '' : '，已移除 $old'}';
++            }
++          } else {
++            _lastIp.remove(item.key);
++            results[item.key] = result['error'] as String? ?? '添加失败';
++          }
++        } catch (_) {
++          if (enabled && _keys[item.key] == item.value) {
++            _lastIp.remove(item.key);
++            results[item.key] = '核心调用失败';
++          }
++        }
++      }
++    } finally {
++      busy = false;
++      if (!_disposed) notifyListeners();
++      final pending = _pendingCheckOnly;
++      _pendingCheckOnly = null;
++      if (pending != null) {
++        unawaited(report(checkOnly: pending));
++      }
++    }
++  }
++
++  @override
++  void dispose() {
++    _disposed = true;
++    _timer?.cancel();
++    _debounce?.cancel();
++    _network?.cancel();
++    if (_started) WidgetsBinding.instance.removeObserver(this);
++    super.dispose();
++  }
++}
+diff --git a/lib/meowx/state/speed_test.dart b/lib/meowx/state/speed_test.dart
+index 39a298d23e161285e4e80f35f73d1cb1dd8a355c..431be689038b11eee7f671e4fa989faf5effce37 100644
+--- a/lib/meowx/state/speed_test.dart
++++ b/lib/meowx/state/speed_test.dart
+@@ -41,6 +41,7 @@ String? speedTestProtocolTitle(String? type) {
+     'miu' => 'Miu',
+     'snell' => 'Snell',
+     'ssh' => 'SSH',
++    'xwan' => 'xwan',
+     'naive' => 'Naive',
+     _ => t,
+   };
+diff --git a/lib/meowx/state/status.dart b/lib/meowx/state/status.dart
+index ea8477bab15066c51b0489f454ccf41fea527086..b3f1f9196d1389fc0bf3340771023ddcb2b0304b 100644
+--- a/lib/meowx/state/status.dart
++++ b/lib/meowx/state/status.dart
+@@ -131,7 +131,7 @@ final proxyMetaProvider = Provider<Map<String, ProxyMeta>>((ref) {
+     final realityOpts = item['reality-opts'];
+     out[name] = ProxyMeta(
+       type: item['type']?.toString() ?? '',
+-      tls: item['tls'] == true || item['type'] == 'trojan' || item['type'] == 'hysteria2' || item['type'] == 'anytls' || item['type'] == 'miu' || item['type'] == 'naive',
++      tls: item['tls'] == true || item['type'] == 'trojan' || item['type'] == 'hysteria2' || item['type'] == 'xwan' || item['type'] == 'anytls' || item['type'] == 'miu' || item['type'] == 'naive',
+       reality: realityOpts is Map && realityOpts.isNotEmpty,
+       flow: item['flow']?.toString() ?? '',
+       network: item['network']?.toString() ?? '',
+diff --git a/lib/meowx/theme/badges.dart b/lib/meowx/theme/badges.dart
+index 34bed3a924636638219bb296190e7f95473a9858..a3d3770ca5186d1a33c72d16135123ff18fb63a4 100644
+--- a/lib/meowx/theme/badges.dart
++++ b/lib/meowx/theme/badges.dart
+@@ -37,6 +37,7 @@ class TypeBadge extends StatelessWidget {
+     'shadowsocks' || 'ss' => (label: 'ss', color: mm.good),
+     'shadowsocksr' || 'ssr' => (label: 'ssr', color: mm.good),
+     'hysteria2' || 'hysteria' => (label: 'hy2', color: mm.down),
++    'xwan' => (label: 'xwan', color: const Color(0xFF10B981)),
+     'tuic' => (label: 'tuic', color: mm.down),
+     'anytls' => (label: 'anytls', color: mm.teal),
+     'miu' => (label: 'miu', color: const Color(0xFFF2793D)),
+diff --git a/lib/models/generated/core.g.dart b/lib/models/generated/core.g.dart
+index 0d63aa3e12e205e6c9e2933d0c8880e93c89b3b5..96d7a0af61f9afb7967a037eb69b0d4089e5edf2 100644
+--- a/lib/models/generated/core.g.dart
++++ b/lib/models/generated/core.g.dart
+@@ -336,6 +336,7 @@ const _$ActionMethodEnumMap = {
+   ActionMethod.meowSpeedTestBoard: 'meowSpeedTestBoard',
+   ActionMethod.meowTailscaleStatus: 'meowTailscaleStatus',
+   ActionMethod.meowAkile: 'meowAkile',
++  ActionMethod.meowMkcloud: 'meowMkcloud',
+   ActionMethod.meowRealtime: 'meowRealtime',
+   ActionMethod.meowDirectFetch: 'meowDirectFetch',
+   ActionMethod.setState: 'setState',
+diff --git a/lib/models/profile.dart b/lib/models/profile.dart
+index 4d436bd88c2a322a25aa80fc77a56f8899aadcbb..651c9bfc7e02fed923bf99f33ac799ea9dabb3b2 100644
+--- a/lib/models/profile.dart
++++ b/lib/models/profile.dart
+@@ -8,7 +8,9 @@ import 'package:bett_box/clash/core.dart';
+ import 'package:bett_box/common/common.dart';
+ import 'package:bett_box/meowx/config/subscription_headers.dart';
+ import 'package:bett_box/meowx/config/subscription_meta.dart';
++import 'package:bett_box/meowx/state/installation_secret.dart' show subscriptionDevices;
+ import 'package:bett_box/meowx/state/mesh_whitelist.dart';
++import 'package:bett_box/state.dart' show globalState;
+ import 'package:bett_box/meowx/state/selection_sync.dart';
+ import 'package:bett_box/meowx/state/subscription_meta_store.dart';
+ import 'package:bett_box/enum/enum.dart';
+@@ -209,7 +211,13 @@ extension ProfileExtension on Profile {
+   Future<Profile> update({bool validate = true, Map<String, String>? requestHeaders}) async {
+     // MeowX：回的是通用订阅（分享链接）就换 clash.meta 的 UA 再要一次，见 fetchClashSubscription；
+     // 本主控的订阅另带 X-MeowX-Mesh: on|off（喵窝白名单直连，见 lib/meowx/state/mesh_whitelist.dart）
+-    final headers = meowSubscriptionRequestHeaders(id, url, requestHeaders);
++    final account = globalState.config.meow.account;
++    // 过期的会话仍保留账号昵称和本地订阅。退出登录或尚未完成登录时不信任仅记住的主控地址。
++    final headers = await subscriptionDevices.headers(
++      url,
++      account.token.isNotEmpty || account.nickname.isNotEmpty ? account.host : null,
++      meowSubscriptionRequestHeaders(id, url, requestHeaders),
++    );
+     final response = await fetchClashSubscription(
+       (ua) => request.getFileResponseForUrl(url, userAgent: ua, extraHeaders: headers),
+       (r) => r.data as List<int>,
+diff --git a/linux/packaging/package_linux.sh b/linux/packaging/package_linux.sh
+index 323a7e7e7f0b9b7e9c0c6633b6a46136179d5142..a599835a20365e081a19550853851cc18e5e5d02 100755
+--- a/linux/packaging/package_linux.sh
++++ b/linux/packaging/package_linux.sh
+@@ -81,7 +81,7 @@ Version: $VERSION
+ Architecture: $ARCH
+ Maintainer: MeowX <noreply@meowx.net>
+ Installed-Size: $INSTALLED_KB
+-Depends: libgtk-3-0t64 | libgtk-3-0, libayatana-appindicator3-1, libkeybinder-3.0-0, libegl1, libgles2
++Depends: libgtk-3-0t64 | libgtk-3-0, libayatana-appindicator3-1, libkeybinder-3.0-0, libsecret-tools, libegl1, libgles2
+ Recommends: libgl1-mesa-dri
+ Section: net
+ Priority: optional
+diff --git a/test/meowx/mkcloud_test.dart b/test/meowx/mkcloud_test.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..9d91d2632c28ee1aa2c16a53a2c243a19ac38b7a
+--- /dev/null
++++ b/test/meowx/mkcloud_test.dart
+@@ -0,0 +1,90 @@
++import 'dart:async';
++import 'dart:convert';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:bett_box/meowx/state/mkcloud.dart';
++import 'package:shared_preferences/shared_preferences.dart';
++
++void main() {
++  TestWidgetsFlutterBinding.ensureInitialized();
++  setUp(() => SharedPreferences.setMockInitialValues({}));
++  test('accept only product ids or Mkcloud API links', () {
++    expect(mkcloudId(' 12 '), '12');
++    expect(mkcloudId('index.php?m=provincewhitelist&hosting_id=2'), '2');
++    expect(
++      mkcloudId(
++        'https://www.mkcloud.net/index.php?m=provincewhitelist&hosting_id=93',
++      ),
++      '93',
++    );
++    for (final value in [
++      '0',
++      '-1',
++      '123&x=2',
++      'https://other.invalid/index.php?m=provincewhitelist&hosting_id=93',
++    ]) {
++      expect(mkcloudId(value), isNull);
++    }
++  });
++  test('encrypted at rest, opt-in, manual retry and removal', () async {
++    final store = MkcloudStore(getSecret: () async => List.filled(32, 3));
++    final calls = <Map>[];
++    final model = MkcloudReporter(
++      store: store,
++      send: (input) async {
++        calls.add(jsonDecode(input) as Map);
++        return '{"ok":true,"ip":"8.8.8.8","removed_ip":"1.1.1.1/32"}';
++      },
++    );
++    addTearDown(model.dispose);
++    model.start();
++    await model.load();
++    expect(await model.put('34', 'pwl_12345678'), isTrue);
++    expect(calls, isEmpty);
++    expect(
++      (await SharedPreferences.getInstance()).getString(MkcloudStore.slot),
++      isNot(contains('pwl_')),
++    );
++    expect((await store.read())?['products'], {'34': 'pwl_12345678'});
++    await model.toggle(true);
++    await Future<void>.delayed(Duration.zero);
++    expect(calls.single['hosting_id'], '34');
++    expect(model.results['34'], contains('1.1.1.1/32'));
++    await model.report(checkOnly: true);
++    expect(calls.last['skip_ip'], '8.8.8.8');
++    await model.report();
++    expect(calls.last.containsKey('skip_ip'), isFalse);
++    await model.remove('34');
++    expect(model.enabled, isFalse);
++    expect(await store.read(), isNull);
++  });
++
++  test(
++    'network change queued while reporting keeps IP deduplication',
++    () async {
++      final gate = Completer<String>();
++      final calls = <Map>[];
++      final model = MkcloudReporter(
++        store: MkcloudStore(getSecret: () async => List.filled(32, 3)),
++        send: (raw) async {
++          calls.add(jsonDecode(raw) as Map);
++          if (calls.length == 1) return gate.future;
++          return '{"ok":true,"ip":"8.8.8.8","skipped":true}';
++        },
++      );
++      addTearDown(model.dispose);
++      model.start();
++      await model.load();
++      await model.put('34', 'pwl_12345678');
++      await model.toggle(true);
++      await model.report(checkOnly: true);
++      await model.report(checkOnly: true);
++      gate.complete('{"ok":true,"ip":"8.8.8.8"}');
++      await Future<void>.delayed(Duration.zero);
++      expect(calls, hasLength(2));
++      expect(calls.last['skip_ip'], '8.8.8.8');
++      await model.toggle(false);
++      await model.report(checkOnly: true);
++      expect(calls, hasLength(2));
++    },
++  );
++}
+diff --git a/test/meowx/net/subscription_device_test.dart b/test/meowx/net/subscription_device_test.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..a09cd5cb529a7cc6968dfcfc08657c2df8774bc2
+--- /dev/null
++++ b/test/meowx/net/subscription_device_test.dart
+@@ -0,0 +1,263 @@
++import 'dart:convert';
++import 'dart:io';
++
++import 'package:dio/dio.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:bett_box/meowx/config/subscription_device.dart';
++import 'package:bett_box/meowx/config/subscription_headers.dart';
++import 'package:bett_box/meowx/net/subscription_fetch.dart';
++
++void main() {
++  const panel = 'https://panel.test';
++  const short = '$panel/x/short';
++  String fixture(int n) =>
++      base64Url.encode(List.filled(32, n)).replaceAll('=', '');
++
++  test('按主控源隔离，共享并发首次请求，短链、单套餐、合并和推送复用', () async {
++    final store = <String, String>{};
++    var calls = 0;
++    final devices = SubscriptionDevices((origin) async {
++      calls++;
++      return store.putIfAbsent(origin, () => fixture(store.length + 1));
++    }, 'android');
++    final two = await Future.wait([
++      devices.headers(short, panel, null),
++      devices.headers(
++        '$panel/api/user/package-subscribe?assignment_id=1',
++        panel,
++        null,
++      ),
++    ]);
++    expect(calls, 1);
++    final key = two.first![deviceKeyHeader];
++    expect(two.last![deviceKeyHeader], key);
++    final push = await devices.headers(
++      '$panel/api/user/package-subscribe?merged=1',
++      panel,
++      {'mmwx-refresh': 'push', 'X-MeowX-Mesh': 'off'},
++    );
++    expect(push, {
++      deviceKeyHeader: key,
++      devicePlatformHeader: 'android',
++      'mmwx-refresh': 'push',
++      'X-MeowX-Mesh': 'off',
++    });
++    final other = await devices.headers(
++      'https://other.test/api/clash/subscribe',
++      'other.test',
++      null,
++    );
++    expect(other![deviceKeyHeader], isNot(key));
++  });
++
++  test('反代前缀内的短链和套餐共用主控身份，不能跳到其他应用', () async {
++    const base = '$panel/gate';
++    const shortUrl = '$base/x/short';
++    const path = '/gate/api/user/package-subscribe?merged=1';
++    final devices = SubscriptionDevices((origin) async {
++      expect(origin, panel);
++      return fixture(1);
++    }, 'android');
++    for (final url in [shortUrl, '$panel$path']) {
++      final headers = await devices.headers(url, base, null);
++      expect(headers?[deviceKeyHeader], fixture(1));
++    }
++    expect(deviceRedirect(Uri.parse(shortUrl), path).toString(), '$panel$path');
++    for (final url in [
++      short,
++      '$panel/gateway/x/a',
++      '$base/x/a?device_token=sample',
++      '$base/x/a%2fb',
++      '$base/x/../token',
++    ]) {
++      expect(await devices.headers(url, base, null), isNull);
++      expect(
++        () => deviceRedirect(Uri.parse(shortUrl), url),
++        throwsA(isA<SubscriptionDeviceException>()),
++      );
++    }
++  });
++
++  test('外链、第三方专用链接、跨端口和非 TLS 不访问安装凭据', () async {
++    final devices = SubscriptionDevices(
++      (_) => throw StateError('unexpected lookup'),
++      'windows',
++    );
++    for (final url in [
++      'https://third.test/x/a',
++      '$short?device%5Ftoken=sample',
++      '$panel:9443/x/a',
++      'http://panel.test/x/a',
++      '$panel/api/user/token',
++      'https://user@panel.test/x/a',
++    ]) {
++      expect(
++        await devices.headers(url, panel, {
++          'x-meowx-device-key': 'old',
++          'mmwx-refresh': 'push',
++        }),
++        {'mmwx-refresh': 'push'},
++      );
++    }
++    expect(await devices.headers(short, '', null), isNull);
++    expect(
++      await devices.headers(
++        '$panel/api/user/device-subscribe?device_token=test',
++        panel,
++        {
++          'X-MeowX-Device-Key': 'stale',
++          'x-meowx-device-platform': 'other',
++          'x-meowx-device-id': 'old',
++        },
++      ),
++      isEmpty,
++    );
++    await expectLater(
++      devices.headers(
++        'http://panel.test/api/user/device-subscribe?device_token=test',
++        panel,
++        null,
++      ),
++      throwsA(isA<SubscriptionDeviceException>()),
++    );
++    await expectLater(
++      devices.headers(short, panel, null),
++      throwsA(isA<SubscriptionDeviceException>()),
++    );
++  });
++
++  test('实际 TLS 取订阅，兼容旧主控和 UA 回退，不跟随跨站跳转，不对拒绝去头重试', () async {
++    const root = 'test/meowx/fixtures/subfetch';
++    final server = await HttpServer.bindSecure(
++      InternetAddress.loopbackIPv4,
++      0,
++      SecurityContext()
++        ..useCertificateChain('$root/cert.pem')
++        ..usePrivateKey('$root/key.pem'),
++    );
++    addTearDown(() => server.close(force: true));
++    final base = 'https://127.0.0.1:${server.port}';
++    final seen = <String>[];
++    final keys = <String?>[];
++    server.listen((r) async {
++      final ua = r.headers.value('user-agent');
++      seen.add('${r.uri.path} $ua');
++      keys.add(r.headers.value(deviceKeyHeader));
++      if (r.uri.path == '/x/redirect') {
++        r.response.statusCode = 302;
++        r.response.headers.set(
++          'location',
++          'https://localhost:${server.port}/x/must-not-arrive',
++        );
++      } else if (r.uri.path == '/x/same') {
++        r.response.statusCode = 307;
++        r.response.headers.set('location', '/api/subscribe');
++      } else if (r.uri.path.startsWith('/x/status')) {
++        r.response.statusCode = int.parse(
++          r.uri.path.substring('/x/status'.length),
++        );
++      } else if (r.uri.path == '/x/short' && ua != 'clash.meta') {
++        r.response.write('xwan://sample@127.0.0.1:9#Example');
++      } else {
++        r.response.write('proxies: []');
++      }
++      await r.response.close();
++    });
++    final http = SubscriptionHttp(
++      userAgent: () => 'first',
++      proxyFor: (_) => 'DIRECT',
++      acceptBadCertificates: true,
++      bypassDirect: (_, _, _) => throw StateError('unsafe redirect handler'),
++      context: SecurityContext(withTrustedRoots: false)
++        ..setTrustedCertificates('$root/ca.pem'),
++    );
++    final devices = SubscriptionDevices((_) async => fixture(1), 'linux');
++    Future<String> load(String path) async {
++      final url = '$base/x/$path';
++      final headers = await devices.headers(url, base, null);
++      return fetchClashSubscription((ua) async {
++        final response = await http.get(
++          url,
++          Options(
++            responseType: ResponseType.plain,
++            headers: {...?headers, 'User-Agent': ua ?? 'first'},
++          ),
++          SubFetchRoute.direct,
++          null,
++          const Duration(seconds: 5),
++          CancelToken(),
++        );
++        expect(
++          response.requestOptions.headers.keys.any(isDeviceHeader),
++          isFalse,
++        );
++        return response.data as String;
++      }, utf8.encode);
++    }
++
++    expect(await load('short'), 'proxies: []');
++    expect(await load('same'), 'proxies: []');
++    expect(seen, [
++      '/x/short first',
++      '/x/short clash.meta',
++      '/x/same first',
++      '/api/subscribe first',
++    ]);
++    for (final path in [
++      'redirect',
++      'status400',
++      'status403',
++      'status409',
++      'status503',
++    ]) {
++      final count = seen.length;
++      await expectLater(
++        load(path),
++        throwsA(
++          isA<SubscriptionDeviceException>().having(
++            (e) => e.toString(),
++            'message',
++            isNot(contains(fixture(1))),
++          ),
++        ),
++      );
++      expect(seen.length, count + 1);
++    }
++    expect(keys, everyElement(fixture(1)));
++    final manual = '$base/api/user/device-subscribe?device_token=sample';
++    final manualHeaders = await devices.headers(manual, base, null);
++    final reply = await http.get(
++      manual,
++      Options(responseType: ResponseType.plain, headers: manualHeaders),
++      SubFetchRoute.direct,
++      null,
++      const Duration(seconds: 5),
++      CancelToken(),
++    );
++    expect(reply.data, 'proxies: []');
++    expect(keys.last, isNull);
++    expect(
++      () => deviceRedirect(Uri.parse(manual), '/x/short'),
++      throwsA(isA<SubscriptionDeviceException>()),
++    );
++    final strict = SubscriptionHttp(
++      userAgent: () => 'first',
++      proxyFor: (_) => 'DIRECT',
++      acceptBadCertificates: true,
++      context: SecurityContext(withTrustedRoots: false),
++    );
++    final numberOfRequests = seen.length;
++    await expectLater(
++      strict.get(
++        manual,
++        Options(responseType: ResponseType.plain),
++        SubFetchRoute.direct,
++        null,
++        const Duration(seconds: 5),
++        CancelToken(),
++      ),
++      throwsA(isA<DioException>()),
++    );
++    expect(seen.length, numberOfRequests);
++  });
++}
+diff --git a/test/meowx/panel/models_test.dart b/test/meowx/panel/models_test.dart
+index bc763926eea0f0c89ef9334e8b8b890515ae51d5..4e826fb7ebd6b52b97d2c3db140186f7dd709c2a 100644
+--- a/test/meowx/panel/models_test.dart
++++ b/test/meowx/panel/models_test.dart
+@@ -45,6 +45,9 @@ void main() {
+     expect(sub('/api/clash/subscribe?filename=x.yaml&token=X').downloadUrl('https://panel.example.com', subscriptionToken: 'T'),
+         'https://panel.example.com/api/clash/subscribe?filename=x.yaml&token=X');
+     expect(sub('x/abc?t=clash').downloadUrl('https://panel.example.com', subscriptionToken: 'T'), 'https://panel.example.com/x/abc?t=clash');
++    expect(sub('x/abc?t=clash').downloadUrl('https://panel.example.com/gate', subscriptionToken: 'T'), 'https://panel.example.com/gate/x/abc?t=clash');
++    const manual = '/api/user/device-subscribe?device_token=sample';
++    expect(sub(manual).downloadUrl('https://panel.example.com/gate', subscriptionToken: 'T'), 'https://panel.example.com/gate$manual');
+   });
+ 
+   test('账户订阅去重：主控关了短链接时同一路径下按 assignment_id / merged 区分', () {
+diff --git a/test/meowx/state/speed_test_protocol_test.dart b/test/meowx/state/speed_test_protocol_test.dart
+index c4dc8c287aa9d403846f3f00b043626ec99449fe..c8295126ef38bf45c8ae74345e8f3ab9e1f9f76c 100644
+--- a/test/meowx/state/speed_test_protocol_test.dart
++++ b/test/meowx/state/speed_test_protocol_test.dart
+@@ -40,6 +40,7 @@ void main() {
+         'miu': 'Miu',
+         'snell': 'Snell',
+         'ssh': 'SSH',
++        'xwan': 'xwan',
+         'naive': 'Naive',
+       };
+       for (final MapEntry(key: type, value: title) in table.entries) {
