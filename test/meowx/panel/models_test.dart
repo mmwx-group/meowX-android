@@ -44,6 +44,7 @@ void main() {
     // 已经带了 token 的不重复加；短链不加
     expect(sub('/api/clash/subscribe?filename=x.yaml&token=X').downloadUrl('https://panel.example.com', subscriptionToken: 'T'),
         'https://panel.example.com/api/clash/subscribe?filename=x.yaml&token=X');
+    expect(sub('/x/abc').downloadUrl('https://panel.example.com/gate', subscriptionToken: 'T'), 'https://panel.example.com/gate/x/abc');
     expect(sub('x/abc?t=clash').downloadUrl('https://panel.example.com', subscriptionToken: 'T'), 'https://panel.example.com/x/abc?t=clash');
   });
 

@@ -52,7 +52,7 @@ class RemoteSubscription {
     if (subscriptionPath.isNotEmpty) {
       final url = subscriptionPath.startsWith('/') ? '$b$subscriptionPath' : '$b/$subscriptionPath';
       final uri = Uri.tryParse(url);
-      if (uri == null || _normalizedPath(uri.path).startsWith('/x/') || uri.queryParameters.containsKey('token') || subscriptionToken.isEmpty) {
+      if (uri == null || _normalizedPath(subscriptionPath).startsWith('/x/') || uri.queryParameters.containsKey('token') || subscriptionToken.isEmpty) {
         return url;
       }
       return uri.replace(queryParameters: {...uri.queryParameters, 'token': subscriptionToken}).toString();
