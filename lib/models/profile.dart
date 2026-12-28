@@ -11,7 +11,9 @@ import 'package:meowx/meowx/config/subscription_meta.dart';
 import 'package:meowx/meowx/state/mesh_whitelist.dart';
 import 'package:meowx/meowx/state/node_identity.dart';
 import 'package:meowx/meowx/state/selection_sync.dart';
+import 'package:meowx/meowx/state/subscription_device_store.dart';
 import 'package:meowx/meowx/state/subscription_meta_store.dart';
+import 'package:meowx/state.dart';
 import 'package:meowx/enum/enum.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
@@ -210,7 +212,11 @@ extension ProfileExtension on Profile {
   Future<Profile> update({bool validate = true, Map<String, String>? requestHeaders}) async {
     // MeowX：回的是通用订阅（分享链接）就换 clash.meta 的 UA 再要一次，见 fetchClashSubscription；
     // 本主控的订阅另带 X-MeowX-Mesh: on|off（喵窝白名单直连，见 lib/meowx/state/mesh_whitelist.dart）
-    final headers = meowSubscriptionRequestHeaders(id, url, requestHeaders);
+    final headers = await subscriptionDevices.headers(
+      url,
+      globalState.config.meow.account.host,
+      meowSubscriptionRequestHeaders(id, url, requestHeaders),
+    );
     final response = await fetchClashSubscription(
       (ua) => request.getFileResponseForUrl(url, userAgent: ua, extraHeaders: headers),
       (r) => r.data as List<int>,
