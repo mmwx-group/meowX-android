@@ -14,7 +14,7 @@ App 的应用内更新只读自己的那一项（lib/common/request.dart checkFo
 可以分平台发布。每次选中的桌面平台须备齐该平台的全部架构和包型，缺件时在上传前停止。
 清单通过 R2 的 ETag 条件写入。冲突后重读并重新合并，仅重试清单。仍须错开无条件写入的发布工具和同名包上传。
 
-依赖：rclone 传包，gh 查运行状态。R2_REMOTE 和 R2_BUCKET 沿用原配置。正式写入清单还需与该远端同一账户的
+依赖：rclone 读取、清理暂存和预览，gh 查运行状态。正式安装包采用条件创建。R2_REMOTE 和 R2_BUCKET 沿用原配置。正式写入清单还需与该远端同一账户的
 R2_ACCOUNT_ID、R2_ACCESS_KEY_ID 和 R2_SECRET_ACCESS_KEY。可用环境变量或 ~/.config/meowx/publish.env。
 用法：
   python3 scripts/publish_cdn.py --run 45876201663            # 取这次运行暂存的包并发布，成功后删掉这份暂存
@@ -36,6 +36,11 @@ import tempfile
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
+if __package__:
+    from .release_guard import release_entry
+else:
+    from release_guard import release_entry
 
 if __package__:
     from .stage_r2 import R2
@@ -131,7 +136,8 @@ def download(run: str, staging: str, work: Path) -> list[Path]:
     return files
 
 
-def merge(doc: dict, entries: list[dict], build: str, now: str) -> dict:
+def merge(doc: dict, entries: list[dict], build: str, now: str,
+          original: dict | None = None) -> dict:
     """把本次的平台条目并进清单；比线上旧的拒绝（避免在老提交上重发把所有人「更新」回旧版）。"""
     platforms = dict(doc.get('platforms') or {})
     fresh: dict[str, dict] = {}
@@ -161,8 +167,12 @@ def merge(doc: dict, entries: list[dict], build: str, now: str) -> dict:
                 sys.exit(f"{key}：线上 {p['version']} 已有同名而内容不同的包（{'、'.join(changed)}），改了内容要升版本号")
         if build:
             p['build'] = build
-        p['files'].sort(key=lambda f: (KIND_ORDER.get(f['kind'], 9), f['arch']))
-        platforms[key] = {k: p[k] for k in ('version', 'build', 'releasedAt', 'files') if k in p}
+        updated = release_entry(key, prev, p, original)
+        if updated != prev:
+            updated['files'].sort(key=lambda f: (KIND_ORDER.get(f['kind'], 9), f['arch']))
+        platforms[key] = updated
+    if platforms == doc.get('platforms'):
+        return doc
     # 上传耗时不同，晚写入的任务可能更早开始。只比较各端约定的 UTC 时间，忽略无效旧值。
     previous = doc.get('updatedAt')
     try:
@@ -213,12 +223,38 @@ def put_manifest(r2: R2, doc: dict, etag: str | None) -> bool:
     return True
 
 
-def update_manifest(r2: R2, entries: list[dict], build: str) -> dict:
+def put_once(r2: R2, entry: dict, content_type: str) -> None:
+    key = f"{PREFIX}/{entry['platform']}/{entry['name']}"
+    path = entry['path']
+    if sha256(path) != entry['sha256']:
+        sys.exit(f'{key} 本地文件在预检后发生变化')
+    headers = {'content-type': content_type, 'content-length': str(entry['size']),
+               'cache-control': 'public, max-age=31536000, immutable', 'if-none-match': '*'}
+    for _ in range(3):
+        with path.open('rb') as f:
+            response = r2.request('PUT', key, body=f, payload_hash=entry['sha256'],
+                                  extra=headers, allow_status=(409, 412))
+        if 200 <= response.status < 300:
+            return
+        if response.status not in (409, 412):
+            sys.exit(f'上传 {key} 失败，HTTP {response.status}')
+        with tempfile.TemporaryDirectory() as tmp:
+            existing = Path(tmp) / 'existing'
+            check = r2.request('GET', key, sink=existing, allow_status=(404,))
+            if check.status == 404 and response.status == 409:
+                continue
+            if check.status != 200 or sha256(existing) != entry['sha256']:
+                sys.exit(f'{key} 内容不同或无法核实，拒绝覆盖')
+            return
+    sys.exit(f'{key} 多次发生创建冲突，停止发布')
+
+
+def update_manifest(r2: R2, entries: list[dict], build: str, original: dict | None = None) -> dict:
     for attempt in range(1, MANIFEST_ATTEMPTS + 1):
         current, etag = get_manifest(r2)
         # 重试时也要按最新清单检查版本、同名包摘要和文件完整性。
-        doc = merge(current, entries, build, utc_now())
-        if put_manifest(r2, doc, etag):
+        doc = merge(current, entries, build, utc_now(), original)
+        if doc == current or put_manifest(r2, doc, etag):
             return doc
         if attempt < MANIFEST_ATTEMPTS:
             print(f'清单并发冲突（{attempt}/{MANIFEST_ATTEMPTS}），将重读合并')
@@ -288,11 +324,9 @@ def main() -> None:
     for e in entries:
         ctype = {'apk': 'application/vnd.android.package-archive', 'setup': 'application/vnd.microsoft.portable-executable',
                  'portable': 'application/zip', 'deb': 'application/vnd.debian.binary-package'}.get(e['kind'], 'application/octet-stream')
-        rclone('copyto', str(e['path']), f"{root}/{e['platform']}/{e['name']}", '--s3-no-check-bucket',
-               '--header-upload', f'Content-Type: {ctype}',
-               '--header-upload', 'Cache-Control: public, max-age=31536000, immutable', '--stats-one-line', '-P')
+        put_once(r2, e, ctype)
 
-    published = update_manifest(r2, entries, build)
+    published = update_manifest(r2, entries, build, current)
     sent = published['platforms']
     now = published['updatedAt']
 

@@ -124,10 +124,29 @@ class ConditionalPublishTest(unittest.TestCase):
                 self.assertEqual(cdn.unexpected_changes(self.store, sent, live, mine), changes)
         self.assertEqual([c.args[0] for c in self.conn.request.call_args_list], ['GET', 'GET'])
 
+    def test_existing_asset_is_read_back_even_if_its_size_matches(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / WINDOWS[0]['name']
+            path.write_bytes(b'abc')
+            item = dict(WINDOWS[0], path=path, sha256=cdn.sha256(path), size=3)
+            for existing in (b'abc', b'xyz'):
+                self.conn.reset_mock()
+                body = response(200, etag='"opaque"')
+                body.read.side_effect = [existing, b'']
+                self.conn.getresponse.side_effect = [response(409), body]
+                if existing == b'abc':
+                    cdn.put_once(self.store, item, 'application/octet-stream')
+                else:
+                    with self.assertRaisesRegex(SystemExit, '拒绝覆盖'):
+                        cdn.put_once(self.store, item, 'application/octet-stream')
+                calls = self.conn.request.call_args_list
+                self.assertEqual([c.args[0] for c in calls], ['PUT', 'GET'])
+                self.assertEqual(calls[0].kwargs['headers']['if-none-match'], '*')
+
     def test_conflict_limit_does_not_repeat_upload_or_clean_staging(self):
         limit = cdn.MANIFEST_ATTEMPTS
         self.assertGreaterEqual(limit, 11)
-        self.conn.getresponse.side_effect = [response(200, {}, '"before"')] + [
+        self.conn.getresponse.side_effect = [response(200, {}, '"before"'), response(200), response(200)] + [
             item for i in range(limit) for item in (response(200, {}, f'"rev-{i}"'), response(412))
         ]
         with tempfile.TemporaryDirectory() as tmp:
@@ -141,9 +160,12 @@ class ConditionalPublishTest(unittest.TestCase):
                 with self.assertRaisesRegex(SystemExit, f'{limit} 次条件写冲突'):
                     cdn.main()
                 external.assert_not_called()
-                self.assertEqual([c.args[0] for c in rclone.call_args_list], ['copyto', 'copyto'])
-                self.assertEqual({c.args[1] for c in rclone.call_args_list}, {str(p) for p in paths})
-        writes = [c for c in self.conn.request.call_args_list if c.args[0] == 'PUT']
+                rclone.assert_not_called()
+        puts = [c for c in self.conn.request.call_args_list if c.args[0] == 'PUT']
+        assets = [c for c in puts if not c.args[1].endswith('/latest.json')]
+        self.assertCountEqual([Path(c.args[1]).name for c in assets], [p.name for p in paths])
+        self.assertTrue(all(c.kwargs['headers']['if-none-match'] == '*' for c in assets))
+        writes = [c for c in puts if c.args[1].endswith('/latest.json')]
         self.assertEqual([c.kwargs['headers']['if-match'] for c in writes], [f'"rev-{i}"' for i in range(limit)])
         self.assertEqual(self.sleep.call_count, limit - 1)
 
