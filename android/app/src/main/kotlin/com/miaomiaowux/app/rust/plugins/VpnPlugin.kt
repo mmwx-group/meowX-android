@@ -692,6 +692,8 @@ data object VpnPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 stopTun()
                 return@withLock
             }
+            // Permission can return the activity to the foreground before the tunnel is ready.
+            if (currentOptions.enable) ServicePlugin.notifyRunStateChanged(RunState.START)
             scope.launch {
                 startForeground()
                 startVpnCoreService()

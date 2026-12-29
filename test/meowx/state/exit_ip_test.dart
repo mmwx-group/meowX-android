@@ -5,12 +5,54 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meowx/meowx/pages/dashboard/info_cards.dart';
+import 'package:meowx/meowx/state/closed_connections.dart';
+import 'package:meowx/meowx/state/connection.dart' show ConnSource;
 import 'package:meowx/meowx/state/exit_ip.dart';
 import 'package:meowx/meowx/state/status.dart';
 import 'package:meowx/models/models.dart';
 import 'package:meowx/providers/providers.dart';
 
+class _Connections extends ConnSource {
+  _Connections(this.live, this.history);
+  final List<TrackerInfo> live;
+  final List<ClosedConnection> history;
+
+  @override
+  Future<List<TrackerInfo>> list() async => live;
+  @override
+  Future<List<ClosedConnection>> closed() async => history;
+}
+
 void main() {
+  test('只用本次探测的实际出口，连接已关闭时查历史，排除同域其他连接和端口复用', () async {
+    const host = 'cp.cloudflare.com';
+    final start = DateTime.utc(2026, 2, 3);
+    final current = TrackerInfo(
+      id: 'probe',
+      start: start,
+      metadata: const Metadata(type: 'HTTP', host: host, sourcePort: '56789'),
+      chains: const ['SS-B', 'Relay-B'],
+      rule: 'MATCH',
+      rulePayload: '',
+    );
+    final other = current.copyWith(id: 'other', chains: ['SS-A']);
+    final stale = other.copyWith(start: start.subtract(const Duration(seconds: 1)));
+    final live = [
+      other.copyWith.metadata(sourcePort: '56788'),
+      other.copyWith.metadata(host: 'www.cloudflare.com'),
+      other.copyWith.metadata(type: 'Tun'),
+    ];
+    final history = [ClosedConnection(stale, start)];
+    final source = _Connections(live, history);
+    Future<String?> read() => lookupExitVia(source, host, 56789, start);
+    expect(await read(), isNull);
+    live.add(current);
+    expect(await read(), 'SS-B');
+    live.removeLast();
+    history.add(ClosedConnection(current, start));
+    expect(await read(), 'SS-B');
+  });
+
   test('Cloudflare trace 解析', () {
     final info = parseCloudflareTrace('fl=1\nh=cp.cloudflare.com\nip=152.175.6.247\nts=1\nloc=US\ntls=off\n');
     expect(info?.ip, '152.175.6.247');

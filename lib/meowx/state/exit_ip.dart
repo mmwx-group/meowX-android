@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:meowx/clash/clash.dart';
 import 'package:meowx/common/common.dart';
 import 'package:meowx/models/models.dart';
 import 'package:meowx/state.dart';
@@ -9,6 +8,8 @@ import 'package:collection/collection.dart';
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'connection.dart' show ConnSource;
 
 /// 出口 IP：两列。
 /// - 「国内 · 直连出口」：国内 IP 源（规则模式下命中 GEOIP,CN 走 DIRECT），未连接也能查。
@@ -60,6 +61,16 @@ IpInfo? parseCloudflareTrace(String body) {
     if (line.startsWith('loc=')) loc = line.substring(4).trim();
   }
   return ip.isEmpty ? null : IpInfo(ip: ip, countryCode: loc);
+}
+
+/// 探测完成时 HTTP 连接可能已经关闭。仅接受本次本地端口、主机和时间都匹配的连接。
+Future<String?> lookupExitVia(ConnSource source, String host, int sourcePort, DateTime started) async {
+  bool matches(TrackerInfo c) =>
+      c.metadata.host == host && c.metadata.type == 'HTTP' && c.metadata.sourcePort == sourcePort.toString() && !c.start.isBefore(started);
+  final live = (await source.list()).firstWhereOrNull(matches);
+  if (live != null) return live.chains.firstOrNull;
+  final closed = await source.closed();
+  return closed?.firstWhereOrNull((entry) => matches(entry.info))?.info.chains.firstOrNull;
 }
 
 class ExitIpController extends Notifier<ExitIpState> {
@@ -131,23 +142,47 @@ class ExitIpController extends Notifier<ExitIpState> {
     final dio = Dio(
       BaseOptions(connectTimeout: const Duration(seconds: 6), receiveTimeout: const Duration(seconds: 6), responseType: ResponseType.plain),
     );
+    int? localPort;
     dio.httpClientAdapter = IOHttpClientAdapter(
-      createHttpClient: () => HttpClient()
-        ..findProxy = ((_) => 'PROXY 127.0.0.1:$port')
-        ..badCertificateCallback = (_, _, _) => true,
+      createHttpClient: () {
+        final client = HttpClient()
+          ..findProxy = ((_) => 'PROXY 127.0.0.1:$port')
+          ..badCertificateCallback = (_, _, _) => true;
+        if (system.isAndroid) {
+          client.connectionFactory = (_, proxyHost, proxyPort) async {
+            if (proxyHost != '127.0.0.1' || proxyPort != port) throw StateError('Unexpected exit probe proxy');
+            final task = await Socket.startConnect(InternetAddress.loopbackIPv4, port);
+            return ConnectionTask.fromSocket(
+              task.socket.then((socket) {
+                localPort = socket.port;
+                return socket;
+              }),
+              task.cancel,
+            );
+          };
+        }
+        return client;
+      },
     );
     try {
       for (final host in _traceHosts) {
         try {
+          final started = DateTime.now();
           final res = await dio.get<String>('http://$host/cdn-cgi/trace', cancelToken: token);
           final info = parseCloudflareTrace(res.data ?? '');
           if (info == null) continue;
-          // 连接还在 keep-alive 里，趁现在从连接表读它的出站链
+          if (token.isCancelled) return null;
           String? via;
           try {
-            final conns = await clashCore.getConnections().timeout(const Duration(seconds: 2));
-            final c = conns.where((c) => c.metadata.host == host).lastOrNull;
-            via = c?.chains.firstOrNull; // chains 首项 = 实际落地的节点（或 DIRECT）
+            const source = ConnSource();
+            const timeout = Duration(seconds: 2);
+            if (system.isAndroid) {
+              final origin = localPort;
+              if (origin != null) via = await lookupExitVia(source, host, origin, started).timeout(timeout);
+            } else {
+              final conns = await source.list().timeout(timeout);
+              via = conns.where((c) => c.metadata.host == host).lastOrNull?.chains.firstOrNull;
+            }
           } catch (_) {}
           return (info, via);
         } catch (e) {

@@ -31,6 +31,7 @@ import 'meowx/config/direct_profile.dart';
 import 'meowx/config/subscription_yaml.dart';
 import 'meowx/panel/account.dart';
 import 'meowx/state/diagnostic_log.dart';
+import 'meowx/state/exit_ip.dart';
 import 'meowx/state/node_identity.dart';
 import 'meowx/state/selection_sync.dart';
 import 'meowx/update/update_dialog.dart';
@@ -1010,7 +1011,9 @@ class AppController {
             break;
           }
         }
-        if (activeProxyChanged) {
+        // 手选已由最后一次切换完成时触发即时探测。只给其他变化（如自动选优）补延迟探测。
+        if (activeProxyChanged &&
+            !(system.isAndroid && _ref.read(exitIpProvider).switchingNode)) {
           addCheckIpNumDebounce();
         }
       }
@@ -1405,6 +1408,20 @@ class AppController {
         final state = arguments as String?;
         if (state == 'STOP' && globalState.isStart) {
           await updateStatus(false);
+        } else if (state == 'START' && system.isAndroid) {
+          // 首次授权返回前台时服务可能还没就绪。只在隧道确实启动后同步首页，不再次启动 VPN。
+          await _coreLifecycleLock.synchronized(() async {
+            if (globalState.isStart && _ref.read(runTimeProvider) != null) {
+              return;
+            }
+            final started = await clashLib?.getRunTime();
+            if (started == null ||
+                await vpn_service.service?.getStatus() != true) {
+              return;
+            }
+            globalState.startTime = started;
+            await updateRunTime();
+          });
         }
       }
     });
