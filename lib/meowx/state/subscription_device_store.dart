@@ -135,3 +135,9 @@ Uint8List _dpapi(Uint8List bytes, {required bool protect}) {
     calloc.free(output);
   }
 }
+
+// 用独立的本地命名空间，含路径，和所有订阅 origin 隔离。密钥仅保存在系统安全存储中。
+Future<Uint8List> mkcloudStorageKey() async {
+  final value = await _readOrCreate('https://local.invalid/meowx/mkcloud/v1');
+  return base64Url.decode(base64Url.normalize(value));
+}

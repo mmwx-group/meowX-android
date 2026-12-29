@@ -100,6 +100,26 @@ void main() {
       );
     }
     expect(await devices.headers(short, '', null), isNull);
+    expect(
+      await devices.headers(
+        '$panel/api/user/device-subscribe?device_token=test',
+        panel,
+        {
+          'X-MeowX-Device-Key': 'stale',
+          'x-meowx-device-platform': 'other',
+          'x-meowx-device-id': 'old',
+        },
+      ),
+      isEmpty,
+    );
+    await expectLater(
+      devices.headers(
+        'http://panel.test/api/user/device-subscribe?device_token=test',
+        panel,
+        null,
+      ),
+      throwsA(isA<SubscriptionDeviceException>()),
+    );
     await expectLater(
       devices.headers(short, panel, null),
       throwsA(isA<SubscriptionDeviceException>()),
@@ -204,5 +224,40 @@ void main() {
       expect(seen.length, count + 1);
     }
     expect(keys, everyElement(fixture(1)));
+    final manual = '$base/api/user/device-subscribe?device_token=sample';
+    final manualHeaders = await devices.headers(manual, base, null);
+    final reply = await http.get(
+      manual,
+      Options(responseType: ResponseType.plain, headers: manualHeaders),
+      SubFetchRoute.direct,
+      null,
+      const Duration(seconds: 5),
+      CancelToken(),
+    );
+    expect(reply.data, 'proxies: []');
+    expect(keys.last, isNull);
+    expect(
+      () => deviceRedirect(Uri.parse(manual), '/x/short'),
+      throwsA(isA<SubscriptionDeviceException>()),
+    );
+    final strict = SubscriptionHttp(
+      userAgent: () => 'first',
+      proxyFor: (_) => 'DIRECT',
+      acceptBadCertificates: true,
+      context: SecurityContext(withTrustedRoots: false),
+    );
+    final numberOfRequests = seen.length;
+    await expectLater(
+      strict.get(
+        manual,
+        Options(responseType: ResponseType.plain),
+        SubFetchRoute.direct,
+        null,
+        const Duration(seconds: 5),
+        CancelToken(),
+      ),
+      throwsA(isA<DioException>()),
+    );
+    expect(seen.length, numberOfRequests);
   });
 }

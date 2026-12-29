@@ -2,12 +2,12 @@
 
 ## Windows 和 Linux 桌面候选
 
-在桌面客户端根目录准备配套的 rust-core-3618e7ed-42c7846c.bundle，从[公开基线](https://github.com/mmwx-group/meowX-rust-core/tree/cf90869eb77b5a100bde69a4954cb8deb3e5686d)和该增量还原内核。下列命令使用新的 core 目录，要求 Git 仓库中的子模块指针与还原提交一致。增量由内部测试资料提供，本说明不假设该提交已公开。
+在桌面客户端根目录准备配套的 rust-core-3618e7ed-bdead382.bundle，从[公开基线](https://github.com/mmwx-group/meowX-rust-core/tree/cf90869eb77b5a100bde69a4954cb8deb3e5686d)和该增量还原内核。下列命令使用新的 core 目录，要求 Git 仓库中的子模块指针与还原提交一致。增量由内部测试资料提供，本说明不假设该提交已公开。
 
     git clone --no-checkout https://github.com/mmwx-group/meowX-rust-core.git core
-    git -C core bundle verify ../rust-core-3618e7ed-42c7846c.bundle
-    git -C core fetch --no-tags ../rust-core-3618e7ed-42c7846c.bundle refs/heads/desktop-1229/rust-core
-    git -C core switch --detach 42c7846caa488b857954bc4b20b25e160e5ba9d7
+    git -C core bundle verify ../rust-core-3618e7ed-bdead382.bundle
+    git -C core fetch --no-tags ../rust-core-3618e7ed-bdead382.bundle refs/heads/desktop-1229/rust-core
+    git -C core switch --detach bdead38207f4c29f6a4451f41399078fd9d5b7c1
     test "$(git rev-parse HEAD:core)" = "$(git -C core rev-parse HEAD)"
 
 ## Android 源码包

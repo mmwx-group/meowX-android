@@ -14,7 +14,7 @@
 
 Android release 安装包自带客户端源码。解压 APK 中的 assets/source/android-client.zip，再复制 APK 中的 assets/flutter_assets/assets/ 到源码的 assets/。SOURCE.json 记录构建版本和摘要。也可按 [SOURCE.md](SOURCE.md) 导出完整客户端源码 ZIP。无需访问客户端私库。应用打包与导出脚本使用 Python 3.9 或以上版本。
 
-Windows 和 Linux 桌面候选使用内核 42c7846caa488b857954bc4b20b25e160e5ba9d7。在[公开基线](https://github.com/mmwx-group/meowX-rust-core/tree/cf90869eb77b5a100bde69a4954cb8deb3e5686d)上导入配套的 rust-core-3618e7ed-42c7846c.bundle，按 [SOURCE.md](SOURCE.md) 核对提交。该候选需要本地增量，直接拉取公开分支无法保证取得对应版本。
+Windows 和 Linux 桌面候选使用内核 bdead38207f4c29f6a4451f41399078fd9d5b7c1。在[公开基线](https://github.com/mmwx-group/meowX-rust-core/tree/cf90869eb77b5a100bde69a4954cb8deb3e5686d)上导入配套的 rust-core-3618e7ed-bdead382.bundle，按 [SOURCE.md](SOURCE.md) 核对提交。该候选需要本地增量，直接拉取公开分支无法保证取得对应版本。
 
 CI 按 `HEAD:core` 检出固定版本。升级子模块时同步更新源码说明、许可页、打包校验和测试中的提交号。Android 发布另行校验公开源码，只能用与 APK 的 SOURCE.json 和公开源码一致的内核打包。
 

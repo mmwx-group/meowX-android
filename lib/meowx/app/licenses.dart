@@ -10,9 +10,9 @@ const _androidSources =
     '再把包内 assets/flutter_assets/assets/ 复制到源码根目录的 assets/。本次内核提交见 SOURCE.json 的 coreCommit。';
 const _androidCore = '内核源码（cf90869） https://github.com/mmwx-group/meowX-rust-core/tree/cf90869eb77b5a100bde69a4954cb8deb3e5686d';
 const _desktopCore =
-    '桌面内核 42c7846caa488b857954bc4b20b25e160e5ba9d7\n'
+    '桌面内核 bdead38207f4c29f6a4451f41399078fd9d5b7c1\n'
     '公开基线 https://github.com/mmwx-group/meowX-rust-core/tree/cf90869eb77b5a100bde69a4954cb8deb3e5686d\n'
-    '配套源码增量 rust-core-3618e7ed-42c7846c.bundle，按客户端 SOURCE.md 还原。';
+    '配套源码增量 rust-core-3618e7ed-bdead382.bundle，按客户端 SOURCE.md 还原。';
 
 String get meowLegalese {
   if (defaultTargetPlatform == TargetPlatform.android) return '$_legalese\n$_androidSources\n$_androidCore';

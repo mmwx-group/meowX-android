@@ -9,8 +9,8 @@ import 'package:meowx/meowx/app/licenses.dart';
 void main() {
   const base = 'cf90869eb77b5a100bde69a4954cb8deb3e5686d';
   const source = 'https://github.com/mmwx-group/meowX-rust-core/tree/$base';
-  const pin = '42c7846caa488b857954bc4b20b25e160e5ba9d7';
-  const bundle = 'rust-core-3618e7ed-42c7846c.bundle';
+  const pin = 'bdead38207f4c29f6a4451f41399078fd9d5b7c1';
+  const bundle = 'rust-core-3618e7ed-bdead382.bundle';
 
   test('Android 源码声明与打包脚本的公开内核校验一致', () {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;

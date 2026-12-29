@@ -4,7 +4,7 @@ MeowX（Android / Windows / Linux 客户端）以 GNU General Public License v3.
 
 Android 客户端源码随 release APK 提供，无需访问客户端仓库。用 ZIP 工具打开安装包，解压其中的 `assets/source/android-client.zip`，再把 APK 中的 `assets/flutter_assets/assets/` 复制到源码根目录的 `assets/`。压缩包里的 SOURCE.json 记录客户端版本、构建号、源码文件摘要和内核对应版本。也可按 SOURCE.md 的方法从原 APK 一步导出含资源的源码包。
 
-Windows 和 Linux 桌面候选使用内核 42c7846caa488b857954bc4b20b25e160e5ba9d7。从公开基线 <https://github.com/mmwx-group/meowX-rust-core/tree/cf90869eb77b5a100bde69a4954cb8deb3e5686d> 和配套 Git 增量 rust-core-3618e7ed-42c7846c.bundle 还原，步骤见 SOURCE.md。Android 请按 APK 中的 SOURCE.json 核对实际提交 coreCommit 与公开源码版本 publicCoreCommit。
+Windows 和 Linux 桌面候选使用内核 bdead38207f4c29f6a4451f41399078fd9d5b7c1。从公开基线 <https://github.com/mmwx-group/meowX-rust-core/tree/cf90869eb77b5a100bde69a4954cb8deb3e5686d> 和配套 Git 增量 rust-core-3618e7ed-bdead382.bundle 还原，步骤见 SOURCE.md。Android 请按 APK 中的 SOURCE.json 核对实际提交 coreCommit 与公开源码版本 publicCoreCommit。
 
 客户端沿用以下 GPL-3.0 项目的部分代码：
 

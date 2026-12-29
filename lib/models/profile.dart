@@ -212,9 +212,11 @@ extension ProfileExtension on Profile {
   Future<Profile> update({bool validate = true, Map<String, String>? requestHeaders}) async {
     // MeowX：回的是通用订阅（分享链接）就换 clash.meta 的 UA 再要一次，见 fetchClashSubscription；
     // 本主控的订阅另带 X-MeowX-Mesh: on|off（喵窝白名单直连，见 lib/meowx/state/mesh_whitelist.dart）
+    final account = globalState.config.meow.account;
+    // 过期的会话仍保留账号昵称和本地订阅。退出登录或尚未完成登录时不信任仅记住的主控地址。
     final headers = await subscriptionDevices.headers(
       url,
-      globalState.config.meow.account.host,
+      account.token.isNotEmpty || account.nickname.isNotEmpty ? account.host : null,
       meowSubscriptionRequestHeaders(id, url, requestHeaders),
     );
     final response = await fetchClashSubscription(
