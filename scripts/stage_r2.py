@@ -25,6 +25,7 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from typing import NamedTuple
 from urllib.parse import quote
 
 PREFIX = 'meowx/_staging'
@@ -34,23 +35,34 @@ CONTENT_TYPES = {'.apk': 'application/vnd.android.package-archive', '.exe': 'app
                  '.txt': 'text/plain; charset=utf-8', '.log': 'text/plain; charset=utf-8'}
 
 
-class R2:
-    def __init__(self) -> None:
-        missing = [k for k in ('R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY') if not os.environ.get(k)]
-        if missing:
-            sys.exit(f"缺环境变量：{'、'.join(missing)}（仓库 secrets）")
-        self.host = f"{os.environ['R2_ACCOUNT_ID']}.r2.cloudflarestorage.com"
-        self.bucket = os.environ.get('R2_BUCKET') or 'mmwx-dl'
-        self.key_id = os.environ['R2_ACCESS_KEY_ID']
-        self.secret = os.environ['R2_SECRET_ACCESS_KEY']
+class R2Response(NamedTuple):
+    status: int
+    body: bytes
+    etag: str | None
 
-    def _sign(self, method: str, path: str, query: dict[str, str], payload_hash: str) -> dict[str, str]:
+
+class R2:
+    def __init__(self, settings: dict[str, str] | None = None) -> None:
+        env = os.environ if settings is None else settings
+        missing = [k for k in ('R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY') if not env.get(k)]
+        if missing:
+            sys.exit(f"缺少 R2 配置：{'、'.join(missing)}")
+        self.host = f"{env['R2_ACCOUNT_ID']}.r2.cloudflarestorage.com"
+        self.bucket = env.get('R2_BUCKET') or 'mmwx-dl'
+        self.key_id = env['R2_ACCESS_KEY_ID']
+        self.secret = env['R2_SECRET_ACCESS_KEY']
+
+    def _sign(self, method: str, path: str, query: dict[str, str], payload_hash: str,
+              extra: dict[str, str]) -> dict[str, str]:
         now = dt.datetime.now(dt.timezone.utc)
         amz_date, day = now.strftime('%Y%m%dT%H%M%SZ'), now.strftime('%Y%m%d')
         canonical_query = '&'.join(f"{quote(k, safe='-_.~')}={quote(v, safe='-_.~')}" for k, v in sorted(query.items()))
         headers = {'host': self.host, 'x-amz-content-sha256': payload_hash, 'x-amz-date': amz_date}
-        signed = ';'.join(headers)
-        canonical = '\n'.join([method, path, canonical_query, ''.join(f'{k}:{v}\n' for k, v in headers.items()), signed, payload_hash])
+        headers.update({k: extra[k] for k in ('if-match', 'if-none-match') if k in extra})
+        names = sorted(headers)
+        signed = ';'.join(names)
+        canonical_headers = ''.join(f'{k}:{headers[k]}\n' for k in names)
+        canonical = '\n'.join([method, path, canonical_query, canonical_headers, signed, payload_hash])
         scope = f'{day}/auto/s3/aws4_request'
         to_sign = '\n'.join(['AWS4-HMAC-SHA256', amz_date, scope, hashlib.sha256(canonical.encode()).hexdigest()])
         key = ('AWS4' + self.secret).encode()
@@ -58,13 +70,15 @@ class R2:
             key = hmac.new(key, part.encode(), hashlib.sha256).digest()
         signature = hmac.new(key, to_sign.encode(), hashlib.sha256).hexdigest()
         headers['authorization'] = f'AWS4-HMAC-SHA256 Credential={self.key_id}/{scope}, SignedHeaders={signed}, Signature={signature}'
-        return headers
+        return {**extra, **headers}
 
     def _path(self, key: str) -> str:
         return '/' + quote(f'{self.bucket}/{key}' if key else self.bucket, safe='/-_.~')
 
-    def _request(self, method: str, key: str, query: dict[str, str] | None = None, body=None,
-                 payload_hash: str = EMPTY_SHA256, extra: dict[str, str] | None = None, sink: Path | None = None) -> bytes:
+    def request(self, method: str, key: str, query: dict[str, str] | None = None, body=None,
+                payload_hash: str = EMPTY_SHA256, extra: dict[str, str] | None = None,
+                sink: Path | None = None, allow_status: tuple[int, ...] = ()) -> R2Response:
+        """返回同一响应的正文和 ETag。只有调用方显式接管的错误状态才交给它处理。"""
         query = query or {}
         path = self._path(key)
         url = path + ('?' + '&'.join(f"{quote(k, safe='-_.~')}={quote(v, safe='-_.~')}" for k, v in sorted(query.items())) if query else '')
@@ -73,19 +87,20 @@ class R2:
                 body.seek(0)
             conn = http.client.HTTPSConnection(self.host, timeout=300)
             try:
-                conn.request(method, url, body=body, headers={**self._sign(method, path, query, payload_hash), **(extra or {})})
+                conn.request(method, url, body=body, headers=self._sign(method, path, query, payload_hash, extra or {}))
                 resp = conn.getresponse()
-                if resp.status >= 300:
+                if not 200 <= resp.status < 300 and resp.status not in allow_status:
                     detail = resp.read()[:500].decode(errors='replace')
                     if resp.status < 500:
                         sys.exit(f'{method} {key} → HTTP {resp.status}：{detail}')
                     raise OSError(f'HTTP {resp.status}：{detail}')
+                etag = resp.getheader('ETag')
                 if sink is None:
-                    return resp.read()
+                    return R2Response(resp.status, resp.read(), etag)
                 with sink.open('wb') as f:
                     while chunk := resp.read(1 << 20):
                         f.write(chunk)
-                return b''
+                return R2Response(resp.status, b'', etag)
             except (OSError, http.client.HTTPException) as e:  # 连接断了、超时、5xx：重试两次
                 if attempt == 3:
                     sys.exit(f'{method} {key} 失败：{e}')
@@ -93,7 +108,7 @@ class R2:
                 time.sleep(5 * attempt)
             finally:
                 conn.close()
-        return b''
+        raise AssertionError('R2 request did not complete')
 
     def put(self, path: Path, key: str) -> None:
         h = hashlib.sha256()
@@ -105,7 +120,7 @@ class R2:
                  'content-type': CONTENT_TYPES.get(path.suffix.lower(), 'application/octet-stream')}
         with path.open('rb') as f:
             # x-amz-content-sha256 带真实摘要：R2 收完会核对，传坏了直接报错
-            self._request('PUT', key, body=f, payload_hash=h.hexdigest(), extra=extra)
+            self.request('PUT', key, body=f, payload_hash=h.hexdigest(), extra=extra)
         print(f'  ↑ {key}  ({size / 1048576:.1f} MB, sha256 {h.hexdigest()[:12]}…)', flush=True)
 
     def list(self, prefix: str) -> list[str]:
@@ -114,7 +129,7 @@ class R2:
             query = {'list-type': '2', 'prefix': prefix}
             if token:
                 query['continuation-token'] = token
-            root = ET.fromstring(self._request('GET', '', query=query))
+            root = ET.fromstring(self.request('GET', '', query=query).body)
             ns = {'s3': root.tag[1:].split('}')[0]} if root.tag.startswith('{') else {}
             find = (lambda el, tag: el.find(f's3:{tag}', ns)) if ns else (lambda el, tag: el.find(tag))
             for item in (root.findall('s3:Contents', ns) if ns else root.findall('Contents')):
@@ -125,7 +140,7 @@ class R2:
             token = find(root, 'NextContinuationToken').text
 
     def get(self, key: str, dest: Path) -> None:
-        self._request('GET', key, sink=dest)
+        self.request('GET', key, sink=dest)
         print(f'  ↓ {key}  ({dest.stat().st_size / 1048576:.1f} MB)', flush=True)
 
 

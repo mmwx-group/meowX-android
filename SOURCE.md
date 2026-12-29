@@ -1,4 +1,14 @@
-# 取得和构建 MeowX Android 客户端
+# 取得和构建 MeowX 客户端
+
+## Windows 和 Linux
+
+桌面端与 Android 使用同一份 Miu v3 内核。取得桌面客户端源码后，在仓库根目录运行以下命令，随后按 README.md 中对应平台的步骤构建。
+
+    git submodule sync -- core
+    git submodule update --init -- core
+    test "$(git rev-parse HEAD:core)" = "$(git -C core rev-parse HEAD)"
+
+## Android 源码包
 
 Android release APK 自带本次客户端源码。用 ZIP 工具打开 APK，解压 assets/source/android-client.zip，再把安装包中 assets/flutter_assets/assets/ 的内容复制到源码根目录的 assets/，保留子目录结构。SOURCE.json 记录应用版本、构建号、客户端文件 SHA-256、本次实际内核提交 coreCommit、公开源码提交 publicCoreCommit、随包内核许可文件及 ARM64 原生库 SHA-256。资源沿用 APK 中的文件以免重复打包。
 
@@ -8,10 +18,10 @@ Android release APK 自带本次客户端源码。用 ZIP 工具打开 APK，解
 
 ## 内核版本
 
-本版的 [公开内核源码](https://github.com/mmwx-group/meowX-rust-core/tree/deda8ca6e9073dffb3f6e4ae6a51e334a5d03fb9) 包含 Xwan 和 naive 客户端。请按 SOURCE.json 的 coreCommit 检出完整提交。公开分支 main 可能继续更新，构建使用固定提交。无需私有仓库、服务端、上传工具或发行密钥。
+本版的 [公开内核源码](https://github.com/mmwx-group/meowX-rust-core/tree/14ad1412c9e332fa19c1ad2c0b307549b84a580c) 包含 Miu v3、Xwan 和 naive 客户端。请按 SOURCE.json 的 coreCommit 检出完整提交。公开分支 main 可能继续更新，构建使用固定提交。无需私有仓库、服务端、上传工具或发行密钥。
 
     git clone https://github.com/mmwx-group/meowX-rust-core.git core
-    git -C core switch --detach deda8ca6e9073dffb3f6e4ae6a51e334a5d03fb9
+    git -C core switch --detach 14ad1412c9e332fa19c1ad2c0b307549b84a580c
 
 ## 构建
 

@@ -7,11 +7,42 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:meowx/meowx/app/licenses.dart';
 
 void main() {
+  const pin = '14ad1412c9e332fa19c1ad2c0b307549b84a580c';
+  const source = 'https://github.com/mmwx-group/meowX-rust-core/tree/$pin';
+
+  testWidgets(
+    'Windows 和 Linux 法律声明展示实际构建的公开内核提交',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showAboutDialog(
+                context: context,
+                applicationName: 'MeowX',
+                applicationLegalese: meowLegalese,
+              ),
+              child: const Text('法律声明'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('法律声明'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(source), findsOneWidget);
+      expect(find.textContaining('android-client.zip'), findsNothing);
+      expect(find.textContaining('.bundle'), findsNothing);
+      expect(find.textContaining('SOURCE.md'), findsOneWidget);
+    },
+    variant: TargetPlatformVariant({
+      TargetPlatform.windows,
+      TargetPlatform.linux,
+    }),
+  );
+
   test('内核版本和公开源码链接与打包用的子模块一致', () {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    const pin = 'deda8ca6e9073dffb3f6e4ae6a51e334a5d03fb9';
-    const source = 'https://github.com/mmwx-group/meowX-rust-core/tree/$pin';
     for (final file in [
       'NOTICE.md',
       if (File('README.md').existsSync()) 'README.md',
@@ -20,6 +51,12 @@ void main() {
       final text = File(file).readAsStringSync();
       expect(text, contains(pin));
       expect(text, contains(source));
+    }
+    if (File('scripts/android_source.py').existsSync()) {
+      expect(
+        File('scripts/android_source.py').readAsStringSync(),
+        contains("PIN = '$pin'"),
+      );
     }
     expect(meowLegalese, contains(source));
     const client = 'assets/source/android-client.zip';
