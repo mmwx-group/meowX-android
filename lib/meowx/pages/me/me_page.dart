@@ -54,7 +54,7 @@ class _MePageState extends ConsumerState<MePage> {
     final scan = system.isAndroid
         ? RoundGlassButton(
             icon: Icons.qr_code_scanner_rounded,
-            tooltip: '扫码登录 / 扫码导入订阅',
+            tooltip: '扫码登录 / 导入订阅 / 发到电视',
             onTap: () => scanLoginOrSubscription(context, ref, onError: _showError),
           )
         : null;

@@ -11,7 +11,7 @@ import '../../theme/m3.dart';
 import '../../theme/m3_kit.dart';
 
 /// 扫码页（M3 改版后我们自己的一份，取代原来的 `lib/pages/scan.dart`）：扫到的原文交回调用方
-/// （登录码 `miaomiaowu://…` / 订阅链接由调用方各自解析）；相册选图同样交回。
+/// （登录码 `miaomiaowu://…` / 订阅链接 / 电视的 `meowx://tv-pair` 由调用方各自解析）；相册选图同样交回。
 /// 权限与相机起停的逻辑照搬原页（含 MeowX 在原页上修过的两处：没授权过时主动申请一次；
 /// 申请授权那次启动的相机先停掉、等扫码组件挂上再正式启动，否则第一次打开对准了也识别不到）。
 class MeowScanPage extends StatefulWidget {
@@ -148,11 +148,7 @@ class _MeowScanPageState extends State<MeowScanPage> with WidgetsBindingObserver
             child: _permissionChecking
                 ? const ColoredBox(color: Colors.black)
                 : _permissionDenied
-                ? _message(
-                    icon: Icons.no_photography_outlined,
-                    title: '相机权限被拒绝',
-                    body: '扫描二维码需要相机权限，请在系统设置中授予相机权限。',
-                  )
+                ? _message(icon: Icons.no_photography_outlined, title: '相机权限被拒绝', body: '可以从相册选择二维码图片。要用相机扫码，请在系统设置中允许相机权限。')
                 : MobileScanner(
                     controller: controller,
                     scanWindow: scanWindow,
@@ -164,24 +160,25 @@ class _MeowScanPageState extends State<MeowScanPage> with WidgetsBindingObserver
                           });
                         }
                         unawaited(controller.stop());
-                        return _message(
-                          icon: Icons.no_photography_outlined,
-                          title: '相机权限被拒绝',
-                          body: '扫描二维码需要相机权限，请在系统设置中授予相机权限。',
-                        );
+                        return _message(icon: Icons.no_photography_outlined, title: '相机权限被拒绝', body: '可以从相册选择二维码图片。要用相机扫码，请在系统设置中允许相机权限。');
                       }
                       return _message(icon: Icons.error_outline_rounded, title: '相机打不开', body: _errorText(error));
                     },
                   ),
           ),
-          if (camera) Positioned.fill(child: CustomPaint(painter: _ScanOverlay(scanWindow: scanWindow, color: cs.primary))),
+          if (camera)
+            Positioned.fill(
+              child: CustomPaint(
+                painter: _ScanOverlay(scanWindow: scanWindow, color: cs.primary),
+              ),
+            ),
           if (camera)
             Positioned(
               left: 24,
               right: 24,
               top: scanWindow.bottom + 24,
               child: const Text(
-                '对准 MeowX 登录码或订阅二维码',
+                '对准 MeowX 登录码、订阅二维码，或电视上的二维码',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600),
               ),
@@ -216,8 +213,8 @@ class _MeowScanPageState extends State<MeowScanPage> with WidgetsBindingObserver
               ),
             ),
           ),
-          // 底部：从相册选图
-          if (camera)
+          // 相册选图不需要相机权限，拒绝相机后也要能用。
+          if (!_permissionChecking)
             SafeArea(
               child: Align(
                 alignment: Alignment.bottomCenter,
@@ -253,17 +250,18 @@ class _MeowScanPageState extends State<MeowScanPage> with WidgetsBindingObserver
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            M3IconTile(
-              icon: icon,
-              size: 72,
-              shape: M3TileShape.leafA,
-              bg: context.cs.errorContainer,
-              fg: context.cs.onErrorContainer,
-            ),
+            M3IconTile(icon: icon, size: 72, shape: M3TileShape.leafA, bg: context.cs.errorContainer, fg: context.cs.onErrorContainer),
             const SizedBox(height: 24),
-            Text(title, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
+            Text(
+              title,
+              style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800),
+            ),
             const SizedBox(height: 10),
-            Text(body, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 14, height: 1.5)),
+            Text(
+              body,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white70, fontSize: 14, height: 1.5),
+            ),
           ],
         ),
       ),
