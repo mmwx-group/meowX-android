@@ -108,14 +108,15 @@ class AppController {
     debouncer.call(FunctionTag.savePreferences, savePreferences);
   }
 
-  void changeProxyDebounce(String groupName, String proxyName) {
-    debouncer.call(FunctionTag.changeProxy, (
-      String groupName,
-      String proxyName,
-    ) async {
-      await changeProxy(groupName: groupName, proxyName: proxyName);
-      await updateGroups();
-      addCheckIp();
+  void changeProxyDebounce(String groupName, String proxyName, {VoidCallback? onSettled}) {
+    debouncer.call(FunctionTag.changeProxy, (String groupName, String proxyName) async {
+      try {
+        await changeProxy(groupName: groupName, proxyName: proxyName);
+        await updateGroups();
+        addCheckIp();
+      } finally {
+        onSettled?.call();
+      }
     }, args: [groupName, proxyName]);
   }
 

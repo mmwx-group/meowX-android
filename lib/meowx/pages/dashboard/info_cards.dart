@@ -671,7 +671,7 @@ class _DnsTile extends ConsumerWidget {
 }
 
 /// 出口 IP：两格「中国大陆 · 直连出口」|「香港 · 经 {出站}」（地区没查到时「国内 / 国际」），国旗 + 等宽 IP。
-/// 连接状态或节点变化（checkIpNum）后延迟 1.5s 重查；国内格不需要连接。手动重查在页面标题行的圆钮上。
+/// Android 选点时先清空旧出口，内核切换完成后立即重查。其他连接变化合并 1.5 秒再查。
 /// 这个 widget 不在树上（「首页卡片」里关掉了出口 IP）就不查。
 class HomeExitIp extends ConsumerStatefulWidget {
   const HomeExitIp({super.key, this.dense = false, this.compact = false});
@@ -690,6 +690,17 @@ class _HomeExitIpState extends ConsumerState<HomeExitIp> {
     super.initState();
     ref.listenManual(isRunningProvider, (prev, next) => _schedule(running: next));
     ref.listenManual(checkIpNumProvider, (prev, next) => _schedule(running: ref.read(isRunningProvider)));
+    ref.listenManual(exitIpProvider.select((s) => s.switchingNode), (_, switching) {
+      _debounce?.cancel();
+      if (!switching && ref.read(isRunningProvider)) {
+        // 内核已处理完最后一次选点，不再额外等 1.5 秒。隐藏卡片时不发请求。
+        scheduleMicrotask(() {
+          if (mounted && ref.read(isRunningProvider)) {
+            unawaited(ref.read(exitIpProvider.notifier).refresh(running: true));
+          }
+        });
+      }
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _schedule(running: ref.read(isRunningProvider), delay: Duration.zero);
     });
@@ -703,6 +714,7 @@ class _HomeExitIpState extends ConsumerState<HomeExitIp> {
 
   void _schedule({required bool running, Duration delay = const Duration(milliseconds: 1500)}) {
     _debounce?.cancel();
+    if (running && ref.read(exitIpProvider).switchingNode) return;
     if (!running) ref.read(exitIpProvider.notifier).clearGlobal();
     _debounce = Timer(delay, () {
       if (!mounted) return;
@@ -716,8 +728,8 @@ class _HomeExitIpState extends ConsumerState<HomeExitIp> {
     final running = ref.watch(isRunningProvider);
     final st = ref.watch(exitIpProvider);
 
-    Widget tile(String title, IpInfo? info, {required bool loading, required String placeholder}) {
-      final text = info?.ip ?? (loading ? S.querying : placeholder);
+    Widget tile(String title, IpInfo? info, {required bool loading, required String placeholder, bool updating = false}) {
+      final text = info?.ip ?? (updating ? '更新中' : loading ? S.querying : placeholder);
       final style = MeowFont.mono(size: 14, weight: FontWeight.w600, color: info == null ? cs.onSurfaceVariant : cs.onSurface);
       final code = info?.countryCode.toUpperCase() ?? '';
       return Padding(
@@ -765,6 +777,7 @@ class _HomeExitIpState extends ConsumerState<HomeExitIp> {
       running && via != null ? '$international · 经 $via' : '$international · ${S.proxyExit}',
       st.global,
       loading: st.loadingGlobal,
+      updating: running && (st.switchingNode || (system.isAndroid && st.loadingGlobal)),
       placeholder: running ? '—' : S.disconnected,
     );
     if (widget.compact) {

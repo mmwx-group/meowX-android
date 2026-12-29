@@ -16,12 +16,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 ///   （不依赖全局 HttpOverrides），查完立刻从连接表里读这条连接实际走的出站，标题里写出来——
 ///   规则把它判成 DIRECT 时一眼能看出来，而不是悄悄显示成国内 IP。
 class ExitIpState {
-  const ExitIpState({this.domestic, this.global, this.globalVia, this.loadingDomestic = false, this.loadingGlobal = false});
+  const ExitIpState({
+    this.domestic,
+    this.global,
+    this.globalVia,
+    this.loadingDomestic = false,
+    this.loadingGlobal = false,
+    this.switchingNode = false,
+  });
   final IpInfo? domestic, global;
 
   /// 国际探测实际走的出站（节点 / 组名；DIRECT 表示规则让它直连了）
   final String? globalVia;
-  final bool loadingDomestic, loadingGlobal;
+  final bool loadingDomestic, loadingGlobal, switchingNode;
 
   ExitIpState copyWith({
     IpInfo? domestic,
@@ -29,14 +36,17 @@ class ExitIpState {
     String? globalVia,
     bool? loadingDomestic,
     bool? loadingGlobal,
+    bool? switchingNode,
     bool clearGlobal = false,
     bool clearDomestic = false,
   }) => ExitIpState(
     domestic: clearDomestic ? null : (domestic ?? this.domestic),
     global: clearGlobal ? null : (global ?? this.global),
-    globalVia: clearGlobal ? null : (globalVia ?? this.globalVia),
+    // 新探测可能没有查到链路，不能给新的 IP 贴上旧出口名。
+    globalVia: clearGlobal ? null : (global != null ? globalVia : globalVia ?? this.globalVia),
     loadingDomestic: loadingDomestic ?? this.loadingDomestic,
     loadingGlobal: loadingGlobal ?? this.loadingGlobal,
+    switchingNode: switchingNode ?? this.switchingNode,
   );
 }
 
@@ -53,39 +63,74 @@ IpInfo? parseCloudflareTrace(String body) {
 }
 
 class ExitIpController extends Notifier<ExitIpState> {
-  CancelToken? _domesticToken;
+  CancelToken? _token;
   int _seq = 0;
 
   @override
-  ExitIpState build() => const ExitIpState();
+  ExitIpState build() {
+    ref.onDispose(_invalidate);
+    return const ExitIpState();
+  }
+
+  void _invalidate() {
+    ++_seq;
+    _token?.cancel();
+    _token = null;
+  }
+
+  /// 松手时就作废旧读数。防抖会合并连续选点，只允许最后一次切换结束等待。
+  void Function() beginNodeSwitch() {
+    _invalidate();
+    final seq = _seq;
+    state = state.copyWith(clearGlobal: true, loadingDomestic: false, loadingGlobal: true, switchingNode: true);
+    return () {
+      if (seq != _seq || !state.switchingNode) return;
+      state = state.copyWith(loadingGlobal: false, switchingNode: false);
+    };
+  }
+
+  Future<IpInfo?> queryDomestic(CancelToken token) async {
+    final result = await request.checkIpDomestic(cancelToken: token, timeout: const Duration(seconds: 6));
+    return result.data;
+  }
 
   /// [running] 为 false 时只查国内（国际列显示「未连接」）。
   Future<void> refresh({required bool running}) async {
-    final seq = ++_seq;
-    _domesticToken?.cancel();
-    _domesticToken = CancelToken();
-    state = state.copyWith(loadingDomestic: true, loadingGlobal: running, clearGlobal: !running);
+    // 旧定时器、手动刷新或卡片重建都不能在内核切换完成前探测旧路由。
+    if (running && state.switchingNode) return;
+    _invalidate();
+    final seq = _seq;
+    final token = _token = CancelToken();
+    state = state.copyWith(loadingDomestic: true, loadingGlobal: running, clearGlobal: !running, switchingNode: false);
     await Future.wait([
-      request.checkIpDomestic(cancelToken: _domesticToken, timeout: const Duration(seconds: 6)).then((r) {
-        if (seq != _seq) return;
-        state = state.copyWith(domestic: r.data, loadingDomestic: false, clearDomestic: r.data == null);
-      }).catchError((e) {
-        if (seq == _seq) state = state.copyWith(loadingDomestic: false);
-      }),
+      queryDomestic(token)
+          .then((ip) {
+            if (seq != _seq) return;
+            state = state.copyWith(domestic: ip, loadingDomestic: false, clearDomestic: ip == null);
+          })
+          .catchError((e) {
+            if (seq == _seq) state = state.copyWith(loadingDomestic: false);
+          }),
       if (running)
-        _queryGlobal().then((r) {
-          if (seq != _seq) return;
-          state = r == null
-              ? state.copyWith(loadingGlobal: false, clearGlobal: true)
-              : state.copyWith(global: r.$1, globalVia: r.$2, loadingGlobal: false);
-        }),
+        queryGlobal(token)
+            .then((r) {
+              if (seq != _seq) return;
+              state = r == null
+                  ? state.copyWith(loadingGlobal: false, clearGlobal: true)
+                  : state.copyWith(global: r.$1, globalVia: r.$2, loadingGlobal: false);
+            })
+            .catchError((Object error) {
+              if (seq == _seq) state = state.copyWith(clearGlobal: true, loadingGlobal: false);
+            }),
     ]);
   }
 
   /// 经核心本地代理端口查 Cloudflare trace，并读出这条连接实际走的出站。
-  Future<(IpInfo, String?)?> _queryGlobal() async {
+  Future<(IpInfo, String?)?> queryGlobal(CancelToken token) async {
     final port = globalState.config.patchClashConfig.mixedPort;
-    final dio = Dio(BaseOptions(connectTimeout: const Duration(seconds: 6), receiveTimeout: const Duration(seconds: 6), responseType: ResponseType.plain));
+    final dio = Dio(
+      BaseOptions(connectTimeout: const Duration(seconds: 6), receiveTimeout: const Duration(seconds: 6), responseType: ResponseType.plain),
+    );
     dio.httpClientAdapter = IOHttpClientAdapter(
       createHttpClient: () => HttpClient()
         ..findProxy = ((_) => 'PROXY 127.0.0.1:$port')
@@ -94,18 +139,19 @@ class ExitIpController extends Notifier<ExitIpState> {
     try {
       for (final host in _traceHosts) {
         try {
-          final res = await dio.get<String>('http://$host/cdn-cgi/trace');
+          final res = await dio.get<String>('http://$host/cdn-cgi/trace', cancelToken: token);
           final info = parseCloudflareTrace(res.data ?? '');
           if (info == null) continue;
           // 连接还在 keep-alive 里，趁现在从连接表读它的出站链
           String? via;
           try {
-            final conns = await clashCore.getConnections();
+            final conns = await clashCore.getConnections().timeout(const Duration(seconds: 2));
             final c = conns.where((c) => c.metadata.host == host).lastOrNull;
-            via = c?.chains.firstOrNull;   // chains 首项 = 实际落地的节点（或 DIRECT）
+            via = c?.chains.firstOrNull; // chains 首项 = 实际落地的节点（或 DIRECT）
           } catch (_) {}
           return (info, via);
         } catch (e) {
+          if (token.isCancelled) return null;
           commonPrint.log('exit ip via $host failed: $e');
         }
       }
@@ -115,7 +161,10 @@ class ExitIpController extends Notifier<ExitIpState> {
     }
   }
 
-  void clearGlobal() => state = state.copyWith(clearGlobal: true, loadingGlobal: false);
+  void clearGlobal() {
+    _invalidate();
+    state = state.copyWith(clearGlobal: true, loadingDomestic: false, loadingGlobal: false, switchingNode: false);
+  }
 }
 
 final exitIpProvider = NotifierProvider<ExitIpController, ExitIpState>(ExitIpController.new);

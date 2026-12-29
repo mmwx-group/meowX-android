@@ -13,6 +13,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/strings.dart';
+import '../../state/exit_ip.dart';
 import '../../state/mesh.dart';
 import '../../state/meow_settings.dart';
 import '../../state/realtime_sync.dart';
@@ -103,15 +104,18 @@ String watchFixedMember(WidgetRef ref, Group group) {
 ///   切完以核心结果为准：没切过去（节点不可用被 mihomo 清掉）就撤掉图钉并提示，不留一个假的固定状态。
 Future<void> pickNode(WidgetRef ref, Group group, Proxy proxy) async {
   final c = globalState.appController;
+  VoidCallback? beginSwitch() => system.isAndroid && ref.read(isRunningProvider) ? ref.read(exitIpProvider.notifier).beginNodeSwitch() : null;
+
   if (!group.type.isComputedSelected) {
     c.updateCurrentSelectedMap(group.name, proxy.name);
-    c.changeProxyDebounce(group.name, proxy.name);
+    c.changeProxyDebounce(group.name, proxy.name, onSettled: beginSwitch());
     return;
   }
   final pinned = ref.read(getProxyNameProvider(group.name)) ?? '';
   final next = proxy.name == group.all.firstOrNull?.name ? '' : proxy.name;
   if (next == pinned) return;   // 已经是自动 / 已经固定在它上面
   final pending = ref.read(pendingPickProvider.notifier);
+  final finishSwitch = beginSwitch();
   pending.update((m) => {...m, group.name: next});
   c.updateCurrentSelectedMap(group.name, next);
 
@@ -144,6 +148,7 @@ Future<void> pickNode(WidgetRef ref, Group group, Proxy proxy) async {
   } catch (e) {
     commonPrint.log('pick node failed: $e');
   } finally {
+    finishSwitch?.call();
     pending.update((m) => m[group.name] == next ? ({...m}..remove(group.name)) : m);
   }
 }
