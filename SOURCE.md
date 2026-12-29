@@ -8,10 +8,10 @@ Android release APK 自带本次客户端源码。用 ZIP 工具打开 APK，解
 
 ## 内核版本
 
-本版的 [公开内核源码](https://github.com/mmwx-group/meowX-rust-core/tree/a88846da5c4a16ee9a284ace6b9b3c0fdb46c2ea) 包含 Xwan 和 naive 客户端。请按 SOURCE.json 的 coreCommit 检出完整提交。公开分支 feat/android-mobile 可能继续更新，构建使用固定提交。无需私有仓库、服务端、上传工具或发行密钥。
+本版的 [公开内核源码](https://github.com/mmwx-group/meowX-rust-core/tree/deda8ca6e9073dffb3f6e4ae6a51e334a5d03fb9) 包含 Xwan 和 naive 客户端。请按 SOURCE.json 的 coreCommit 检出完整提交。公开分支 main 可能继续更新，构建使用固定提交。无需私有仓库、服务端、上传工具或发行密钥。
 
     git clone https://github.com/mmwx-group/meowX-rust-core.git core
-    git -C core switch --detach a88846da5c4a16ee9a284ace6b9b3c0fdb46c2ea
+    git -C core switch --detach deda8ca6e9073dffb3f6e4ae6a51e334a5d03fb9
 
 ## 构建
 

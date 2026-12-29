@@ -10,7 +10,7 @@ void main() {
   test('内核版本和公开源码链接与打包用的子模块一致', () {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    const pin = 'a88846da5c4a16ee9a284ace6b9b3c0fdb46c2ea';
+    const pin = 'deda8ca6e9073dffb3f6e4ae6a51e334a5d03fb9';
     const source = 'https://github.com/mmwx-group/meowX-rust-core/tree/$pin';
     for (final file in [
       'NOTICE.md',
