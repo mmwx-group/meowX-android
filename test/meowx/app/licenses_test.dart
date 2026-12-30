@@ -7,8 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:meowx/meowx/app/licenses.dart';
 
 void main() {
-  const pin = '96071339585311fa00072666f23341cba377951e';
-  const source = 'https://github.com/mmwx-group/meowX-rust-core/tree/$pin';
+  const pin = '6f4b069d557fefdaea56e9c30f86d5c363146055';
+  const source = 'https://github.com/mmwx-group/meowX-core-rs/tree/$pin';
 
   testWidgets(
     'Windows 和 Linux 法律声明展示实际构建的公开内核提交',
@@ -162,7 +162,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.textContaining('https://github.com/mmwx-group/meowX-rust-core'),
+        find.textContaining('https://github.com/mmwx-group/meowX-core-rs'),
         findsOneWidget,
       );
       expect(
@@ -204,7 +204,7 @@ void main() {
         '^MeowX（Android / Windows / Linux 客户端）以 GNU General Public License',
         r'Android 客户端源码随 release APK 提供',
         r'^内核的第三方声明$',
-        '^meowX-rust-core（MeowX 的跨平台 Rust 代理内核）',
+        '^meowX-core-rs（MeowX 的跨平台 Rust 代理内核）',
         r'^客户端与内核的许可证：GPL-3\.0$',
         for (final name in [
           'Chromium',

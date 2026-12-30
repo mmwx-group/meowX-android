@@ -1,10 +1,10 @@
 # NOTICE
 
-MeowX（Android / Windows / Linux 客户端）以 GNU General Public License v3.0 发布，完整许可证见 `LICENSE`。随包的内核 meowX-rust-core 同样以 GPL-3.0 发布。
+MeowX（Android / Windows / Linux 客户端）以 GNU General Public License v3.0 发布，完整许可证见 `LICENSE`。随包的内核 meowX-core-rs 同样以 GPL-3.0 发布。
 
 Android 客户端源码随 release APK 提供，无需访问客户端仓库。用 ZIP 工具打开安装包，解压其中的 `assets/source/android-client.zip`，再把 APK 中的 `assets/flutter_assets/assets/` 复制到源码根目录的 `assets/`。压缩包里的 SOURCE.json 记录客户端版本、构建号、源码文件摘要和内核对应版本。也可按 SOURCE.md 的方法从原 APK 一步导出含资源的源码包。
 
-Android、Windows 和 Linux 使用同一内核，公开源码见 <https://github.com/mmwx-group/meowX-rust-core/tree/96071339585311fa00072666f23341cba377951e>。Android 安装包的 SOURCE.json 中，coreCommit 与 publicCoreCommit 均为上方链接中的完整提交号，对应本次构建实际使用的公开内核。
+Android、Windows 和 Linux 使用同一内核，公开源码见 <https://github.com/mmwx-group/meowX-core-rs/tree/6f4b069d557fefdaea56e9c30f86d5c363146055>。Android 安装包的 SOURCE.json 中，coreCommit 与 publicCoreCommit 均为上方链接中的完整提交号，对应本次构建实际使用的公开内核。
 
 客户端沿用以下 GPL-3.0 项目的部分代码：
 
@@ -12,7 +12,7 @@ Android、Windows 和 Linux 使用同一内核，公开源码见 <https://github
   原客户端从 Bettbox 快照开始开发，早期修改记录见 `CHANGES-FROM-BETTBOX.md`。
 - **FlClash** — https://github.com/chen08209/FlClash（Bettbox 的上游）
 
-原客户端曾使用 **mihomo**（https://github.com/MetaCubeX/mihomo，GPL-3.0）。本版本使用 Rust 的 meowx-core，源码在单独的仓库 mmwx-group/meowX-rust-core；安装包里带着内核的二进制，所以下面内核用到的第三方库声明在这里也一并保留。
+原客户端曾使用 **mihomo**（https://github.com/MetaCubeX/mihomo，GPL-3.0）。本版本使用 Rust 的 meowx-core，源码在单独的仓库 mmwx-group/meowX-core-rs；安装包里带着内核的二进制，所以下面内核用到的第三方库声明在这里也一并保留。
 
 原作者的版权声明与文件头一律保留。
 

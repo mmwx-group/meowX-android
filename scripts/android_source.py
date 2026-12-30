@@ -13,7 +13,7 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 ROOT = Path(__file__).resolve().parents[1]
 ARCHIVE = 'assets/source/android-client.zip'
 FLUTTER = 'assets/flutter_assets/'
-PIN = '96071339585311fa00072666f23341cba377951e'
+PIN = '6f4b069d557fefdaea56e9c30f86d5c363146055'
 NATIVE = 'lib/arm64-v8a/libmeow_rust_tunnel.so'
 CORE_NOTICES = {'core/LICENSE', 'core/NOTICE.md', 'core/THIRD_PARTY_LICENSES.txt',
                 'core/chromium-net/LICENSE'} | {
@@ -122,7 +122,7 @@ def prepare(root, dest, version):
     paths, revision = inputs(root)
     check(version_of((root/'pubspec.yaml').read_bytes()) == version, 'Android version differs from pubspec')
     for name in ('NOTICE.md', 'SOURCE.md', 'lib/meowx/app/licenses.dart'):
-        check('https://github.com/mmwx-group/meowX-rust-core/tree/'+PIN in (root/name).read_text(encoding='utf-8'),
+        check('https://github.com/mmwx-group/meowX-core-rs/tree/'+PIN in (root/name).read_text(encoding='utf-8'),
               'incorrect public core source in '+name)
     core = root/'core'
     kernel = git(core, 'rev-parse', 'HEAD')

@@ -106,7 +106,7 @@ flutter {
 }
 
 dependencies {
-    // 内核在子模块 core/（mmwx-group/meowX-rust-core），scripts/build-android.sh 先跑它的 build.sh 出 aar
+    // 内核在子模块 core/（mmwx-group/meowX-core-rs），scripts/build-android.sh 先跑它的 build.sh 出 aar
     val rustCore = rootProject.file("../core/build/MeowRustTunnel-arm64.aar")
     require(rustCore.isFile) { "请先执行 git submodule update --init 与 bash core/build.sh 构建 Rust 内核" }
     implementation(files(rustCore))

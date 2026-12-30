@@ -56,7 +56,7 @@ jobs:
       - name: Checkout core
         uses: actions/checkout@v6
         with:
-          repository: mmwx-group/meowX-rust-core
+          repository: mmwx-group/meowX-core-rs
           ref: ${{ steps.core.outputs.sha }}
           path: core
           persist-credentials: false
@@ -182,7 +182,7 @@ jobs:
       - name: Checkout core
         uses: actions/checkout@v6
         with:
-          repository: mmwx-group/meowX-rust-core
+          repository: mmwx-group/meowX-core-rs
           ref: ${{ steps.core.outputs.sha }}
           path: core
           persist-credentials: false
@@ -244,7 +244,7 @@ jobs:
       - name: Checkout core
         uses: actions/checkout@v6
         with:
-          repository: mmwx-group/meowX-rust-core
+          repository: mmwx-group/meowX-core-rs
           ref: ${{ steps.core.outputs.sha }}
           path: core
           persist-credentials: false
@@ -347,7 +347,7 @@ jobs:
       - name: Checkout core
         uses: actions/checkout@v6
         with:
-          repository: mmwx-group/meowX-rust-core
+          repository: mmwx-group/meowX-core-rs
           ref: ${{ steps.core.outputs.sha }}
           path: core
           persist-credentials: false
@@ -481,7 +481,7 @@ jobs:
       - name: Checkout core
         uses: actions/checkout@v6
         with:
-          repository: mmwx-group/meowX-rust-core
+          repository: mmwx-group/meowX-core-rs
           ref: ${{ steps.core.outputs.sha }}
           path: core
           persist-credentials: false

@@ -3,13 +3,13 @@ import 'package:flutter/services.dart';
 
 /// 「法律声明」里的许可说明与源码地址；许可页的页眉也用它。
 const _legalese =
-    'MeowX 客户端与内核 meowX-rust-core 都以 GPL-3.0 发布，可依该许可证复制、修改和再分发。'
+    'MeowX 客户端与内核 meowX-core-rs 都以 GPL-3.0 发布，可依该许可证复制、修改和再分发。'
     '客户端包含源自 Bettbox 和 FlClash 的代码。';
 const _androidSources =
     'Android 客户端源码随 release APK 提供。用 ZIP 工具打开安装包，解压 assets/source/android-client.zip，'
     '再把包内 assets/flutter_assets/assets/ 复制到源码根目录的 assets/。本次内核提交见 SOURCE.json 的 coreCommit。';
 const _coreSources =
-    '内核源码（9607133） https://github.com/mmwx-group/meowX-rust-core/tree/96071339585311fa00072666f23341cba377951e';
+    '内核源码（6f4b069） https://github.com/mmwx-group/meowX-core-rs/tree/6f4b069d557fefdaea56e9c30f86d5c363146055';
 
 String get meowLegalese {
   final source = defaultTargetPlatform == TargetPlatform.android
