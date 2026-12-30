@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:meowx/common/common.dart';
@@ -8,39 +7,34 @@ import 'package:path_provider/path_provider.dart';
 
 class AppPath {
   static AppPath? _instance;
-  Completer<Directory> dataDir = Completer();
-  Completer<Directory> downloadDir = Completer();
-  Completer<Directory> tempDir = Completer();
-  late String appDirPath;
+  Directory? _dataDir;
+  Directory? _downloadDir;
+  Directory? _tempDir;
+  final String appDirPath = dirname(Platform.resolvedExecutable);
 
   /// MeowX Windows 便携版（程序目录带 `portable` 标记文件）；更新检查据此选便携 zip
   bool get isPortable =>
       system.isWindows && File(join(appDirPath, 'portable')).existsSync();
 
-  AppPath._internal() {
-    appDirPath = join(dirname(Platform.resolvedExecutable));
-    getApplicationSupportDirectory().then((value) {
-      // MeowX 便携版：程序目录里有 `portable` 标记文件 → 数据全放在程序目录的 data/ 下，不写 AppData
-      if (system.isWindows && File(join(appDirPath, 'portable')).existsSync()) {
-        final dir = Directory(join(appDirPath, 'data'));
-        dir.createSync(recursive: true);
-        dataDir.complete(dir);
-      } else if (system.isWindows && AppIdentity.isDev) {
-        dataDir.complete(
-          Directory(join(value.parent.path, AppIdentity.dataDirName)),
-        );
-      } else {
-        dataDir.complete(value);
-      }
-    });
-    getTemporaryDirectory().then((value) {
-      tempDir.complete(value);
-    });
-    getDownloadsDirectory().then((value) async {
-      final fallback = value ?? Directory(join((await dataDir.future).path, 'Downloads'));
-      if (value == null) await fallback.create(recursive: true);
-      downloadDir.complete(fallback);
-    });
+  AppPath._internal();
+
+  // 按需查询，只缓存成功的结果。目录不可用时让本次调用失败，下次启动可直接重试。
+  Future<Directory> _resolveDataDir() async {
+    if (isPortable) {
+      return Directory(join(appDirPath, 'data')).create(recursive: true);
+    }
+    final support = await getApplicationSupportDirectory();
+    if (system.isWindows && AppIdentity.isDev) {
+      return Directory(join(support.parent.path, AppIdentity.dataDirName));
+    }
+    return support;
+  }
+
+  Future<Directory> _resolveDownloads() async {
+    return await getDownloadsDirectory() ??
+        await Directory(
+          join(await homeDirPath, 'Downloads'),
+        ).create(recursive: true);
   }
 
   factory AppPath() {
@@ -110,12 +104,12 @@ class AppPath {
   }
 
   Future<String> get downloadDirPath async {
-    final directory = await downloadDir.future;
+    final directory = _downloadDir ??= await _resolveDownloads();
     return directory.path;
   }
 
   Future<String> get homeDirPath async {
-    final directory = await dataDir.future;
+    final directory = _dataDir ??= await _resolveDataDir();
     return directory.path;
   }
 
@@ -124,28 +118,19 @@ class AppPath {
   }
 
   Future<String> get lockFilePath async {
-    final directory = await dataDir.future;
-    return join(directory.path, '${AppIdentity.dataDirName}.lock');
+    return join(await homeDirPath, '${AppIdentity.dataDirName}.lock');
   }
 
   Future<String> get controlSocketPath async {
-    final directory = await dataDir.future;
-    return join(directory.path, '${AppIdentity.dataDirName}.control.sock');
+    return join(await homeDirPath, '${AppIdentity.dataDirName}.control.sock');
   }
 
   Future<String> get controlPortFilePath async {
-    final directory = await dataDir.future;
-    return join(directory.path, '${AppIdentity.dataDirName}.control.port');
-  }
-
-  Future<String> get sharedPreferencesPath async {
-    final directory = await dataDir.future;
-    return join(directory.path, 'shared_preferences.json');
+    return join(await homeDirPath, '${AppIdentity.dataDirName}.control.port');
   }
 
   Future<String> get appConfigPath async {
-    final directory = await dataDir.future;
-    return join(directory.path, 'config.json');
+    return join(await homeDirPath, 'config.json');
   }
 
   Future<String> get ipCacheFilePath async {
@@ -154,13 +139,11 @@ class AppPath {
   }
 
   Future<String> get helperAuthKeyPath async {
-    final directory = await dataDir.future;
-    return join(directory.path, 'helper_auth.key');
+    return join(await homeDirPath, 'helper_auth.key');
   }
 
   Future<String> get profilesPath async {
-    final directory = await dataDir.future;
-    return join(directory.path, profilesDirectoryName);
+    return join(await homeDirPath, profilesDirectoryName);
   }
 
   Future<String> getProfilePath(String id) async {
@@ -183,13 +166,12 @@ class AppPath {
   }
 
   Future<String> get tempPath async {
-    final directory = await tempDir.future;
+    final directory = _tempDir ??= await getTemporaryDirectory();
     return directory.path;
   }
 
   Future<String> get uiPath async {
-    final directory = await dataDir.future;
-    return join(directory.path, 'ui');
+    return join(await homeDirPath, 'ui');
   }
 }
 

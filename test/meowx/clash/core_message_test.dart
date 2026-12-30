@@ -30,6 +30,11 @@ class _Handler extends ClashHandlerInterface {
   Future<bool> preload() async => true;
 }
 
+class _AndroidHandler extends _Handler {
+  @override
+  bool get waitsForNativeLifecycle => false;
+}
+
 /// 核心回包的信封（Go 侧 ActionResult 的字段顺序：id / method / data / code）。
 String _reply(String id, String method, Object? data) => json.encode({'id': id, 'method': method, 'data': data, 'code': 0});
 
@@ -58,6 +63,30 @@ void main() {
       expect(await reply, isTrue);
     }
     await tester.pump(const Duration(seconds: 31));
+  });
+
+  testWidgets('Android 配置超时不能当作成功，迟到回包不能完成下一次配置', (tester) async {
+    final h = _AndroidHandler();
+    for (final method in [
+      ActionMethod.setupConfig,
+      ActionMethod.updateConfig,
+    ]) {
+      Future<String> apply() => h.invoke<String>(
+        method: method,
+        lifecycle: true,
+        timeout: const Duration(seconds: 60),
+      );
+      final first = apply();
+      final oldId = h.lastId;
+      await tester.pump(const Duration(seconds: 61));
+      expect(await first, contains('超时'));
+      final retry = apply();
+      h.handleMessage(_reply(oldId, method.name, ''));
+      expect(h.callbackCompleterMap, hasLength(1));
+      h.handleMessage(_reply(h.lastId, method.name, ''));
+      expect(await retry, isEmpty);
+      await tester.pump(const Duration(seconds: 61));
+    }
   });
 
   testWidgets('桌面启动等待真实回包，延迟拒绝后仍可重试', (tester) async {

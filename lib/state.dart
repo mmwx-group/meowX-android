@@ -361,8 +361,9 @@ class GlobalState {
     } else {
       startTime ??= DateTime.now();
     }
-    if (includeVpnService) {
-      await service?.startVpn();
+    final vpnService = service;
+    if (includeVpnService && vpnService != null) {
+      await startAndroidVpn(vpnService.startVpn, clashCore.stopListener);
     }
     final prefs = await preferences.sharedPreferencesCompleter.future;
     await prefs?.setBool('is_vpn_running', true);
@@ -374,6 +375,24 @@ class GlobalState {
       );
     }
     await startUpdateTasks(tasks);
+  }
+
+  /// Android 先开本地监听，再请求 VPN。原生层拒绝启动时必须一起回滚。
+  Future<void> startAndroidVpn(
+    Future<bool?> Function() start,
+    Future<void> Function() stopListener,
+  ) async {
+    try {
+      if (await start() != true) throw StateError('VPN 服务未能启动');
+    } catch (_) {
+      startTime = null;
+      try {
+        await stopListener();
+      } catch (error) {
+        commonPrint.log('VPN 启动失败后关闭监听失败：${error.runtimeType}');
+      }
+      rethrow;
+    }
   }
 
   Future updateStartTime() async {

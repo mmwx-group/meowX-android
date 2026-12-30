@@ -57,7 +57,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
     private var cachedTaskId: Int? = null
     private lateinit var channel: MethodChannel
     private lateinit var scope: CoroutineScope
-    private var vpnCallBack: (() -> Unit)? = null
+    private var vpnCallBack: ((Boolean) -> Unit)? = null
     private val packages = mutableListOf<Package>()
     private val chinaPackageCache = ConcurrentHashMap<String, Boolean>()
 
@@ -436,22 +436,13 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
         }
     }
 
-    fun requestVpnPermission(callBack: () -> Unit) {
+    /** Returns true when already granted. Only an actual user prompt triggers the callback. */
+    fun requestVpnPermission(callBack: (Boolean) -> Unit): Boolean {
+        val intent = VpnService.prepare(MeowXApplication.getAppContext()) ?: return true
+        val activity = checkNotNull(activityRef?.get()) { "请打开应用并授予 VPN 权限" }
+        activity.startActivityForResult(intent, VPN_PERMISSION_REQUEST_CODE)
         vpnCallBack = callBack
-        val intent = runCatching { VpnService.prepare(MeowXApplication.getAppContext()) }.getOrNull()
-        if (intent != null) {
-            val activity = activityRef?.get()
-            if (activity != null) {
-                runCatching {
-                    activity.startActivityForResult(intent, VPN_PERMISSION_REQUEST_CODE)
-                }.onFailure { e ->
-                    android.util.Log.e("AppPlugin", "startActivityForResult for VPN permission failed: ${e.message}")
-                    vpnCallBack?.invoke()
-                }
-                return
-            }
-        }
-        vpnCallBack?.invoke()
+        return false
     }
 
     fun requestNotificationsPermission() {
@@ -540,9 +531,10 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
 
     private fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
         if (!isActivityAttached) return false
-        if (requestCode == VPN_PERMISSION_REQUEST_CODE && resultCode == FlutterActivity.RESULT_OK) {
-            GlobalState.initServiceEngine()
-            vpnCallBack?.invoke()
+        if (requestCode == VPN_PERMISSION_REQUEST_CODE) {
+            val callback = vpnCallBack
+            vpnCallBack = null
+            callback?.invoke(resultCode == FlutterActivity.RESULT_OK)
         }
         return true
     }

@@ -47,7 +47,6 @@ object GlobalState {
 
     private const val TOGGLE_DEBOUNCE_MS = 1000L
     private const val PENDING_TIMEOUT_MS = 5000L
-    private const val STOP_LOCK_TIMEOUT_MS = 5000L
 
     @Volatile
     private var lastToggleAt = 0L
@@ -67,8 +66,12 @@ object GlobalState {
     @Volatile
     var isSmartStopped = false
 
-    @Volatile
-    var isStopping = false
+    internal val stopGate = VpnStopGate(
+        runLock,
+        ::persistStopping,
+        { ms, action -> mainHandler.postDelayed({ action() }, ms) },
+        { if (currentRunState == RunState.STOP && flutterEngine == null) destroyServiceEngine() }
+    )
 
     @Volatile
     var currentProfileName: String = ""
@@ -142,8 +145,7 @@ object GlobalState {
         }
     }
 
-    fun updateIsStopping(value: Boolean) {
-        isStopping = value
+    private fun persistStopping(value: Boolean) {
         runCatching {
             val ts = if (value) System.currentTimeMillis() else 0L
             MeowXApplication.getAppContext()
@@ -155,15 +157,14 @@ object GlobalState {
     }
 
     fun isCurrentlyStopping(): Boolean {
-        if (isStopping) return true
+        if (stopGate.isStopping) return true
         return runCatching {
             val sp = MeowXApplication.getAppContext()
                 .getSharedPreferences("vpn_state", android.content.Context.MODE_PRIVATE)
             val ts = sp.getLong("stop_lock_ts", 0L)
             if (ts == 0L) return false
 
-            val now = System.currentTimeMillis()
-            if (now - ts > STOP_LOCK_TIMEOUT_MS) {
+            if (!VpnStopGate.validStopTimestamp(ts, System.currentTimeMillis())) {
                 sp.edit().remove("stop_lock_ts").apply()
                 false
             } else {
@@ -221,14 +222,8 @@ object GlobalState {
 
         updateRunState(RunState.PENDING)
         startPendingTimeout()
-        runLock.withLock {
-            val tilePlugin = getCurrentTilePlugin()
-            if (tilePlugin != null) {
-                tilePlugin.handleStop()
-            } else {
-                VpnPlugin.handleStop()
-            }
-        }
+        val tilePlugin = runLock.withLock { getCurrentTilePlugin() }
+        tilePlugin?.handleStop() ?: VpnPlugin.handleStop()
     }
 
     private fun acquireToggleSlot(): Boolean {
@@ -238,10 +233,6 @@ object GlobalState {
             lastToggleAt = now
             return true
         }
-    }
-
-    fun handleTryDestroy() {
-        if (flutterEngine == null) destroyServiceEngine()
     }
 
     fun destroyServiceEngine() {

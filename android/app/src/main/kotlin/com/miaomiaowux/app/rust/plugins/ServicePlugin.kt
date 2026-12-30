@@ -65,10 +65,7 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                     .onSuccess { VpnPlugin.applyAppRouting(it, result) }
                     .onFailure { result.error("INVALID_ARGUMENT", it.message, null) }
             }
-            "stopVpn" -> {
-                VpnPlugin.handleStop()
-                result.success(true)
-            }
+            "stopVpn" -> VpnPlugin.handleStop(result)
             "smartStop" -> {
                 VpnPlugin.handleSmartStop()
                 result.success(true)
@@ -133,10 +130,7 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             return
         }
         runCatching { gson.fromJson(data, VpnOptions::class.java) }
-            .onSuccess { options ->
-                VpnPlugin.handleStart(options)
-                result.success(true)
-            }
+            .onSuccess { options -> VpnPlugin.handleStart(options, result) }
             .onFailure { result.error("PARSE_ERROR", it.message, null) }
     }
 }

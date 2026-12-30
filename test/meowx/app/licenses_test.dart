@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:meowx/meowx/app/licenses.dart';
 
 void main() {
-  const pin = 'de9cf4c0c441b7a2479c33566a0bb421a4b9ecee';
+  const pin = '96071339585311fa00072666f23341cba377951e';
   const source = 'https://github.com/mmwx-group/meowX-rust-core/tree/$pin';
 
   testWidgets(

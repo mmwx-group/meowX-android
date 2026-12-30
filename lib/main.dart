@@ -4,6 +4,7 @@ import 'dart:isolate';
 import 'dart:ui';
 
 import 'package:meowx/meowx/app/licenses.dart';
+import 'package:meowx/meowx/app/startup_failure.dart';
 import 'package:meowx/plugins/app.dart';
 import 'package:meowx/plugins/clipboard_ext.dart';
 import 'package:meowx/plugins/tile.dart';
@@ -55,19 +56,32 @@ Future<void> main(List<String> args) async {
   }
 
   PaintingBinding.instance.imageCache.maximumSizeBytes = 50 * 1024 * 1024;
+  await _launch();
+}
 
-  final version = await system.version;
-  // MeowX：等核心通道就绪设了上限。Android 上 preload 等的是服务引擎把端口发回来，
-  // 极慢的机器（或它压根没起来）不能让启动页一直挂着；界面先出来，核心调用自己会等通道（ClashLib.sendMessage）。
-  await Future.wait([
-    globalState.initApp(version),
-    clashCore.preload().timeout(_preloadWaitLimit, onTimeout: () => false),
-  ]);
-
-  // MeowX：内置面板的解压（uiManager.initializeUI，安装 / 升级后首启才真的解压）不再挡首帧，
-  // 挪到 AppController._initCore 里、核心初始化之前。
-
-  await _runApp();
+Future<void> _launch() async {
+  var hint = '无法读取启动配置，请检查应用数据目录和磁盘空间。';
+  try {
+    final version = await system.version;
+    // 安卓的服务引擎较慢时仍然先出界面。桌面端加载 DLL 失败则要立即显示错误。
+    await Future.wait([
+      globalState.initApp(version),
+      clashCore
+          .preload()
+          .timeout(_preloadWaitLimit, onTimeout: () => false)
+          .onError((Object error, StackTrace stack) {
+            hint = system.isWindows
+                ? '无法加载内核，请检查安装目录里的 meow_rust_tunnel.dll 是否完整、版本是否匹配。'
+                : '无法加载代理内核，请检查应用安装文件。';
+            Error.throwWithStackTrace(error, stack);
+          }),
+    ]);
+    hint = '无法初始化应用窗口，请检查系统权限后重试。';
+    await _runApp();
+  } catch (error) {
+    debugPrint('MeowX 启动失败 · $hint (${error.runtimeType})');
+    await showStartupFailure(hint, _launch);
+  }
 }
 
 /// 首帧前最多等核心通道这么久：与 ClashLib._waitForIpc 的单次等待一致。
@@ -203,16 +217,15 @@ Future<void> _service(List<String> flags) async {
     }
 
     commonPrint.log('Executing ${bootStart ? "boot" : "quick"} start sequence');
-    await ClashCore.initGeo();
-    app.tip(appLocalizations.startVpn);
-    final homeDirPath = await appPath.homeDirPath;
-    final version = await system.version;
-    final clashConfig = globalState.config.patchClashConfig.copyWith.tun(
-      enable: false,
-    );
-
     Future(() async {
       try {
+        await ClashCore.initGeo();
+        app.tip(appLocalizations.startVpn);
+        final homeDirPath = await appPath.homeDirPath;
+        final version = await system.version;
+        final clashConfig = globalState.config.patchClashConfig.copyWith.tun(
+          enable: false,
+        );
         final params = await globalState.getSetupParams(
           pathConfig: clashConfig,
         );

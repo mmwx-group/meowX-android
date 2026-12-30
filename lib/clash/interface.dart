@@ -244,7 +244,12 @@ abstract class ClashHandlerInterface with ClashInterface {
     dynamic mDefaultValue = defaultValue;
     if (mDefaultValue == null) {
       if (T == String) {
-        mDefaultValue = '';
+        // 配置命令用空字符串表示成功。Android 服务没回包时不能把旧配置标为已应用。
+        mDefaultValue =
+            method == ActionMethod.setupConfig ||
+                method == ActionMethod.updateConfig
+            ? '内核确认配置超时，请重试'
+            : '';
       } else if (T == bool) {
         mDefaultValue = false;
       } else if (T == Map) {

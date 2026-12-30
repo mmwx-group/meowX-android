@@ -1283,27 +1283,16 @@ class AppController {
   }
 
   Future<void> _handlePreference() async {
-    if (await preferences.isInit) {
-      return;
+    // 首选项只是配置的镜像，读取失败时仍可使用独立保存的 config.json。
+    if (!await preferences.isInit) {
+      globalState.showNotifier('首选项读取失败，部分设置可能无法保存。请检查数据目录权限和磁盘空间。');
+    } else if (preferences.recoveredWindowsPreferences) {
+      globalState.showNotifier('已备份损坏的首选项，请检查外观和启动设置。');
     }
-    final res = await globalState.showMessage(
-      title: appLocalizations.tip,
-      message: TextSpan(text: appLocalizations.cacheCorrupt),
-    );
-    if (res == true) {
-      final file = File(await appPath.sharedPreferencesPath);
-      if (await file.exists()) {
-        await file.delete();
-      }
-      final configFile = File(await appPath.appConfigPath);
-      if (await configFile.exists()) {
-        await configFile.delete();
-      }
-    }
-    await handleExit();
   }
 
   Future<void>? _initCoreFuture;
+  bool _pendingCoreState = false;
 
   static Future<void>? _bundledUiFuture;
 
@@ -1326,8 +1315,15 @@ class AppController {
         await _ensureBundledUi();
         final isInit = await clashCore.isInit;
         if (!isInit) {
-          await clashCore.init();
-          await clashCore.setState(globalState.getCoreState());
+          _pendingCoreState = true;
+          if (!await clashCore.init()) throw StateError('内核初始化未完成');
+        }
+        // 初始化和写入设置有独立的回执。后者失败时重试，即使内核已经就绪。
+        if (_pendingCoreState) {
+          if (!await clashCore.setState(globalState.getCoreState())) {
+            throw StateError('内核未确认应用设置');
+          }
+          _pendingCoreState = false;
         }
       } finally {
         _initCoreFuture = null;
@@ -1460,24 +1456,27 @@ class AppController {
       }
     }
 
-    await updateTray(true);
-
-    await _initCore();
-    try {
-      await _initStatus();
-    } catch (e) {
-      commonPrint.log('_initStatus failed, falling back to basic startup: $e');
+    await _updateStartupTray();
+    final ready = await _prepareStartupCore();
+    if (ready) {
       try {
-        await applyProfile(silence: true);
-      } catch (e2) {
-        commonPrint.log('Fallback applyProfile also failed: $e2');
+        await _initStatus();
+      } catch (e) {
+        commonPrint.log(
+          '_initStatus failed, falling back to basic startup: $e',
+        );
+        try {
+          await applyProfile(silence: true);
+        } catch (e2) {
+          commonPrint.log('Fallback applyProfile also failed: $e2');
+        }
       }
     }
 
     // MeowX：未连接路径下 _initStatus → applyProfile 刚拉过一遍代理组，这里不再无条件重拉（同一份数据再解码一遍）。
     // 自动连接路径的 _backgroundLoad 不等结果、也没有空表重试，那时表还是空的，仍由这一趟兜底，
     // 保证 initProvider 置真时组已经到了。
-    if (_ref.read(groupsProvider).isEmpty) {
+    if (ready && _ref.read(groupsProvider).isEmpty) {
       await updateGroups();
     }
 
@@ -1504,7 +1503,7 @@ class AppController {
       // （放在 syncDesktopRuntimeState 之后：它只挂流量一项，原流程里随后由 show() 换成「运行时长 + 流量」）。
       unawaited(globalState.resumeForegroundUpdates());
     }
-    await updateTray(true, false, true);
+    await _updateStartupTray(force: true);
 
     await _handlePreference();
     await _handlerDisclaimer();
@@ -1518,6 +1517,38 @@ class AppController {
       );
     }
     _ref.read(initProvider.notifier).value = true;
+  }
+
+  Future<void> _updateStartupTray({bool force = false}) async {
+    try {
+      await updateTray(true, false, force);
+    } catch (error) {
+      commonPrint.log('托盘初始化失败：$error');
+      if (system.isWindows) await window?.show();
+    }
+  }
+
+  Future<bool> _prepareStartupCore() async {
+    while (context.mounted) {
+      try {
+        await _initCore();
+        return true;
+      } catch (error) {
+        commonPrint.log('内核初始化失败：$error');
+        if (system.isWindows) await window?.show();
+        final retry = await globalState.showMessage(
+          title: '内核初始化失败',
+          message: TextSpan(
+            text: error is FileSystemException
+                ? '无法读写应用数据，请检查磁盘空间和目录权限。取消后可在首页重新连接。'
+                : '内核暂时不可用。取消后可查看日志，或在首页重新连接。',
+          ),
+          confirmText: '重试',
+        );
+        if (retry != true) return false;
+      }
+    }
+    return false;
   }
 
   Future<void> _initStatus() async {

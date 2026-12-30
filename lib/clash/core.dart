@@ -158,31 +158,59 @@ class ClashCore {
     return clashInterface.preload();
   }
 
-  static Future<void> initGeo() async {
-    final homePath = await appPath.homeDirPath;
-    final homeDir = Directory(homePath);
-    if (!await homeDir.exists()) {
-      await homeDir.create(recursive: true);
-    }
+  static Future<void> initGeo({
+    Directory? directory,
+    AssetBundle? bundle,
+  }) async {
+    final homeDir = directory ?? Directory(await appPath.homeDirPath);
+    final homePath = homeDir.path;
+    await homeDir.create(recursive: true);
     const geoFileNameList = [mmdbFileName, geoSiteFileName, asnFileName];
     // 随包的地理库 2026-11 起换成 MetaCubeX/meta-rules-dat 的开源数据。以前装的版本在数据目录里留着旧来源的文件
-    // （和不再使用的 BundleMRS.7z）：没有标记文件就整套换一次，之后照旧只补缺的
+    // （和不再使用的 BundleMRS.7z）：只迁移一次。之后保留用户更新的库，补缺失或空文件。
     final mark = File(join(homePath, '.geodata-metacubex'));
-    final replace = !await mark.exists();
+    final replace =
+        await FileSystemEntity.type(mark.path) == FileSystemEntityType.notFound;
+    final pending = <String>[];
+    for (final name in geoFileNameList) {
+      final file = File(join(homePath, name));
+      if (replace || !await file.exists() || await file.length() == 0) {
+        pending.add(name);
+      }
+    }
+    if (pending.isEmpty) return;
+
+    // 界面和 VPN 服务可能同时初始化。各自写完整再替换，进程中途退出也不会截断在用的库。
+    final staging = await homeDir.createTemp('.geodata-');
     try {
-      for (final geoFileName in geoFileNameList) {
-        final geoFile = File(join(homePath, geoFileName));
-        if (!replace && await geoFile.exists()) continue;
-        final data = await rootBundle.load('assets/data/$geoFileName');
-        await geoFile.writeAsBytes(data.buffer.asUint8List(), flush: true);
+      for (final name in pending) {
+        final data = await (bundle ?? rootBundle).load('assets/data/$name');
+        if (data.lengthInBytes == 0) throw StateError('内置地理库为空：$name');
+        await File(
+          join(staging.path, name),
+        ).writeAsBytes(Uint8List.sublistView(data), flush: true);
       }
-      if (replace) {
-        final legacy = File(join(homePath, 'BundleMRS.7z'));
-        if (await legacy.exists()) await legacy.delete();
-        await mark.writeAsString('');
+      for (final name in pending) {
+        await File(join(staging.path, name)).rename(join(homePath, name));
       }
-    } catch (e) {
-      exit(0);
+    } finally {
+      try {
+        await staging.delete(recursive: true);
+      } on FileSystemException catch (e) {
+        commonPrint.log('清理地理库临时目录失败：$e');
+      }
+    }
+    if (!replace) return;
+    try {
+      await mark.create();
+    } on FileSystemException catch (e) {
+      commonPrint.log('保存地理库迁移标记失败：$e');
+    }
+    try {
+      final legacy = File(join(homePath, 'BundleMRS.7z'));
+      if (await legacy.exists()) await legacy.delete();
+    } on FileSystemException catch (e) {
+      commonPrint.log('清理旧版地理库失败：$e');
     }
   }
 

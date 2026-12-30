@@ -57,8 +57,7 @@ data object VpnPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     private var options: VpnOptions? = null
 
     @Volatile
-    private var isBind = false
-    private val isBinding = AtomicBoolean(false)
+    private var connection: ServiceConnection? = null
 
     private val tunnelStartLock = Mutex()
     private var job = SupervisorJob()
@@ -85,23 +84,23 @@ data object VpnPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     private val activeChannels = CopyOnWriteArrayList<MethodChannel>()
     private val networkCallbackRegistered = AtomicBoolean(false)
 
-    private val connection = object : ServiceConnection {
+    private fun newConnection(generation: Long) = object : ServiceConnection {
         override fun onServiceConnected(className: ComponentName, service: IBinder) {
-            bindTimeoutJob?.cancel()
-            bindTimeoutJob = null
-            isBind = true
-            isBinding.set(false)
-            meowService = when (service) {
-                is MeowXVpnService.LocalBinder -> service.getService()
-                is MeowXService.LocalBinder -> service.getService()
-                else -> throw Exception("invalid binder")
+            GlobalState.runLock.withLock {
+                if (connection !== this || generation != GlobalState.stopGate.generation) return
+                bindTimeoutJob?.cancel()
+                bindTimeoutJob = null
+                meowService = when (service) {
+                    is MeowXVpnService.LocalBinder -> service.getService()
+                    is MeowXService.LocalBinder -> service.getService()
+                    else -> throw Exception("invalid binder")
+                }
             }
-            handleStartService()
+            handleStartService(generation)
         }
 
         override fun onServiceDisconnected(arg: ComponentName) {
-            isBind = false
-            isBinding.set(false)
+            if (connection !== this) return
             meowService = null
             if (GlobalState.currentRunState == RunState.START) {
                 android.util.Log.w("VpnPlugin", "Service unexpectedly disconnected while running, syncing state")
@@ -176,17 +175,14 @@ data object VpnPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                         return
                     }
                     val vpnOptions = Gson().fromJson(data, VpnOptions::class.java)
-                    result.success(handleStart(vpnOptions))
+                    handleStart(vpnOptions, result)
                 } catch (e: Exception) {
                     android.util.Log.e("VpnPlugin", "Failed to start VPN: ${e.message}")
                     result.error("PARSE_ERROR", "Failed to parse VpnOptions: ${e.message}", null)
                 }
             }
 
-            "stop" -> {
-                handleStop()
-                result.success(true)
-            }
+            "stop" -> handleStop(result)
 
             "getLocalIpAddresses" -> {
                 result.success(getLocalIpAddresses())
@@ -313,22 +309,31 @@ data object VpnPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         emptyList()
     }
 
-    fun handleStart(options: VpnOptions): Boolean {
-        onUpdateNetwork()
-        if (options.enable != this.options?.enable) {
-            this.meowService = null
-        }
-        this.options = options
-        when (options.enable) {
-            true -> handleStartVpn()
-            false -> handleStartService()
-        }
-        return true
-    }
-
-    private fun handleStartVpn() {
-        GlobalState.getCurrentAppPlugin()?.requestVpnPermission {
-            handleStartService()
+    fun handleStart(options: VpnOptions, result: MethodChannel.Result) {
+        val caller = job
+        GlobalState.stopGate.start { generation ->
+            check(caller.isActive) { "VPN engine detached" }
+            check(!GlobalState.isCurrentlyStopping()) { "VPN 正在停止，请稍后重试" }
+            onUpdateNetwork()
+            if (options.enable != this.options?.enable) meowService = null
+            this.options = options
+            if (options.enable) {
+                val app = checkNotNull(GlobalState.getCurrentAppPlugin())
+                val ready = app.requestVpnPermission { granted ->
+                    if (!caller.isActive || generation != GlobalState.stopGate.generation) return@requestVpnPermission
+                    if (granted) {
+                        GlobalState.initServiceEngine()
+                        handleStartService(generation)
+                    } else {
+                        ServicePlugin.notifyVpnStartFailed()
+                    }
+                }
+                if (!ready) return@start
+            }
+            handleStartService(generation, failFast = true)
+        }.whenComplete { _, error ->
+            if (error == null) result.success(true)
+            else result.error("VPN_START", (error.cause ?: error).message, null)
         }
     }
 
@@ -550,20 +555,20 @@ data object VpnPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         }
     }
 
-    private fun handleStartService() {
-        if (GlobalState.isCurrentlyStopping()) {
-            android.util.Log.w("VpnPlugin", "VPN is in stopping state, ignore start request")
-            return
-        }
-        if (meowService == null) {
-            bindService()
-            return
+    private fun handleStartService(generation: Long, failFast: Boolean = false) {
+        GlobalState.runLock.withLock {
+            if (generation != GlobalState.stopGate.generation) return
+            if (meowService == null) {
+                bindService(failFast)
+                return
+            }
         }
         
         scope.launch {
             try {
                 if (options?.enable == true && android.net.VpnService.prepare(MeowXApplication.getAppContext()) != null) {
                     // Permission can be revoked between the consent check and service startup.
+                    if (generation != GlobalState.stopGate.generation) return@launch
                     android.util.Log.w("VpnPlugin", "VPN permission required before start")
                     handleStop()
                     ServicePlugin.notifyVpnStartFailed()
@@ -572,6 +577,7 @@ data object VpnPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
 
                 val currentOptions = options
                 val startAllowed = GlobalState.runLock.withLock {
+                    if (generation != GlobalState.stopGate.generation) return@launch
                     if (GlobalState.currentRunState == RunState.START) {
                         android.util.Log.d("VpnPlugin", "Service already running, refreshing notification")
                         scope.launch { startForeground() }
@@ -589,8 +595,9 @@ data object VpnPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
 
                 if (!startAllowed || currentOptions == null) return@launch
 
-                startCurrentCore(retry = true, notifyOnFailure = true)
+                startCurrentCore(generation, retry = true, notifyOnFailure = true)
             } catch (e: Exception) {
+                if (generation != GlobalState.stopGate.generation) return@launch
                 android.util.Log.e("VpnPlugin", "Fatal error in start flow: ${e.message}")
                 handleStop()
                 ServicePlugin.notifyVpnStartFailed()
@@ -624,21 +631,25 @@ data object VpnPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         }
     }
 
-    private suspend fun startCurrentCore(retry: Boolean, notifyOnFailure: Boolean) {
+    private suspend fun startCurrentCore(generation: Long, retry: Boolean, notifyOnFailure: Boolean) {
         tunnelStartLock.withLock {
             val current = options ?: return
-            if (getStatus()) performStartCore(current, retry, notifyOnFailure)
+            if (generation == GlobalState.stopGate.generation && getStatus()) {
+                performStartCore(current, generation, retry, notifyOnFailure)
+            }
         }
     }
 
     private suspend fun performStartCore(
         currentOptions: VpnOptions,
+        generation: Long,
         retry: Boolean,
         notifyOnFailure: Boolean
     ) {
+        val service = meowService ?: return
         var fd: Int? = 0
         try {
-            fd = meowService?.start(currentOptions)
+            fd = service.start(currentOptions)
         } catch (e: Exception) {
             android.util.Log.e("VpnPlugin", "First start attempt failed: ${e.message}")
         }
@@ -647,8 +658,9 @@ data object VpnPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             if (retry) {
                 android.util.Log.w("VpnPlugin", "VPN establish failed, retrying...")
                 delay(300)
+                if (generation != GlobalState.stopGate.generation || meowService !== service) return
                 try {
-                    fd = meowService?.start(currentOptions)
+                    fd = service.start(currentOptions)
                 } catch (e: Exception) {
                     android.util.Log.e("VpnPlugin", "Retry start failed: ${e.message}")
                 }
@@ -656,6 +668,7 @@ data object VpnPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         }
 
         if (fd == null || (currentOptions.enable && fd <= 0)) {
+            if (generation != GlobalState.stopGate.generation) return
             android.util.Log.e("VpnPlugin", "VPN start failed after all attempts")
             handleStop()
             if (notifyOnFailure) {
@@ -665,6 +678,7 @@ data object VpnPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         }
 
         val canStart = GlobalState.runLock.withLock {
+            if (generation != GlobalState.stopGate.generation || meowService !== service) return@withLock false
             if (GlobalState.currentRunState != RunState.START) {
                 meowService?.stop()
                 false
@@ -675,11 +689,12 @@ data object VpnPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             return
         }
 
-        val vpn = meowService as? MeowXVpnService
+        val vpn = service as? MeowXVpnService
         if (RustTunBackend.enabled && vpn != null && currentOptions.enable) {
             try {
                 RustTunBackend.start(vpn, requireNotNull(fd), currentOptions)
             } catch (e: Exception) {
+                if (generation != GlobalState.stopGate.generation) return
                 android.util.Log.e("VpnPlugin", "Rust TUN start failed: ${e.message}")
                 handleStop()
                 if (notifyOnFailure) ServicePlugin.notifyVpnStartFailed()
@@ -687,10 +702,9 @@ data object VpnPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             }
         }
 
-        GlobalState.runLock.withLock {
-            if (GlobalState.currentRunState != RunState.START) {
-                stopTun()
-                return@withLock
+        val started = GlobalState.runLock.withLock {
+            if (generation != GlobalState.stopGate.generation || GlobalState.currentRunState != RunState.START) {
+                return@withLock false
             }
             // Permission can return the activity to the foreground before the tunnel is ready.
             if (currentOptions.enable) ServicePlugin.notifyRunStateChanged(RunState.START)
@@ -703,7 +717,9 @@ data object VpnPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 suspendModule = SuspendModule(MeowXApplication.getAppContext())
                 suspendModule?.install()
             }
+            true
         }
+        if (!started) return stopTun()
         onUpdateNetwork()
     }
 
@@ -766,38 +782,45 @@ data object VpnPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         RustTunBackend.stop()
     }
 
-    fun handleStop() {
+    fun handleStop(result: MethodChannel.Result? = null) {
+        val done = GlobalState.stopGate.stop(::stopService)
+        if (result != null) done.whenComplete { _, error ->
+            if (error == null) result.success(true)
+            else result.error("VPN_STOP", error.message, null)
+        }
+    }
+
+    private fun stopService() {
+        var failure: Throwable? = null
+        fun cleanup(action: () -> Unit) {
+            runCatching(action).onFailure {
+                android.util.Log.e("VpnPlugin", "VPN stop error", it)
+                if (failure == null) failure = it
+            }
+        }
+
         val serviceRef: BaseServiceInterface?
-        val wasBound: Boolean
+        val binding: ServiceConnection?
         GlobalState.runLock.withLock {
-            if (GlobalState.isStopping) return
-            GlobalState.updateIsStopping(true)
-            GlobalState.isSmartStopped = false
-            GlobalState.updateRunState(RunState.STOP)
-            ServicePlugin.notifyRunStateChanged(RunState.STOP)
             serviceRef = meowService
-            wasBound = isBind
+            meowService = null
+            binding = connection
+            connection = null
+            bindTimeoutJob?.cancel()
+            bindTimeoutJob = null
+            GlobalState.isSmartStopped = false
+            cleanup { GlobalState.updateRunState(RunState.STOP) }
+            cleanup { ServicePlugin.notifyRunStateChanged(RunState.STOP) }
         }
 
         val context = MeowXApplication.getAppContext()
-        context.stopService(Intent(context, MeowXService::class.java))
-        suspendModule?.uninstall()
+        cleanup { context.stopService(Intent(context, MeowXService::class.java)) }
+        cleanup { suspendModule?.uninstall() }
         suspendModule = null
-        stopTun()
-        serviceRef?.stop()
-
-        runCatching {
-            if (wasBound) {
-                MeowXApplication.getAppContext().unbindService(connection)
-                isBind = false
-            }
-            meowService = null
-        }.onFailure {
-            android.util.Log.e("VpnPlugin", "unbindService error: ${it.message}")
-        }
-
-        context.stopService(Intent(context, MeowXVpnService::class.java))
-
+        cleanup { stopTun() }
+        cleanup { serviceRef?.stop() }
+        if (binding != null) cleanup { context.unbindService(binding) }
+        cleanup { context.stopService(Intent(context, MeowXVpnService::class.java)) }
         runCatching {
             context.getSystemService<android.app.NotificationManager>()
                 ?.cancel(GlobalState.NOTIFICATION_ID)
@@ -805,14 +828,7 @@ data object VpnPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             android.util.Log.e("VpnPlugin", "cancel notification error: ${it.message}")
         }
 
-        scope.launch {
-            delay(300)
-            GlobalState.updateIsStopping(false)
-            delay(200)
-            withContext(Dispatchers.Main) {
-                GlobalState.handleTryDestroy()
-            }
-        }
+        failure?.let { throw it }
     }
 
     fun handleSmartStop() {
@@ -837,8 +853,10 @@ data object VpnPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     }
 
     fun handleSmartResume(options: VpnOptions): Boolean {
+        val generation = GlobalState.stopGate.generation
         scope.launch {
             val startAllowed = GlobalState.runLock.withLock {
+                if (generation != GlobalState.stopGate.generation || GlobalState.isCurrentlyStopping()) return@withLock false
                 if (GlobalState.currentRunState == RunState.START) return@withLock false
                 GlobalState.isSmartStopped = false
                 this@VpnPlugin.options = options
@@ -857,7 +875,8 @@ data object VpnPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             RustTunBackend.sleep(false)
             (meowService as? MeowXService)?.resetNotificationBuilder()
             (meowService as? MeowXVpnService)?.resetNotificationBuilder()
-            startCurrentCore(retry = false, notifyOnFailure = false)
+            startCurrentCore(generation, retry = false, notifyOnFailure = false)
+            if (generation != GlobalState.stopGate.generation) return@launch
             withContext(Dispatchers.Main) {
                 Toast.makeText(MeowXApplication.getAppContext(), "MeowX 已恢复代理", Toast.LENGTH_SHORT).show()
             }
@@ -866,43 +885,37 @@ data object VpnPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         return true
     }
 
-    private fun bindService() {
-        if (!isBinding.compareAndSet(false, true)) return
-
-        bindTimeoutJob?.cancel()
-        bindTimeoutJob = scope.launch {
-            delay(10_000L)
-            if (isBinding.compareAndSet(true, false)) {
-                android.util.Log.w("VpnPlugin", "bindService timeout (10s), resetting bind state")
-                GlobalState.runLock.withLock {
-                    if (GlobalState.currentRunState == RunState.PENDING) {
-                        GlobalState.updateRunState(RunState.STOP)
-                    }
-                }
-            }
-        }
-
+    private fun bindService(failFast: Boolean = false): Unit = GlobalState.runLock.withLock {
+        if (GlobalState.isCurrentlyStopping() || bindTimeoutJob?.isActive == true) return
+        val context = MeowXApplication.getAppContext()
+        val binding = newConnection(GlobalState.stopGate.generation)
+        connection?.let { runCatching { context.unbindService(it) } }
+        connection = binding
         try {
-            if (isBind) {
-                MeowXApplication.getAppContext().unbindService(connection)
-                isBind = false
-            }
             val intent = Intent(
-                MeowXApplication.getAppContext(),
+                context,
                 if (options?.enable == true) MeowXVpnService::class.java else MeowXService::class.java
             )
-            val res = MeowXApplication.getAppContext().bindService(intent, connection, Context.BIND_AUTO_CREATE)
-            if (!res) {
-                isBinding.set(false)
-                bindTimeoutJob?.cancel()
-                bindTimeoutJob = null
-                android.util.Log.e("VpnPlugin", "bindService returned false (rejected by system)")
+            check(context.bindService(intent, binding, Context.BIND_AUTO_CREATE)) {
+                "bindService returned false (rejected by system)"
+            }
+            bindTimeoutJob = scope.launch {
+                delay(10_000L)
+                GlobalState.runLock.withLock {
+                    if (connection !== binding || meowService != null) return@launch
+                    android.util.Log.w("VpnPlugin", "bindService timeout (10s), resetting bind state")
+                    connection = null
+                    bindTimeoutJob = null
+                    runCatching { context.unbindService(binding) }
+                    GlobalState.updateRunState(RunState.STOP)
+                    ServicePlugin.notifyVpnStartFailed()
+                }
             }
         } catch (e: Exception) {
-            isBinding.set(false)
-            bindTimeoutJob?.cancel()
-            bindTimeoutJob = null
+            connection = null
             android.util.Log.e("VpnPlugin", "bindService error: ${e.message}")
+            if (failFast) throw e
+            ServicePlugin.notifyVpnStartFailed()
         }
     }
 }
