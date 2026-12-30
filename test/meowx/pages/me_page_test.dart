@@ -624,6 +624,38 @@ void main() {
     }
   });
 
+  testWidgets('Windows 直连绕过开关保留 Steam 偏好和手动系统例外', (tester) async {
+    await _pump(
+      tester,
+      const SingleChildScrollView(child: TakeoverRows()),
+      size: const Size(320, 1500),
+      overrides: _overrides(),
+    );
+    final master = find.text('直连流量绕过内核');
+    final steam = find.text('Steam 下载直连');
+    expect(steam, findsNothing);
+    if (!system.isWindows) {
+      expect(master, findsNothing);
+      return;
+    }
+    final c = _container(tester, TakeoverRows);
+    final manual = c.read(networkSettingProvider).bypassDomain;
+    await tester.tap(master);
+    await tester.pump();
+    expect(c.read(meowSettingProvider).directBypassKernel, isTrue);
+    expect(steam, findsOneWidget);
+    await tester.tap(steam);
+    await tester.pump();
+    expect(c.read(meowSettingProvider).steamDownloadBypass, isTrue);
+    await tester.tap(master);
+    await tester.pump();
+    expect(steam, findsNothing);
+    expect(c.read(meowSettingProvider).directBypassKernel, isFalse);
+    expect(c.read(meowSettingProvider).steamDownloadBypass, isTrue);
+    expect(c.read(networkSettingProvider).bypassDomain, manual);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('平台专属分组：窄列 1.4 倍字号不溢出；快捷键显示组合键 / 未设置', (tester) async {
     await _pump(
       tester,

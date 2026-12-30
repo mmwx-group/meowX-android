@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:meowx/common/common.dart';
+import 'package:meowx/enum/enum.dart' show Mode;
 import 'package:meowx/models/models.dart';
 import 'package:meowx/providers/providers.dart';
 import 'package:meowx/state.dart';
@@ -119,7 +120,9 @@ List<dynamic> applyNetworkingToConfig(
   final whitelist = applyMeshWhitelist(rawConfig, patch.rules, on: mesh != null && meshWhitelistOn(meow));
   final overlay = overlayRoutes(rawConfig, whitelist.rules);
   final tun = rawConfig['tun'];
-  if (bypassPrivate && tun is Map && overlay.isNotEmpty) {
+  final bypassDirect = system.isWindows && meow.directBypassKernel &&
+      meow.bypassCidrs.isNotEmpty && rawConfig['mode'] != Mode.global.name;
+  if ((bypassPrivate || bypassDirect) && tun is Map && overlay.isNotEmpty) {
     List<String> routes(String key) => (tun[key] as List? ?? const []).whereType<String>().toList();
     final result = meshAdjustRoutes(routes('route-address'), routes('route-exclude-address'), overlay);
     tun['route-address'] = result.routeAddress;
@@ -181,7 +184,14 @@ final meshTunRoutesProvider = Provider<List<String>>(
     void changed() => ref.invalidateSelf();
     meshRuntime.overlayNetworks.addListener(changed);
     ref.onDispose(() => meshRuntime.overlayNetworks.removeListener(changed));
-    return {...meshTunRoutes(ref.watch(meowSettingProvider.select((s) => s.mesh)), ref.watch(meshLocalIPv4sProvider)), if (ref.watch(networkSettingProvider.select((s) => s.bypassPrivateRoute))) ...meshRuntime.overlayNetworks.value}.toList();
+    final bypassPrivate = ref.watch(networkSettingProvider.select((s) => s.bypassPrivateRoute));
+    final bypassDirect = system.isWindows &&
+        ref.watch(meowSettingProvider.select((s) => s.directBypassKernel && s.bypassCidrs.isNotEmpty)) &&
+        ref.watch(patchClashConfigProvider.select((s) => s.mode != Mode.global));
+    return {
+      ...meshTunRoutes(ref.watch(meowSettingProvider.select((s) => s.mesh)), ref.watch(meshLocalIPv4sProvider)),
+      if (bypassPrivate || bypassDirect) ...meshRuntime.overlayNetworks.value,
+    }.toList();
   },
 );
 
