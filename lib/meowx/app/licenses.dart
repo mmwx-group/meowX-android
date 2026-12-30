@@ -9,7 +9,7 @@ const _androidSources =
     'Android 客户端源码随 release APK 提供。用 ZIP 工具打开安装包，解压 assets/source/android-client.zip，'
     '再把包内 assets/flutter_assets/assets/ 复制到源码根目录的 assets/。本次内核提交见 SOURCE.json 的 coreCommit。';
 const _coreSources =
-    '内核源码（6f4b069） https://github.com/mmwx-group/meowX-core-rs/tree/6f4b069d557fefdaea56e9c30f86d5c363146055';
+    '内核源码（64be0fa） https://github.com/mmwx-group/meowX-core-rs/tree/64be0fac16643175428735fecd2474d2b2578192';
 
 String get meowLegalese {
   final source = defaultTargetPlatform == TargetPlatform.android
