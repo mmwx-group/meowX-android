@@ -48,6 +48,18 @@ Map<String, dynamic> _connJson(int i) => {
 };
 
 void main() {
+  testWidgets('换网事件携带 networkChange，手动关闭不重置连接池', (tester) async {
+    final h = _Handler();
+    for (final changed in [false, true]) {
+      final reply = changed ? h.closeConnections(networkChange: true) : h.closeConnections();
+      expect(h.sent.last['method'], 'closeConnections');
+      expect(h.sent.last['data'], changed ? {'networkChange': true} : null);
+      h.handleMessage(_reply(h.lastId, 'closeConnections', true));
+      expect(await reply, isTrue);
+    }
+    await tester.pump(const Duration(seconds: 31));
+  });
+
   testWidgets('桌面启动等待真实回包，延迟拒绝后仍可重试', (tester) async {
     final h = _Handler();
     final failed = expectLater(h.startListener(), throwsStateError);
