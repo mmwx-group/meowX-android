@@ -33,6 +33,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'common/common.dart';
 import 'controller.dart';
+import 'meowx/config/android_tun.dart';
 import 'meowx/config/dialer_profiles.dart';
 import 'models/models.dart';
 
@@ -665,26 +666,7 @@ class GlobalState {
   Future<void> _writeRustConfig(Map<String, dynamic> clashConfig) =>
       _rustConfigLock.synchronized(() async {
     if (system.isAndroid) {
-      // The Rust VPN answers DNS on its dedicated /32.
-      final rust = <String, dynamic>{
-        'android-dns-port': 10053,
-        if (clashConfig['tun'] case final Map tun)
-          'tun': {'disable-icmp-forwarding': tun['disable-icmp-forwarding'] ?? false},
-        // The remaining global TLS keys configure the app's inbound listeners.
-        if (clashConfig['tls'] case final Map tls)
-          'tls': {
-            for (final key in ['custom-certifactes', 'custom-certificates'])
-              if (tls.containsKey(key)) key: tls[key],
-          },
-        for (final key in const [
-          'mode', 'proxies', 'proxy-groups', 'rules', 'priority-rules',
-          'rule-providers', 'proxy-providers', 'sub-rules', 'dns', 'hosts', 'unified-delay', 'global-ua', 'ipv6',
-          // 「TCP 并发」开关：以前没写进隧道的运行配置，开了也不生效
-          'tcp-concurrent',
-        ])
-          if (clashConfig[key] != null && !(clashConfig[key] is Map && (clashConfig[key] as Map).isEmpty)) key: clashConfig[key],
-        'selected-map': _selectedMapForCore(),
-      };
+      final rust = androidTunConfig(clashConfig, _selectedMapForCore());
       final encoded = await encodeCompactYamlTask(rust);
       final active = File('${await appPath.homeDirPath}/rust-tun.yaml');
       if (await active.exists() && await active.readAsString() == encoded) return;
