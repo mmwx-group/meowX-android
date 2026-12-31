@@ -14,7 +14,7 @@
 
 Android release 安装包自带客户端源码。解压 APK 中的 assets/source/android-client.zip，再复制 APK 中的 assets/flutter_assets/assets/ 到源码的 assets/。SOURCE.json 记录构建版本和摘要。也可按 [SOURCE.md](SOURCE.md) 导出完整客户端源码 ZIP。无需访问客户端私库。应用打包与导出脚本使用 Python 3.9 或以上版本。
 
-本地测试版的内核见随附的 `meowX-core-rs.bundle`，可按 [SOURCE.md](SOURCE.md) 离线检出。公开仓库合入后可直接获取 [meowX-core-rs 提交 `7264e65`](https://github.com/mmwx-group/meowX-core-rs/tree/7264e65e5ac40c30e0f10d749f124af7ba7f9dc2)，其中包含 Miu v3、Xwan 和 naive 客户端。APK 源码包的内核获取方法见 [SOURCE.md](SOURCE.md)。有客户端仓库权限时可按子模块指针检出。
+本地测试版的内核见随附的 `meowX-core-rs.bundle`，可按 [SOURCE.md](SOURCE.md) 离线检出。公开仓库合入后可直接获取 [meowX-core-rs 提交 `e3c0a5c`](https://github.com/mmwx-group/meowX-core-rs/tree/e3c0a5c7c2c0f66eef875a8613c582b461c1c552)，其中包含 Miu v3、Xwan 和 naive 客户端。APK 源码包的内核获取方法见 [SOURCE.md](SOURCE.md)。有客户端仓库权限时可按子模块指针检出。
 
 ```sh
 git clone --recurse-submodules https://github.com/mmwx-group/meowX-android.git

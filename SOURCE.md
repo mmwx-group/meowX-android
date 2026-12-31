@@ -22,10 +22,10 @@ Android release APK 自带本次客户端源码。用 ZIP 工具打开 APK，解
 
     git clone --branch codex/play-gateway ../meowX-core-rs.bundle core
 
-发布后，[内核源码](https://github.com/mmwx-group/meowX-core-rs/tree/7264e65e5ac40c30e0f10d749f124af7ba7f9dc2) 包含 Miu v3、Xwan 和 naive 客户端。请按 SOURCE.json 的 coreCommit 检出完整提交。公开分支 main 可能继续更新，构建使用固定提交。无需私有仓库、服务端、上传工具或发行密钥。
+发布后，[内核源码](https://github.com/mmwx-group/meowX-core-rs/tree/e3c0a5c7c2c0f66eef875a8613c582b461c1c552) 包含 Miu v3、Xwan 和 naive 客户端。请按 SOURCE.json 的 coreCommit 检出完整提交。公开分支 main 可能继续更新，构建使用固定提交。无需私有仓库、服务端、上传工具或发行密钥。
 
     git clone https://github.com/mmwx-group/meowX-core-rs.git core
-    git -C core switch --detach 7264e65e5ac40c30e0f10d749f124af7ba7f9dc2
+    git -C core switch --detach e3c0a5c7c2c0f66eef875a8613c582b461c1c552
 
 ## 构建
 
