@@ -280,7 +280,7 @@ final scriptStateProvider =
     );
 
 typedef _$ScriptState = AutoDisposeNotifier<ScriptProps>;
-String _$patchClashConfigHash() => r'd9acdd0ace673fc1c1460b63d7a27c5787713c14';
+String _$patchClashConfigHash() => r'5c775a2a02ffb58f1a1b059f53c410dcab77b49d';
 
 /// See also [PatchClashConfig].
 @ProviderFor(PatchClashConfig)

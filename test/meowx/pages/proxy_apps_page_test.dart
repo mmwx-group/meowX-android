@@ -167,6 +167,76 @@ void main() {
         .setMockMethodCallHandler(const MethodChannel('app'), null);
   });
 
+  const play = 'com.android.vending';
+  const services = 'com.google.android.gms';
+  const downloads = 'com.android.providers.downloads';
+  const playPackages = [
+    Package(packageName: play, label: 'Play 商店', system: true, internet: true),
+    Package(packageName: services, label: 'Play 服务', system: true, internet: true),
+    Package(packageName: downloads, label: '下载管理器', system: true, internet: true),
+  ];
+
+  testWidgets('Play 白名单提示可找到收起的系统应用，确认后一次加入，保留其他选择', (tester) async {
+    const initial = AccessControl(
+      enable: true,
+      mode: AccessControlMode.acceptSelected,
+      acceptList: [play, 'com.example.alpha'],
+      rejectList: [downloads],
+    );
+    final container = await _pumpPage(
+      tester,
+      initial,
+      packages: [..._packages, ...playPackages, playPackages.last],
+    );
+    expect(container.read(vpnSettingProvider).accessControl, initial);
+    expect(find.text(services), findsNothing);
+    expect(find.textContaining('Google Play 服务、下载管理器'), findsOneWidget);
+    var changes = 0;
+    container.listen(vpnSettingProvider, (_, _) => changes++);
+    await tester.tap(find.text('加入白名单'));
+    await tester.pumpAndSettle();
+    expect(changes, 1);
+    expect(
+      container.read(vpnSettingProvider).accessControl,
+      initial.copyWith(acceptList: [...initial.acceptList, services, downloads]),
+    );
+    expect(find.text('加入白名单'), findsNothing);
+    await tester.tap(_checkboxFor(downloads));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('下载管理器'), findsOneWidget);
+    expect(find.textContaining('Google Play 服务'), findsNothing);
+    expect(container.read(vpnSettingProvider).accessControl.acceptList, isNot(contains(downloads)));
+  });
+
+  testWidgets('只在白名单选择商店后推荐能联网的已安装组件，黑名单不提示', (tester) async {
+    final container = await _pumpPage(
+      tester,
+      const AccessControl(
+        enable: true,
+        mode: AccessControlMode.rejectSelected,
+        rejectList: [play],
+      ),
+      packages: [
+        playPackages.first,
+        playPackages.last,
+        playPackages[1].copyWith(internet: false),
+        playPackages.last.copyWith(packageName: 'com.android.providers.downloads.ui'),
+      ],
+    );
+    expect(find.text('加入白名单'), findsNothing);
+    await tester.tap(find.text('白名单'));
+    await tester.pumpAndSettle();
+    expect(find.text('加入白名单'), findsNothing);
+    await tester.tap(find.text('系统应用'));
+    await tester.pumpAndSettle();
+    await tester.tap(_checkboxFor(play));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Google Play 服务'), findsNothing);
+    await tester.tap(find.text('加入白名单'));
+    await tester.pumpAndSettle();
+    expect(container.read(vpnSettingProvider).accessControl.acceptList, [play, downloads]);
+  });
+
   testWidgets('切换黑白名单后独立保存应用选择', (tester) async {
     final container = await _pumpPage(
       tester,
