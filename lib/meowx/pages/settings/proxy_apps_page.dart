@@ -27,6 +27,11 @@ class ProxyAppsPage extends ConsumerStatefulWidget {
 }
 
 class _ProxyAppsPageState extends ConsumerState<ProxyAppsPage> with WidgetsBindingObserver {
+  static const _playComponents = {
+    'com.google.android.gms': 'Google Play 服务',
+    'com.android.providers.downloads': '下载管理器',
+  };
+
   final _search = TextEditingController();
   bool _loading = false;
   bool _denied = false;
@@ -110,6 +115,16 @@ class _ProxyAppsPageState extends ConsumerState<ProxyAppsPage> with WidgetsBindi
     });
   }
 
+  void _allowPlayComponents(List<String> missing) {
+    // 一次提交，避免每个组件都触发重建 VPN。用户仍可逐项取消。
+    ref.read(vpnSettingProvider.notifier).updateState((s) {
+      final access = s.accessControl;
+      if (!access.enable || access.mode != AccessControlMode.acceptSelected) return s;
+      return s.copyWith.accessControl(acceptList: {...access.acceptList, ...missing}.toList());
+    });
+    setState(() => _pinned.addAll(missing));
+  }
+
   @override
   Widget build(BuildContext context) {
     final mm = context.mm;
@@ -124,6 +139,13 @@ class _ProxyAppsPageState extends ConsumerState<ProxyAppsPage> with WidgetsBindi
     ];
     final selected = access.currentList.toSet();
     final isWhitelist = access.mode == AccessControlMode.acceptSelected;
+    // 商店、Play 服务和系统下载管理器可能使用不同的 UID。即使收起系统应用也要检查。
+    final missing = <String>[
+      if (access.enable && isWhitelist && !_loading && !_denied &&
+          selected.contains('com.android.vending') && seen.contains('com.android.vending'))
+        for (final id in _playComponents.keys)
+          if (!selected.contains(id) && packages.any((p) => p.packageName == id && p.internet)) id,
+    ];
     final q = _search.text.trim().toLowerCase();
 
     // 没有联网权限的应用代理不代理都一样，不列；系统应用默认收起（已勾选的始终显示）
@@ -186,6 +208,22 @@ class _ProxyAppsPageState extends ConsumerState<ProxyAppsPage> with WidgetsBindi
               value: access.mode,
               onChanged: _setMode,
             ),
+            if (missing.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                'Google Play 下载一直等待？可尝试将${missing.map((id) => _playComponents[id]).join('、')}也加入白名单。'
+                '这些组件的所有流量都会进入 VPN。',
+                style: small,
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: () => _allowPlayComponents(missing),
+                  icon: const Icon(Icons.add_rounded, size: 18),
+                  label: const Text('加入白名单'),
+                ),
+              ),
+            ],
           ],
         ],
       ),
