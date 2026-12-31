@@ -23,6 +23,7 @@ _UpdateParams _$UpdateParamsFromJson(Map<String, dynamic> json) =>
     _UpdateParams(
       tun: Tun.fromJson(json['tun'] as Map<String, dynamic>),
       mixedPort: (json['mixed-port'] as num).toInt(),
+      tproxyPort: (json['tproxy-port'] as num?)?.toInt() ?? 0,
       allowLan: json['allow-lan'] as bool,
       findProcessMode: $enumDecode(
         _$FindProcessModeEnumMap,
@@ -43,6 +44,7 @@ Map<String, dynamic> _$UpdateParamsToJson(_UpdateParams instance) =>
     <String, dynamic>{
       'tun': instance.tun,
       'mixed-port': instance.mixedPort,
+      'tproxy-port': instance.tproxyPort,
       'allow-lan': instance.allowLan,
       'find-process-mode': _$FindProcessModeEnumMap[instance.findProcessMode]!,
       'mode': _$ModeEnumMap[instance.mode]!,

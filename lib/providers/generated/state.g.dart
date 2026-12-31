@@ -97,7 +97,7 @@ final coreStateProvider = AutoDisposeProvider<CoreState>.internal(
 @Deprecated('Will be removed in 3.0. Use Ref instead')
 // ignore: unused_element
 typedef CoreStateRef = AutoDisposeProviderRef<CoreState>;
-String _$updateParamsHash() => r'15a9cead6a584a0a2238bd2cc1ac5e4a3ac2a3a8';
+String _$updateParamsHash() => r'711d6648779a3f83f54ba20d858f4cb520833749';
 
 /// See also [updateParams].
 @ProviderFor(updateParams)

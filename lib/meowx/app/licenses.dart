@@ -10,7 +10,7 @@ const _androidSources =
     '再把包内 assets/flutter_assets/assets/ 复制到源码根目录的 assets/。本次内核提交见 SOURCE.json 的 coreCommit。';
 const _coreSources =
     '本地测试版使用随附的内核源码包，合入后可访问以下版本。\n'
-    '内核源码（e3c0a5c） https://github.com/mmwx-group/meowX-core-rs/tree/e3c0a5c7c2c0f66eef875a8613c582b461c1c552';
+    '内核源码（eece42e） https://github.com/mmwx-group/meowX-core-rs/tree/eece42e6662af3cc884cb2269eae9ebf1bd74e98';
 
 String get meowLegalese {
   final source = defaultTargetPlatform == TargetPlatform.android

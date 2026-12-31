@@ -40,6 +40,7 @@ abstract class UpdateParams with _$UpdateParams {
   const factory UpdateParams({
     required Tun tun,
     @JsonKey(name: 'mixed-port') required int mixedPort,
+    @Default(0) @JsonKey(name: 'tproxy-port') int tproxyPort,
     @JsonKey(name: 'allow-lan') required bool allowLan,
     @JsonKey(name: 'find-process-mode')
     required FindProcessMode findProcessMode,

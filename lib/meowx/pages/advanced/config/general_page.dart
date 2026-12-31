@@ -205,7 +205,7 @@ class _PortRow extends ConsumerWidget {
     final mixedPort = ref.watch(patchClashConfigProvider.select((s) => s.mixedPort));
     return CcInputRow(
       label: '端口',
-      subtitle: '混合端口；HTTP / Socks / Redir / Tproxy 端口在「更多」里',
+      subtitle: system.isLinux ? '在「更多」中设置 TProxy 等端口' : '在「更多」中设置其他端口',
       value: '$mixedPort',
       onTap: () => showDialog<void>(context: context, builder: (_) => const _PortDialog()),
     );
@@ -464,7 +464,7 @@ class _PortDialogState extends ConsumerState<_PortDialog> {
     super.dispose();
   }
 
-  List<TextEditingController> get _all => [_mixed, _http, _socks, _redir, _tproxy];
+  List<TextEditingController> get _all => [_mixed, _http, _socks, _redir, if (system.isLinux) _tproxy];
 
   FormFieldValidator<String> _validator(String label, TextEditingController self) => (value) {
     if (value == null || value.isEmpty) return ccEmptyTip(label);
@@ -528,7 +528,12 @@ class _PortDialogState extends ConsumerState<_PortDialog> {
               _field('端口', _http),
               _field('Socks 端口', _socks),
               _field('Redir 端口', _redir),
-              _field('Tproxy 端口', _tproxy),
+              if (system.isLinux) ...[
+                _field('TProxy 端口', _tproxy),
+                const Text(
+                  '仅接管 IPv4 TCP 和 UDP，填 0 关闭。启用前请关闭 TUN，配置 nftables 及策略路由，并确认进程有透明代理权限。默认出站标记为 666。',
+                ),
+              ],
             ],
           ],
         ),
