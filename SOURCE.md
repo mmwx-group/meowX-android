@@ -18,10 +18,10 @@ Android release APK 自带本次客户端源码。用 ZIP 工具打开 APK，解
 
 ## 内核版本
 
-本版的 [公开内核源码](https://github.com/mmwx-group/meowX-core-rs/tree/1e9083ace4c0d7a947a2114c23123caea0e5fbea) 包含 Miu v3、Xwan 和 naive 客户端。请按 SOURCE.json 的 coreCommit 检出完整提交。公开分支 main 可能继续更新，构建使用固定提交。无需私有仓库、服务端、上传工具或发行密钥。
+本版的 [公开内核源码](https://github.com/mmwx-group/meowX-core-rs/tree/77db6f34d5643641c0748393904285bd1e299975) 包含 Miu v3、Xwan 和 naive 客户端。请按 SOURCE.json 的 coreCommit 检出完整提交。公开分支 main 可能继续更新，构建使用固定提交。无需私有仓库、服务端、上传工具或发行密钥。
 
     git clone https://github.com/mmwx-group/meowX-core-rs.git core
-    git -C core switch --detach 1e9083ace4c0d7a947a2114c23123caea0e5fbea
+    git -C core switch --detach 77db6f34d5643641c0748393904285bd1e299975
 
 ## 构建
 
