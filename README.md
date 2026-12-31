@@ -14,7 +14,7 @@
 
 Android release 安装包自带客户端源码。解压 APK 中的 assets/source/android-client.zip，再复制 APK 中的 assets/flutter_assets/assets/ 到源码的 assets/。SOURCE.json 记录构建版本和摘要。也可按 [SOURCE.md](SOURCE.md) 导出完整客户端源码 ZIP。无需访问客户端私库。应用打包与导出脚本使用 Python 3.9 或以上版本。
 
-本地测试版的内核见随附的 `meowX-core-rs.bundle`，可按 [SOURCE.md](SOURCE.md) 离线检出。公开仓库合入后可直接获取 [meowX-core-rs 提交 `eece42e`](https://github.com/mmwx-group/meowX-core-rs/tree/eece42e6662af3cc884cb2269eae9ebf1bd74e98)，其中包含 Miu v3、Xwan 和 naive 客户端。APK 源码包的内核获取方法见 [SOURCE.md](SOURCE.md)。有客户端仓库权限时可按子模块指针检出。
+客户端使用公开的 [meowX-core-rs 提交 `eece42e`](https://github.com/mmwx-group/meowX-core-rs/tree/eece42e6662af3cc884cb2269eae9ebf1bd74e98)，其中包含 Miu v3、Xwan 和 naive 客户端。APK 源码包的内核获取方法见 [SOURCE.md](SOURCE.md)。有客户端仓库权限时可按子模块指针检出。
 
 ```sh
 git clone --recurse-submodules https://github.com/mmwx-group/meowX-android.git
@@ -73,3 +73,7 @@ Windows 需要 Flutter、Visual Studio C++ 桌面开发工具和对应架构的 
 对 Bettbox 的修改记录见 `CHANGES-FROM-BETTBOX.md`，其它第三方组件的声明见 `NOTICE.md`。本项目与上述两个项目一样以 GPL-3.0 发布。
 
 感谢 Bettbox 与 FlClash 的作者和贡献者：没有他们打下的跨平台客户端基础（多平台的 VPN / 系统代理接入、托盘与窗口管理、配置与状态管理），就没有现在的 MeowX。
+
+## Linux 透明代理
+
+在「内核配置 → 通用 → 端口 → 更多」设置 TProxy 端口。默认 0 关闭。开启前请关闭 TUN，确认内核进程拥有透明代理权限，并配置 nftables 及策略路由。仅接管 IPv4 TCP 和 UDP，默认出站标记为十进制 666。详见[内核说明](https://github.com/mmwx-group/meowX-core-rs/tree/eece42e6662af3cc884cb2269eae9ebf1bd74e98#linux-桌面-tproxy)。
