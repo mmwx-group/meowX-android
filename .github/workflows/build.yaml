@@ -318,7 +318,7 @@ jobs:
 
   # Linux：deb + AppImage，amd64 / arm64。按 Ubuntu 22.04（glibc 2.35）编：装得上 Ubuntu 22.04+ / Debian 12+。
   # 出包后在干净容器里装一遍、起一次（冒烟结果传到暂存目录的 smoke/ 下，不进正式 CDN）。
-  # arm64 在 GitHub 托管机上；amd64 在组织的自托管机 LAX（标签 lax，Debian 13，见 linux-amd64）。
+  # 公开仓库两个架构都使用 GitHub 托管的 Ubuntu 22.04。
   linux:
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'linux' }}
     runs-on: ${{ matrix.runner }}
@@ -329,6 +329,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - arch: amd64
+            runner: ubuntu-22.04
           - arch: arm64
             runner: ubuntu-22.04-arm
     env:
@@ -369,7 +371,7 @@ jobs:
           cache: false
 
       # 官方只发 x64 的 Linux SDK 压缩包：arm64 按版本号 git 拉
-      - name: Setup Flutter (arm64)
+      - name: Setup Flutter (Linux)
         run: |
           git clone --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
@@ -408,159 +410,7 @@ jobs:
         run: |
           mkdir -p smoke
           for image in ubuntu:22.04 ubuntu:24.04; do
-            tag=$(echo "$image" | tr ':' '-')
-            docker run --rm -v "$PWD/dist:/dist:ro" -v "$PWD/smoke:/smoke" -v "$PWD/linux/packaging:/pkg:ro" \
-              "$image" bash /pkg/smoke_linux.sh "$tag"
-          done
-          ls -la smoke
-
-      - name: Stage Smoke Result
-        if: always() && hashFiles('smoke/*') != ''
-        env:
-          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          R2_BUCKET: ${{ vars.R2_BUCKET }}
-        run: python3 scripts/stage_r2.py put --sub smoke smoke/*
-
-  # Linux amd64：组织的自托管机 LAX（Debian 13 x86_64，8 核 / 7GB / 磁盘紧，别的仓库也在用）。
-  # 主机是 glibc 2.41，直接编出来的 22.04 打不开，所以在 ubuntu:22.04 容器里编。容器里是 root，而工作区、_temp、
-  # 工具缓存都挂自主机：Rust / Go / Flutter 都装进容器自己的 /opt（不用 setup-go / flutter-action，免得往共用的
-  # 工具缓存里写 root 的文件，坏了别的仓库的任务），HOME 也指到容器里；最后把工作区交还主机的 runner 用户、清掉 build/。
-  # 冒烟要 docker run，在下面单独一个不进容器的任务里跑。
-  linux-amd64:
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'linux' }}
-    runs-on: [self-hosted, Linux, X64, lax]
-    container:
-      image: ubuntu:22.04
-    timeout-minutes: 120
-    permissions:
-      contents: read
-    env:
-      ARCH: amd64
-      DEBIAN_FRONTEND: noninteractive
-      HOME: /root
-      CARGO_HOME: /opt/cargo
-      RUSTUP_HOME: /opt/rustup
-      PUB_CACHE: /opt/pub-cache
-      # 内存只有 7GB：内核（Rust）编译并发调小
-      CARGO_BUILD_JOBS: '4'
-    steps:
-      # 先装 git / ssh：actions/checkout 没有 git 会退回下载压缩包（没有 .git，取不到子模块记下的提交）
-      - name: Install Build Dependencies
-        run: |
-          apt-get update
-          apt-get install -y --no-install-recommends git openssh-client ca-certificates curl unzip xz-utils zip file \
-            build-essential clang cmake ninja-build pkg-config libgtk-3-dev libayatana-appindicator3-dev \
-            libkeybinder-3.0-dev libfuse2 libstdc++-12-dev libclang-dev python3
-          git config --global --add safe.directory '*'
-
-      - name: Checkout
-        uses: actions/checkout@v6
-        with:
-          fetch-depth: 1
-
-      # 自托管机的工作目录会留到下一次：以前的运行开过 sparse checkout 的话，这次签出也只有一部分文件
-      # （0.7.1 在 lax-mmwx-group-3 上就因为没有 pubspec.yaml 报「Expected to find project root」）。
-      # 容器里的 git 2.34 遇到 extensions.worktreeConfig 开着、却没有 config.worktree 时，sparse-checkout disable 返回 0 但什么都不改，
-      # reset --hard 也保留 index 里的 skip-worktree 标记：所以直接清掉 sparse 设定和 index，再按 HEAD 重建
-      - name: Ensure the complete checkout is present
-        shell: bash
-        run: |
-          git config --local --unset-all core.sparseCheckout || true
-          git config --local --unset-all core.sparseCheckoutCone || true
-          git config --local --unset-all extensions.worktreeConfig || true
-          rm -f .git/info/sparse-checkout .git/config.worktree .git/index
-          git reset -q --hard HEAD
-          test -f pubspec.yaml
-
-      - name: Resolve core commit
-        id: core
-        shell: bash
-        run: echo "sha=$(git rev-parse HEAD:core)" >> "$GITHUB_OUTPUT"
-      - name: Checkout core
-        uses: actions/checkout@v6
-        with:
-          repository: mmwx-group/meowX-core-rs
-          ref: ${{ steps.core.outputs.sha }}
-          path: core
-          persist-credentials: false
-          fetch-depth: 1
-
-      - name: Setup toolchains (Rust / Go / Flutter / appimagetool, in container)
-        shell: bash
-        run: |
-          set -euo pipefail
-          curl -fsSL --retry 3 https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable --no-modify-path
-          curl -fsSL --retry 3 "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz" | tar -C /opt -xz
-          curl -fsSL --retry 3 "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz" | tar -C /opt -xJ
-          curl -fsSL --retry 3 -o /usr/local/bin/appimagetool "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
-          chmod +x /usr/local/bin/appimagetool
-          { echo /opt/cargo/bin; echo /opt/go/bin; echo /opt/flutter/bin; } >> "$GITHUB_PATH"
-
-      - name: Build MeowX Rust (Linux)
-        shell: bash
-        run: |
-          flutter --version
-          flutter config --no-analytics --enable-linux-desktop
-          flutter pub get
-          dart run build_runner build -d
-          flutter build linux --release --dart-define=APP_ENV=stable "--dart-define=APP_ASSET_SUFFIX=linux-${ARCH}.deb"
-
-      - name: Package (deb + AppImage)
-        shell: bash
-        run: |
-          bash linux/packaging/package_linux.sh ${ARCH}
-          ls -la dist
-
-      - name: Stage to R2
-        shell: bash
-        env:
-          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          R2_BUCKET: ${{ vars.R2_BUCKET }}
-        run: python3 scripts/stage_r2.py put dist/*
-
-      # 磁盘紧：清掉编译产物；工作区与 _temp 交还主机上 runner 的用户（容器里建的文件属于 root，下一次 checkout 清不掉）
-      - name: Clean up
-        if: always()
-        shell: bash
-        run: |
-          rm -rf build core/target .dart_tool
-          owner=$(stat -c '%u:%g' "$GITHUB_WORKSPACE/..")
-          chown -R "$owner" "$GITHUB_WORKSPACE" "$RUNNER_TEMP" || true
-
-  linux-amd64-smoke:
-    needs: linux-amd64
-    runs-on: [self-hosted, Linux, X64, lax]
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout (packaging scripts)
-        uses: actions/checkout@v6
-        with:
-          fetch-depth: 1
-          sparse-checkout: |
-            linux/packaging
-            scripts
-
-      - name: Fetch package from R2 staging
-        env:
-          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          R2_BUCKET: ${{ vars.R2_BUCKET }}
-        run: python3 scripts/stage_r2.py get dist --match linux-amd64
-
-      - name: Smoke Test
-        run: |
-          # 从 R2 取回的文件没有可执行位
-          chmod +x dist/*.AppImage
-          mkdir -p smoke
-          for image in ubuntu:22.04 ubuntu:24.04; do
-            tag=$(echo "$image" | tr ':' '-')
+            tag=$ARCH-$(echo "$image" | tr ':' '-')
             docker run --rm -v "$PWD/dist:/dist:ro" -v "$PWD/smoke:/smoke" -v "$PWD/linux/packaging:/pkg:ro" \
               "$image" bash /pkg/smoke_linux.sh "$tag"
           done
