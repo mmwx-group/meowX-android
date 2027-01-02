@@ -1,9 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:meowx/common/identity.dart';
 
 /// 「法律声明」里的许可说明与源码地址；许可页的页眉也用它。
 const _legalese =
-    'MeowX 客户端与内核 meowX-core-rs 都以 GPL-3.0 发布，可依该许可证复制、修改和再分发。'
+    'MeowX 客户端与 ${AppIdentity.coreName} 内核（meowX-core-rs） 都以 GPL-3.0 发布，可依该许可证复制、修改和再分发。'
     '客户端包含源自 Bettbox 和 FlClash 的代码。';
 const _androidSources =
     'Android 客户端源码随 release APK 提供。用 ZIP 工具打开安装包，解压 assets/source/android-client.zip，'

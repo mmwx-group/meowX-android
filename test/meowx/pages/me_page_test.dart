@@ -686,6 +686,22 @@ void main() {
     expect(_container(tester, StartupRows).read(vpnSettingProvider).networkSpeedNotification, isFalse);
   });
 
+  testWidgets('关于页显示 Trill 名称并兼容旧版客户端内核返回的版本', (tester) async {
+    await _pump(
+      tester,
+      const MeSection(children: [AboutRows()]),
+      size: const Size(320, 800),
+      overrides: [
+        ..._overrides(),
+        kernelVersionProvider.overrideWith((ref) async => 'meowx-core 0.0.1r'),
+      ],
+    );
+    await tester.pump();
+    expect(find.text('Trill 内核版本'), findsOneWidget);
+    expect(find.text('0.0.1r'), findsOneWidget);
+    expect(find.text('meowx-core 0.0.1r'), findsNothing);
+  });
+
   testWidgets('通用分组的二级页排版（标准行）：窄屏 1.4 倍字号不溢出', (tester) async {
     await _pump(
       tester,

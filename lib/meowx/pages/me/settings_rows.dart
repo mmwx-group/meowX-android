@@ -430,9 +430,10 @@ class AboutRows extends ConsumerWidget {
       children: [
         MeRow(label: S.version, value: globalState.packageInfo.version, mono: true),
         MeRow(
-          label: '内核版本',
+          label: '${AppIdentity.coreName} 内核版本',
           value: ref.watch(kernelVersionProvider).when(
-            data: (version) => version,
+            // 已安装的内核仍返回「meowx-core 版本」，保留未知版本的原文。
+            data: (version) => version.replaceFirst(RegExp(r'^meowx-core\s+'), ''),
             loading: () => '读取中…',
             error: (_, _) => '读取失败',
           ),
