@@ -13,7 +13,7 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 ROOT = Path(__file__).resolve().parents[1]
 ARCHIVE = 'assets/source/android-client.zip'
 FLUTTER = 'assets/flutter_assets/'
-PIN = 'eece42e6662af3cc884cb2269eae9ebf1bd74e98'
+PIN = '733e44f62302fbb2115bbe4f122db169fc2c5326'
 NATIVE = 'lib/arm64-v8a/libmeow_rust_tunnel.so'
 CORE_NOTICES = {'core/LICENSE', 'core/NOTICE.md', 'core/THIRD_PARTY_LICENSES.txt',
                 'core/chromium-net/LICENSE'} | {
