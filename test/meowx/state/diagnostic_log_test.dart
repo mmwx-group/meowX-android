@@ -46,8 +46,9 @@ void main() {
       );
       expect(
         output,
-        contains('${time.toLocal()} [DEBUG] [Rust] [DNS] example.test A'),
+        contains('${time.toLocal()} [DEBUG] [Trill] [DNS] example.test A'),
       );
+      expect(output, contains('MeowX · Trill 诊断日志'));
       expect(output, contains('[INFO] [MeowX]'));
       expect(output, contains('https://panel.example:8443'));
       for (final secret in [

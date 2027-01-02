@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:meowx/common/identity.dart';
 import 'package:meowx/enum/enum.dart';
 import 'package:meowx/models/models.dart';
 
@@ -47,7 +48,7 @@ Uint8List diagnosticLogReport({
   required LogLevel level,
 }) {
   final out = StringBuffer()
-    ..writeln('MeowX Rust 诊断日志')
+    ..writeln('MeowX · ${AppIdentity.coreName} 诊断日志')
     ..writeln('平台 $platform · 版本 $version · 日志等级 ${level.name}')
     ..writeln(
       '导出时间 ${exportedAt.toIso8601String()} (${exportedAt.timeZoneName})',
@@ -55,7 +56,7 @@ Uint8List diagnosticLogReport({
     ..writeln()
     ..writeln('运行日志（最近 ${logs.length} 条）');
   for (final log in logs) {
-    final source = isClientLog(log) ? 'MeowX' : 'Rust';
+    final source = isClientLog(log) ? 'MeowX' : AppIdentity.coreName;
     out.writeln(
       '${log.dateTime} [${log.logLevel.name.toUpperCase()}] [$source] ${_safeText(logMessage(log))}',
     );

@@ -57,7 +57,7 @@ class AdvancedPage extends ConsumerWidget {
       title: '高级',
       children: [
         MeSection(
-          title: '内核',
+          title: '${AppIdentity.coreName} 内核',
           children: [
             entry(Icons.tune_rounded, '内核配置', '通用 · DNS · 网络 · 嗅探 · TUN', CoreConfigPage.new),
             entry(Icons.code_rounded, '覆写脚本', '用脚本改写订阅配置', ScriptsPage.new),

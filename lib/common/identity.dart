@@ -9,6 +9,7 @@ class AppIdentity {
   static const isDev = _useDevIdentity;
 
   static const productName = 'MeowX';
+  static const coreName = 'Trill';
   static const devSuffix = 'Dev';
   static const packageId = 'com.miaomiaowux.app.rust';
 
